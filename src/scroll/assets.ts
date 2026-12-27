@@ -21,9 +21,9 @@ export function sources(m: SpriteManifest, stage?: ValleyStage, valley = !!stage
     delete files.far; delete files.near; delete files.soil;
     files.panorama = 'backgrounds/valley/'+(stage?.panorama ?? 'dayMeadow')+'.webp';
   }
-  const party = stage?.party ?? PARTY;
+  const party = [...(stage?.party ?? PARTY), ...(stage?.rivals ?? [])];
   for (const p of party) files['face' + p.id] = 'portraits/' + p.id + '.webp';
-  for (const p of stage?.party ?? []) {
+  for (const p of [...(stage?.party ?? []), ...(stage?.rivals ?? [])]) {
     const kit=p.kit;
     if(!kit) continue;
     for(const move of kit.moves) {

@@ -133,10 +133,12 @@ export function fuse(save: SaveData, uid: string): boolean {
   return true;
 }
 
+/** 作り直して id が変わった技（リーフェ。DECISIONS 740）。育てたレベルを引き継ぐ */
+const RENAMED: Partial<Record<string, WeaponId>> = { vine_wall: 'vine_bind', vine_bridge: 'leaf_arrow' };
 /** 保存データの読み戻し：壊れたスキルレベルを捨てる */
 export function sanitizeSkills(raw: unknown): Partial<Record<WeaponId | 'passive', number>> {
   const skills: Partial<Record<WeaponId | 'passive', number>> = {};
   if (!raw || typeof raw !== 'object') return skills;
-  for (const [w, l] of Object.entries(raw as Record<string, unknown>)) if (typeof l === 'number' && l >= 1) skills[w as WeaponId] = Math.min(PROGRESSION.skillMax, Math.floor(l));
+  for (const [w, l] of Object.entries(raw as Record<string, unknown>)) if (typeof l === 'number' && l >= 1) skills[(RENAMED[w] ?? w) as WeaponId] = Math.min(PROGRESSION.skillMax, Math.floor(l));
   return skills;
 }

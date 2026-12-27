@@ -17,7 +17,7 @@ export const OPERATOR = {
   date: '2026年12月7日',
 } as const;
 
-export const APP_NAME = 'アーチクロニクル';
+export const APP_NAME = 'ウィンクルクロニクル';
 
 export type LegalId = 'tokushoho' | 'shikin' | 'privacy' | 'terms';
 

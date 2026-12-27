@@ -80,22 +80,23 @@ export class SkillShow {
 
   /** 状態の変わり目を見て、付いた効果を文字にする。どの英雄の技でも同じように出る */
   private watch(g: ScrollBattle) {
-    const turn = (b: Hero | Enemy, now: Record<string, number>, names: Record<string, [string, string]>) => {
+    const turn = (b: Hero | Enemy, on: Hero | Enemy, now: Record<string, number>, names: Record<string, [string, string]>) => {
       const was = this.seen.get(b);
-      if (was) for (const k in names) if (now[k] > 0 && !(was[k] > 0)) this.say(b, ...names[k]);
+      if (was) for (const k in names) if (now[k] > 0 && !(was[k] > 0)) this.say(on, ...names[k]);
       this.seen.set(b, now);
       return was;
     };
-    for (const e of g.enemies) if (e.hp && e.awake) turn(e, { slow: e.slow, vuln: e.vuln, poison: +g.links.poisoned(e), ice: e.broken || e.stun ? 0 : e.frozen, stun: e.stun ?? 0,
-      sleep: e.fx.sleep, root: e.fx.root, magnet: e.fx.magnet, mark: e.fx.mark, fling: +!!e.fling, soul: +!!e.fx.soul }, {
-      slow: ['鈍足', '#8fd8ff'], vuln: ['防御ダウン', '#ff9ad5'], poison: ['毒', '#b9f26a'], ice: ['動けない', '#9fe8ff'], stun: ['スタン', '#ffe15c'], sleep: ['眠り', '#c9b6ff'],
-      root: ['拘束', '#8fe39a'], magnet: ['磁力', '#ff9a9a'], mark: ['狙いの印', '#ffd27a'], fling: ['吹き飛ばし', '#ffd27a'], soul: ['魂の印', '#c58cff'] });
+    // 対戦では、掛かった効果は写しが持つ。文字は本人の頭上に出す（DECISIONS 751）
+    const bodies = g.held ? g.heroes.filter(h => h.hp).map(h => ({ ...g.held!(h), on: h as Hero | Enemy })) : g.enemies.filter(e => e.hp && e.awake).map(e => ({ e, links: g.links, on: e as Hero | Enemy }));
+    for (const { e, links, on } of bodies) turn(e, on, { slow: e.slow, vuln: e.vuln, poison: +links.poisoned(e), ice: e.broken || e.stun ? 0 : e.frozen, stun: e.stun ?? 0,
+      sleep: e.fx.sleep, root: e.fx.root, magnet: e.fx.magnet, mark: e.fx.mark, fling: +!!e.fling, soul: +!!e.fx.soul, hunt: +g.heroes.some(h => h.fx.hunt === e), bare: e.stats.armor ? e.fx.bare : 0 }, {
+      slow: ['鈍足', '#8fd8ff'], vuln: ['防御ダウン', '#ff9ad5'], poison: ['毒', '#d98aff'], ice: ['動けない', '#9fe8ff'], stun: ['スタン', '#ffe15c'], sleep: ['眠り', '#c9b6ff'],
+      root: ['拘束', '#8fe39a'], magnet: ['磁力', '#ff9a9a'], mark: ['狙いの印', '#ffd27a'], fling: ['吹き飛ばし', '#ffd27a'], soul: ['魂の印', '#c58cff'], hunt: ['獲物', '#b589ff'], bare: ['防御破壊', '#ffb35c'] });
     for (const h of g.heroes) if (h.hp) {
-      const was = turn(h, { boost: h.fx.actions, hide: h.fx.hidden, ammo: +!!h.fx.ammo, meal: h.fx.meal, bless: +!!h.fx.undying, barrier: h.fx.barrier, hp: h.hp }, {
-        boost: ['攻撃アップ', '#ffc653'], hide: ['身を隠す', '#c9d2e8'], ammo: ['次の技を改造', '#ffb35c'], meal: ['次の技のコスト−' + h.fx.meal, '#ffe15c'], bless: ['加護', '#fff0a8'] });
+      const was = turn(h, h, { boost: h.fx.actions, hide: h.fx.hidden, ammo: +!!h.fx.ammo, meal: h.fx.meal, bless: +!!h.fx.undying, brace: h.fx.brace, wrath: +(h.fx.wrath >= h.maxHp * .4), barrier: h.fx.barrier, hp: h.hp }, {
+        boost: ['攻撃アップ', '#ffc653'], hide: ['身を隠す', '#c9d2e8'], ammo: ['次の技を改造', '#ffb35c'], meal: ['次の技のコスト−' + h.fx.meal, '#ffe15c'], bless: ['加護', '#fff0a8'], brace: ['仲間をかばう', '#ffb35c'], wrath: ['逆鱗が高まる', '#ff7a5c'] });
       if (!was || this.clock > this.aidUntil) continue;
       if (h.fx.barrier > was.barrier + 1) this.say(h, '盾 ' + round(h.fx.barrier), '#7fdcff');
-      if (h.hp - was.hp >= h.maxHp * .03) this.say(h, 'HP＋' + round(h.hp - was.hp), '#7dffab');
     }
   }
 
@@ -127,21 +128,17 @@ export class SkillShow {
       c.strokeStyle = '#fff8e0'; c.lineWidth = 3; this.oval(c, p, f.radius * (2 - u)); c.stroke(); c.restore();
     }
   }
-  /** 溜めの間、選べる相手に輪を、いまの狙いに照準を出す（DECISIONS 728） */
+  /** 溜めの間、いまの狙いに照準を出す（DECISIONS 728） */
   private aims(c: Ctx, g: ScrollBattle, h: Hero) {
     const kind = g.powers.picks(h);
     if (!kind) return;
     const q = h.charge!, ink = kind === 'foe' ? '#ff6a5c' : '#7dffab', to = g.powers.goal(h);
     const on = kind === 'foe' ? q.foe : g.heroes[q.mate ?? -1];
     c.save(); c.strokeStyle = ink; c.lineWidth = 3;
-    if (!q.picked) for (const b of kind === 'foe' ? g.enemies.filter(e => e.hp && e.awake) : g.heroes.filter(a => a.hp)) if (b !== on) {
-      c.globalAlpha = .55 + .25 * sin(this.clock * 9); this.oval(c, this.surface({ x: b.x, depth: b.depth, z: 0 }), 'stats' in b ? b.stats.radius + 14 : 44); c.stroke();
-    }
-    c.globalAlpha = 1;
     const p = this.surface(on ? { x: on.x, depth: on.depth, z: 0 } : { ...to, z: 0 }), from = this.surface({ x: h.x, depth: h.depth, z: 0 });
     c.setLineDash([12, 9]); c.lineDashOffset = -this.clock * 60; c.lineWidth = 4;
     c.beginPath(); c.moveTo(from.x, from.y); c.lineTo(p.x, p.y); c.stroke(); c.setLineDash([]);
-    const r = (on && 'stats' in on ? on.stats.radius + 22 : 50) * (q.picked ? 1 : 1.06 + .06 * sin(this.clock * 9));
+    const r = (on && 'stats' in on ? on.stats.radius + 22 : 50);
     c.strokeStyle = '#fff8e0'; c.lineWidth = 9; for (let i = 0; i < 4; i++) { this.oval(c, p, r, i * TAU / 4 + .25, (i + 1) * TAU / 4 - .25); c.stroke(); }
     c.strokeStyle = ink; c.lineWidth = 5; for (let i = 0; i < 4; i++) { this.oval(c, p, r, i * TAU / 4 + .25, (i + 1) * TAU / 4 - .25); c.stroke(); }
     c.restore();
@@ -196,11 +193,6 @@ export class SkillShow {
     this.bursts = this.bursts.filter(b => b.t < .5);
     c.restore();
     this.drawChains(c, g, dt);
-    for (const h of g.heroes) if (h.hp && h.charge && !h.charge.picked && g.powers.picks(h) && !g.skillAuto) {
-      const p = this.surface({ x: h.x, depth: h.depth, z: 0 }), s = g.powers.picks(h) === 'foe' ? 'タップで狙いを選ぶ' : 'タップで仲間を選ぶ';
-      c.save(); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.font = face.replace('$', '22');
-      c.lineWidth = 6; c.strokeStyle = '#26142e'; c.fillStyle = '#fff8e0'; c.strokeText(s, round(p.x), round(p.y + 46)); c.fillText(s, round(p.x), round(p.y + 46)); c.restore();
-    }
     c.save(); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
     for (const l of this.labels) {
       l.t += dt;

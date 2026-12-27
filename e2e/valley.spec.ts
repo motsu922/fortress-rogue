@@ -34,8 +34,11 @@ test('戦いはオート。作戦と技を札で指示でき、一時停止・�
   const handle = (await page.locator('.command .order').last().elementHandle())!;
   const queued = () => handle.evaluate(e => e.classList.contains('queued'));
   // 反映は次の描画。待つ間に同じ技を押し直すとプレイヤーの予約を取り消してしまう。
-  await handle.tap();
-  await expect.poll(queued).toBe(true);
+  // エネルギーが足りてすぐ撃てたときは印が付かないので、使った後にもう一度押す。
+  await expect(async () => {
+    await handle.tap();
+    await expect.poll(queued, { timeout: 2_500 }).toBe(true);
+  }).toPass({ timeout: 40_000 });
   await handle.tap();
   await expect.poll(() => handle.evaluate(e => e.classList.contains('queued'))).toBe(false);
   const b = (await handle.boundingBox())!;

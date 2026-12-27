@@ -6,7 +6,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
  */
 const config: CapacitorConfig = {
   appId: 'jp.motsu.archchronicle',
-  appName: 'アーチクロニクル',
+  appName: 'ウィンクロ',
   webDir: 'dist',
   backgroundColor: '#141020',
   ios: {

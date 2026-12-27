@@ -1,7 +1,6 @@
 import { MOVE_RANGE_SCALE } from '../src/data/turns';
 import { describe, expect, it } from 'vitest';
 import { effectiveTankDef } from '../src/combat/loadout';
-import { Battle } from '../src/core/battle';
 import { Rng } from '../src/core/rng';
 import { GACHA } from '../src/data/gacha';
 import { PILOTS } from '../src/data/pilots';
@@ -149,36 +148,15 @@ describe('loadout', () => {
       expect(m.delayMult ?? 1).toBeGreaterThanOrEqual(0.93);
     }
   });
-
-  it('battle uses pilot stats deterministically and weak-point bonus raises PERFECT damage', () => {
-    const setup = (pilotId?: 'rei') => ({
-      seed: 3,
-      stageId: 'highland',
-      mode: 'vsAi' as const,
-      units: [
-        { tankId: 'storm' as const, team: 0, controller: 'human' as const, name: 'P', pilotId },
-        { tankId: 'storm' as const, team: 1, controller: 'ai' as const, name: 'E' },
-      ],
-    });
-    const a = new Battle(setup('rei'));
-    const b = new Battle(setup('rei'));
-    expect(a.stateHash()).toBe(b.stateHash());
-    // 弓使いは弱点の補正を持たない（職業の再定義）。装備の +0.4 だけが加わる
-    expect(a.hitTableFor(a.tanks[0]).weakPoint).toBeCloseTo(1.9);
-    expect(new Battle(setup()).hitTableFor(a.tanks[0]).weakPoint).toBeCloseTo(1.5);
-
-
-    expect(a.tanks[0].maxHp).toBe(TANKS.storm.maxHp);
-  });
 });
 
 describe('rewards', () => {
   it('pays more for harder, bigger, cleaner wins', () => {
-    const z = { perfectHits: 0, kills: 0 };
+    const z = { kills: 0 };
     expect(battleReward(true, 'hard', 1, z)).toBeGreaterThan(battleReward(true, 'easy', 1, z));
     expect(battleReward(true, 'normal', 2, z)).toBeGreaterThan(battleReward(true, 'normal', 1, z));
     expect(battleReward(false, 'normal', 1, z)).toBeLessThan(battleReward(true, 'normal', 1, z));
-    expect(battleReward(true, 'easy', 1, { perfectHits: 2, kills: 1 })).toBe(90 + 8 * 2 + 15);
+    expect(battleReward(true, 'easy', 1, { kills: 1 })).toBe(90 + 15);
   });
 });
 

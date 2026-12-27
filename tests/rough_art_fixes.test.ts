@@ -3,7 +3,6 @@ import fs from 'fs';
 import { TANKS } from '../src/data/tanks';
 import { weaponIcon } from '../src/data/icons';
 import { raidLook } from '../src/data/raidLook';
-import { STATUS_ICON, statusMarks } from '../src/rendering/statusIcons';
 
 // 間に合わせに見えた絵・描写の手直し（DECISIONS 482）
 describe('rough art fixes', () => {
@@ -11,13 +10,6 @@ describe('rough art fixes', () => {
     expect(raidLook(TANKS.star_princess.weaponNames?.airstrike)).toBe('stars');
     expect(raidLook(TANKS.abyss_summoner.weaponNames?.airstrike)).toBe('abyss');
     expect(raidLook(undefined)).toBe('wyvern');
-  });
-
-  it('状態の印は skill_icons にあるアイコンを借りる', () => {
-    const ids = new Set<string>(JSON.parse(fs.readFileSync('public/sprites/icons/skill_icons.json', 'utf8')).ids);
-    for (const [m, id] of Object.entries(STATUS_ICON)) expect(ids.has(id), m).toBe(true);
-    expect(statusMarks({ poison: { burn: true }, rooted: true, regenBuff: {} })).toEqual(['burn', 'root', 'regen']);
-    expect(statusMarks({})).toEqual([]);
   });
 
   it('ドラクスの銛・アネモネの糸の盾・借りていたわざにアイコンがある', () => {

@@ -3,7 +3,6 @@
  */
 import { STORY, STORY_REWARD, STORY_STAGES, chapterOf, storyStage } from '../data/story';
 import type { TankId } from '../data/tanks';
-import { storyTurnGoal } from '../data/swarm';
 import { addUnit } from './collection';
 import type { SaveData } from './collection';
 
@@ -48,9 +47,9 @@ export function storyOpenChapter(save: SaveData, want?: number): number {
 }
 
 /** 戦闘の結果の★：勝利で★1、仲間が誰も倒れなければ★2、目標ターン数（見下ろしは秒）以内でさらに★1 */
-export function judgeStars(id: string, r: { win: boolean; allAlive: boolean; turns: number; valley?: { seconds: number; goal: number } }): { stars: number; checks: [boolean, boolean, boolean] } {
+export function judgeStars(id: string, r: { win: boolean; allAlive: boolean; valley: { seconds: number; goal: number } }): { stars: number; checks: [boolean, boolean, boolean] } {
   const s = storyStage(id);
-  const checks: [boolean, boolean, boolean] = [r.win, r.win && r.allAlive, r.win && !!s && (r.valley ? r.valley.seconds <= r.valley.goal + 1e-6 : r.turns <= storyTurnGoal(s.id, s.turnGoal, s.enemies))];
+  const checks: [boolean, boolean, boolean] = [r.win, r.win && r.allAlive, r.win && !!s && r.valley.seconds <= r.valley.goal + 1e-6];
   return { stars: checks.filter(Boolean).length, checks };
 }
 

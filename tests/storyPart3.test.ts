@@ -33,6 +33,6 @@ describe('第三部「冥府の門」（7〜9章）', () => {
   });
   it('第三部で終わる', () => {
     const last = part3[2].stages[5].after;
-    expect(last[last.length - 1].text).toBe('アーチクロニクル 第三部 完。');
+    expect(last[last.length - 1].text).toBe('ウィンクルクロニクル 第三部 完。');
   });
 });

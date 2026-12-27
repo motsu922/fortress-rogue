@@ -2,7 +2,6 @@ import { ExpeditionScene } from './ui/ExpeditionScene';
 import { installPowerSave } from './ui/power';
 import { StoryScene } from './ui/StoryScene';
 import { ArenaScene } from './ui/ArenaScene';
-import { MeleeScene } from './ui/MeleeScene';
 import { ShopScene } from './ui/ShopScene';
 import { DailyScene } from './ui/DailyScene';
 import { EventScene } from './ui/EventScene';
@@ -10,11 +9,9 @@ import { EventHubScene } from './ui/EventHubScene';
 import { DailyEventScene } from './ui/DailyEventScene';
 import Phaser from 'phaser';
 import { PixelBackground } from './background/pixelBackground';
-import { BattleScene } from './ui/BattleScene';
 import { BootScene } from './ui/BootScene';
 import { GachaScene } from './ui/GachaScene';
 import { SummonScene } from './ui/SummonScene';
-import { HudScene } from './ui/HudScene';
 import { ResultScene } from './ui/ResultScene';
 import { SelectScene } from './ui/SelectScene';
 import { SettingsScene } from './ui/SettingsScene';
@@ -64,15 +61,13 @@ export async function startGame(): Promise<void> {
     // Phaser の音（使っていない）を作らない。作ると音の箱（AudioContext）が2つになり、
     // iPhone で音が 1/50 秒ごとに途切れて「ブー」と聞こえる原因になる（DECISIONS 455）。音は src/audio/audio.ts の1つだけ
     audio: { noAudio: true },
-    scene: [BootScene, TitleScene, TrainingScene, SelectScene, BattleScene, HudScene, ResultScene, SettingsScene, GachaScene, SummonScene, ExpeditionScene, StoryScene, ArenaScene, MeleeScene, ShopScene, DailyScene, EventScene, EventHubScene, DailyEventScene, NewsScene, MailScene],
+    scene: [BootScene, TitleScene, TrainingScene, SelectScene, ResultScene, SettingsScene, GachaScene, SummonScene, ExpeditionScene, StoryScene, ArenaScene, ShopScene, DailyScene, EventScene, EventHubScene, DailyEventScene, NewsScene, MailScene],
   });
   (window as unknown as { __game: Phaser.Game }).__game = game;
   // 1コマのエラーで画面が固まらないように（DECISIONS 492）
   installCrashGuard(game);
-  // 戦闘以外の画面（と戦闘の操作盤）は 1280×720 の枠を画面の真ん中へ
-  const fit = (s: Phaser.Scene) => {
-    if (s.scene.key !== 'Battle') centerUi(s);
-  };
+  // どの画面も 1280×720 の枠を画面の真ん中へ
+  const fit = centerUi;
   game.events.once(Phaser.Core.Events.READY, () => {
     for (const s of game.scene.scenes) {
       s.events.on(Phaser.Scenes.Events.CREATE, () => fit(s));

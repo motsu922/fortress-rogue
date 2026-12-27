@@ -3,16 +3,14 @@
  * 画像が無い時はコードで描いたドット絵（pilotTextureKey）を同じ大きさで出す。
  */
 import Phaser from 'phaser';
+import { GEAR_ART, LEGEND_SHEET } from '../data/gearArt';
 import { PILOT_LIST } from '../data/pilots';
 import type { GearKey } from '../data/gear';
 import type { Rarity } from '../data/tanks';
 import { pilotTextureKey } from '../rendering/sprites';
 
 /** public/sprites/gear に絵がある装備 */
-export const GEAR_ART = new Set([
-  'hal', 'mina', 'gou', 'sora', 'kaze', 'rei', 'kagura', 'jin', 'artemis', 'crow', 'elena',
-  'w_sword', 'w_dagger', 'w_axe', 'w_bow', 'w_staff', 'a_leather', 'a_plate', 'a_robe', 'a_dragon',
-]);
+export { GEAR_ART };
 /**
  * 効果（主効果・オプション・基礎性能）のアイコン。1枚の絵 public/sprites/icons/opt_sheet.png に
  * 64×64 で横8つずつ、この順に並ぶ（公開先のファイル数の上限があるので1枚にまとめた。DECISIONS 309）
@@ -36,8 +34,6 @@ export function uiGearIcon(scene: Phaser.Scene, x: number, y: number, k: keyof t
   return scene.add.image(x, y, UI_GEAR_SHEET_KEY, UI_GEAR[k]).setDisplaySize(size, size);
 }
 export const gearTexKey = (id: string) => `gear_${id}`;
-/** 伝説の装備の絵：1枚の絵 public/sprites/gear/legend_sheet.png に 256×256 で横に、この順（DECISIONS 316）。枠は frame_legend */
-export const LEGEND_SHEET: readonly string[] = ['l_scythe', 'l_musket', 'l_holy', 'l_monocle', 'l_mask'];
 const LEGEND_SHEET_KEY = 'legend_sheet';
 const LEGEND_FRAME_KEY = 'frame_legend';
 /** 伝説の装備が落ちたときの光の柱（128×256 の6コマ） */

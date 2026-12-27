@@ -43,7 +43,7 @@ export function storyBackdrop(scene: Phaser.Scene, id: StoryArt, opts: { alpha?:
     if (!box.active) return;
     const img = scene.add.image(640, 360, key).setAlpha(0);
     coverScreen(scene, img);
-    // 横長の端末で会話中に見切れる分を、絵の構図に合わせて上下に配分する（DECISIONS 739・740）。
+    // 横長の端末で会話中に見切れる分を、絵の構図に合わせて上下に配分する（DECISIONS 760・761）。
     if (opts.dialogue) {
       const overflow = Math.max(0, img.displayHeight - Math.max(scene.scale.height, LOGICAL_H));
       // 空の紋章や高い位置の顔を守る絵は上をそろえ、下寄りの顔や手元を見せる絵は中央を保つ。

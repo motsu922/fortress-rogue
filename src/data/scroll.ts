@@ -13,6 +13,8 @@ export interface ValleyHero {
   level?: number; speed?: number; gear?: GearFx; armor?: number; skillScale?: number; icon?: string;
   /** 遠征で持ち越した残りHP（最大HPに対する割合。DECISIONS 716） */
   startHp?: number;
+  /** 対戦だけで掛かる、与えるダメージの倍率（data/pvp.ts。DECISIONS 751） */
+  duel?: number;
   /** 遠征の秘宝・祝福のうち、見下ろし戦闘で別に効かせるもの（DECISIONS 716）。英雄の元の特性とは分ける */
   run?: ValleyRunMods;
 }
@@ -30,6 +32,8 @@ export type ValleyBackdrop = 'dayMeadow' | 'sunsetCanyon' | 'skyRuins' | 'snowFi
 export interface ValleyStage {
   land: ValleyLand; backdrop: ValleyBackdrop; panorama: string;
   name: string; party: ValleyHero[]; foes: Spawn[]; seed: number; goal: number; end: number;
+  /** 対戦の相手チーム。あれば foes は使わず、両チームが自分の判断で戦う（DECISIONS 751） */
+  rivals?: ValleyHero[];
   bossName?: string; warning?: string; pattern?: (typeof BOSS_ARTS)[string]['pattern']; tint: string;
   /** 連続した地形の断面（DECISIONS 720）。未指定なら平地 */
   terrain?: ValleyTerrain;
@@ -126,6 +130,8 @@ export interface Spawn {
   x: number; z: number; id: Foe; sprite?: string; stats?: FoeStats; boss?: boolean;
   /** 中ボス（DECISIONS 730） */
   mid?: MidId;
+  /** 何番目の地点の敵か（DECISIONS 742） */
+  area?: number;
   /** 本編で報酬を持つ敵の出現順。道中の取り巻きには付けない。 */
   rewardIndex?: number;
 }
@@ -155,6 +161,19 @@ export const PACE = {
   /** 大技の待ち時間（秒）にかける倍率 */
   skillCd: 2,
 } as const;
+/**
+ * ストップとゴー（DECISIONS 742、数値は仮）。地点の敵を一掃するまで先へ進めず、画面も止める。
+ * pitch：地点どうしの間隔、reach：地点の右端からこの距離まで来たら敵が動き出す、
+ * run：次の地点へ走る速さの倍率、view：止めた画面の中央（地点の右端からの距離）、back：敵が右へ下がれる距離、
+ * rest：一掃したとき、立っている仲間が回復する割合（地点の敵が一度に来る分）
+ */
+export const AREA = { first: 850, pitch: 900, reach: 640, run: 1.4, view: 250, back: 210, rest: .35 } as const;
+/**
+ * 物語の敵の強さ（DECISIONS 745、仮）。本物の育成で測って章ごとに決めた、敵の攻撃に掛ける倍率。
+ * hp：攻撃を上げた分のうちHPにも足す割合（全部だと戦いが間延びする）、boss：章の決戦の面に掛ける割合、
+ * cap：予告の無いふつうの攻撃が、1発で最大HPのどれだけまで削れるか
+ */
+export const TOUGH = { power: [1, 3.4, 4.8, 4.8, 4.4, 3.4, 3.3, 3, 2.7, 2.4, 2, 1.7], hp: .15, boss: .85, cap: .15 } as const;
 /** 仲間をスワイプしたときの回避。オートの仲間にも出せる分、間をあける（DECISIONS 724。仮） */
 export const SWIPE_COOLDOWN = 2.2;
 /** 回避（ダッシュ）。短い無敵つきで、すぐ次を出せる（DECISIONS 717。仮） */

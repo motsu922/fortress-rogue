@@ -3,7 +3,6 @@ import { ScrollBattle } from '../src/core/scrollBattle';
 import { basicPoint, planBasic } from '../src/core/drawnAttack';
 import { FIXED_DT } from '../src/data/balance';
 import { PARTY, VALLEY, type ValleyTerrain } from '../src/data/scroll';
-import { AIM_FULL_PX, drawPower } from '../src/ui/aimFine';
 
 function prepare(index: number) {
   const g = new ScrollBattle(true);
@@ -164,33 +163,6 @@ it('オート中でも引いたキャラが撃つ。手動の待ち時間中は�
   expect(g.events.filter(e=>e.damage)).toHaveLength(1);
   expect(h.damage).toBe(1500-target.hp);
   expect(g.manual).toBe(false);
-});
-
-it('狙う間も時間は止まらない。狙っている英雄は足を止め、離した位置から撃ち直す。横版は対象外', () => {
-  const {g} = prepare(0);
-  g.drawBasic(0,0,drawPower(AIM_FULL_PX/2));
-  advance(g,.5);
-  expect(g.time).toBeCloseTo(.5);
-  expect(g.sight?.strength).toBe(.5);
-  g.drawBasic(0,0,drawPower(3));
-  g.releaseBasic();
-  expect(g.hero.pending).toBeUndefined();
-  g.select(-1);
-  const h = g.heroes[2];
-  g.input({ kind:'hold', index:2 });
-  const x = h.x;
-  advance(g,.5);
-  expect(h.x).toBe(x);
-  h.x += 40;
-  const shot = planBasic(h,0,60,g.travel,g.edge);
-  shot.from.x -= 999;
-  g.input({ kind:'draw', shot });
-  expect(g.holding).toBe(-1);
-  g.step();
-  expect(g.impacts.at(-1)?.orb?.from.x).toBeCloseTo(x+40,0);
-  const side = new ScrollBattle();
-  side.drawBasic(0,0,100);
-  expect(side.sight).toBeUndefined();
 });
 
 it('連鎖は手動の一撃だけに付き、オートの一撃には付かない', () => {

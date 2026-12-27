@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-  <title>風車の丘 ｜ アーチクロニクル</title>
+  <title>風車の丘 ｜ ウィンクルクロニクル</title>
   <link rel="icon" href="data:,">
   <style>body{margin:0;background:#10192c;color:white}#loading{position:fixed;inset:44% 0;text-align:center;font:bold 18px sans-serif}</style>
 </head>
@@ -13,6 +13,7 @@
     <canvas id="field" width="1280" height="720" aria-label="風車の丘の戦場"></canvas>
     <div id="hud">
       <div id="party"></div>
+      <div id="rivals"></div>
       <div id="stage">
         <div id="place">風車の丘</div>
         <div id="route"><i></i><b></b><b></b><span></span></div>
@@ -20,7 +21,7 @@
       <div id="tools">
         <button id="mode">AUTO</button>
         <button id="sound" aria-label="音を切り替える"></button>
-        <button id="view" aria-label="視界を切り替える">近</button>
+
         <button id="pause" aria-label="一時停止"><svg viewBox="0 0 32 32"><path d="M7 5h6v22H7zm12 0h6v22h-6z"/></svg></button>
       </div>
       <div id="loot"><i></i><span>0</span></div>

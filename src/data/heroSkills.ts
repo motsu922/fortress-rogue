@@ -91,8 +91,8 @@ export const HERO_SKILLS: Partial<Record<TankId, Kit>> = {
   seraph_knight: {play:'味方の上を飛んで守り、救援か聖域で戦線を戻す', counter:'聖域の回復前に一人を集中攻撃する', skills:{
     seraph_leap:jump(365,590,.18), wing_rescue:shot(215,undefined,{radius:130}), sanctuary:{},
   }},
-  elf_archer: {play:'蔓の壁で直線を遮り、橋で射線を通す', counter:'壁の上から投げ込むか足元を削る', skills:{
-    normal:shot(257), vine_wall:shot(203,1), vine_bridge:shot(142,0),
+  elf_archer: {play:'蔓縛りで群れを止め、並んだ所を葉風の矢で射抜く', counter:'固まらず、直線に並ばない', skills:{
+    normal:shot(257), leaf_arrow:shot(300,2), vine_bind:shot(150,1),
   }},
   shadow_hunter: {play:'影渡りで横を取り、影縫いで逃げ道を断つ', counter:'影渡りの着地点を守り、味方を固めない', skills:{
     normal:shot(270), shadow_step:shot(171,0,{shield:.08}), root_arrow:shot(312,2,{slow:75}),
@@ -113,8 +113,8 @@ export const HERO_SKILLS: Partial<Record<TankId, Kit>> = {
   anemone: {play:'人形を射程内に置き、守りながら追撃する', counter:'糸の守りを使う前に人形を壊す', skills:{
     puppet_turret:turret(.8), puppet_guard:{cd:1},
   }},
-  iron_gunner: {play:'初手から貫通弾。壁には掘削、孤立した敵には狙撃', counter:'一直線を避け、別々の足場に立つ', skills:{
-    bullet_pierce:shot(310,0), drill_shot:shot(365,1,{radius:64}), rail:shot(402,2),
+  iron_gunner: {play:'破甲弾で防御を壊し、狙撃と仲間の軽い技を通す', counter:'一直線を避け、別々の足場に立つ', skills:{
+    bullet_pierce:shot(310,0), drill_shot:shot(365,1), rail:shot(402,2),
   }},
   cat_blades: {play:'高所から弧を描いて斬り、入れ替えで孤立させる', counter:'上を取らせず、着地先に攻撃を置く', skills:{
     stab:{speed:490,shield:.12}, swap_blade:shot(274,1,{slow:85}), ambush:{},
@@ -151,7 +151,7 @@ export const HERO_SKILLS: Partial<Record<TankId, Kit>> = {
   firework_maker: {play:'大玉で足場を削ってから、夜空の千輪で横一列を覆う', counter:'屋根の下へ避難するか縦に分かれる', skills:{
     firework:shot(312,0,{radius:58}), starmine:shot(340,1,{radius:83}), night_fireworks:raid(185,1,43),
   }},
-  flag_captain: {play:'投げ旗で加速。陽光の旗印で1人、号令で2人が再行動', counter:'旗のそばから仲間を押し出す', skills:{
+  flag_captain: {play:'旗槍で加速。陽光の旗印で1人、号令で2人が再行動', counter:'旗のそばから仲間を押し出す', skills:{
     flag_throw:shot(222,0,{radius:36,tune(w,h){w.flagHaste=65; h.craterRadius=24;}}), sun_banner:area(119,1), banner_call:{},
   }},
   gambler: {play:'サイコロで勝負し、壁際は跳弾、開けた所は狙撃', counter:'壁に背を付けず射線を切る', skills:{

@@ -12,38 +12,57 @@ export interface PvpTune {
 }
 
 export const PVP = {
-  /** 全員の最大HPの倍率（対戦は英雄どうしなので、すぐ決着しないように長め） */
-  hpMult: 1.3,
+  /** 全員の最大HPの倍率（決着の長さは data/duel.ts の hit で決める） */
+  hpMult: 1,
   /** 全員の与えるダメージの倍率 */
   dmgMult: 1,
-  /** 頭に当てても一撃必殺にしない（育った相手が1発で消えないように） */
+  /** 頭に当てても一撃必殺にしない（横視点の戦闘用。片付けと一緒に消す） */
   noExecute: true,
-  /** 守りのAIの強さ */
+  /** 守りの編成と戦ったときの、報酬の難しさ */
   defenseAi: 'hard' as const,
   /** キャラごとの手直し（対戦のシミュで強すぎ・弱すぎたもの） */
   tune: {
-    // 対戦のシミュ（育て切り・ランダムな3対3・91戦）で勝率 2割以下／8割以上だったものだけ、控えめに（DECISIONS 352）
-    apprentice_mage: { dmg: 1.1, hp: 1.1 },
-    gold_alchemist: { dmg: 1.1, hp: 1.1 },
-    magic_marksman: { dmg: 1.1, hp: 1.1 },
-    vulcan_titan: { dmg: 1.1, hp: 1.1 },
-    crimson_sword: { dmg: 0.92 },
-    // DECISIONS 699。対戦専用。初動の遅い支援・守護は耐久にも配分する。
-    abyss_knight: { dmg: 1.76, hp: 1.26 },
-    seraph_knight: { dmg: 1.94, hp: 1.42 },
-    storm_dragoon: { dmg: 1.95, hp: 1.34 },
-    star_princess: { dmg: 1.45, hp: 1.24 },
-    flower_fairy: { dmg: 2.12, hp: 1.64 },
-    harmonia: { dmg: 2.10, hp: 1.38 },
-    marionetta: { dmg: 1.65, hp: 1.52 },
-    life_mage: { dmg: 1.43, hp: 1.21 },
-    firework_maker: { dmg: 1.44, hp: 1.30 },
-    flag_captain: { dmg: 2.00, hp: 1.38 },
-    zakar: { dmg: 1.52, hp: 1.35 },
-    olga: { dmg: 2.02, hp: 1.42 },
-    shino: { dmg: 1.65, hp: 1.46 },
-    glen: { dmg: 2.08, hp: 1.72 },
-    setsuna: { dmg: 2.12, hp: 1.38 },
+    // 見下ろしの対戦で測り直した（DECISIONS 751。tools/balance/duel.sh）。Lv20・★3どうしのランダムな3対3で全員の勝率が5割に近づく値に、
+    // レアリティの差（SSR ×1.05、R ×0.96）を掛けたもの。攻撃とHPに同じだけ配る
+    guardian: { dmg: 0.75, hp: 0.75 }, // アルト（R）
+    storm: { dmg: 1.55, hp: 1.55 }, // ミント（R）
+    vulcan: { dmg: 1.47, hp: 1.47 }, // ルミナ（R）
+    vulcan_titan: { dmg: 1.78, hp: 1.78 }, // テオ（SR）
+    phantom_mirage: { dmg: 0.5, hp: 0.5 }, // ロッテ（SR）
+    phantom: { dmg: 1.24, hp: 1.24 }, // レン（R）
+    medic: { dmg: 1.15, hp: 1.15 }, // ノエル（R）
+    crimson_sword: { dmg: 0.62, hp: 0.62 }, // カイエン（SR）
+    dragonblood: { dmg: 0.44, hp: 0.44 }, // ガルド（SR）
+    abyss_knight: { dmg: 0.8, hp: 0.8 }, // ヴァルゼス（SSR）
+    seraph_knight: { dmg: 0.63, hp: 0.63 }, // セラフィナ（SSR）
+    elf_archer: { dmg: 1.38, hp: 1.38 }, // リーフェ（SR）
+    shadow_hunter: { dmg: 1.1, hp: 1.1 }, // ノクト（SR）
+    storm_dragoon: { dmg: 1.26, hp: 1.26 }, // ジーク（SSR）
+    frost_witch: { dmg: 1.18, hp: 1.18 }, // フリージア（SR）
+    star_princess: { dmg: 1.13, hp: 1.13 }, // アストレア（SSR）
+    smoke_alchemist: { dmg: 1.35, hp: 1.35 }, // ミアズマ（SR）
+    anemone: { dmg: 0.49, hp: 0.49 }, // アネモネ（SR）
+    iron_gunner: { dmg: 1.07, hp: 1.07 }, // グレイヴ（SR）
+    cat_blades: { dmg: 1.25, hp: 1.25 }, // ミャオ（SR）
+    sakura_miko: { dmg: 1.16, hp: 1.16 }, // サクヤ（SR）
+    twilight_priest: { dmg: 0.85, hp: 0.85 }, // エルド（SR）
+    flower_fairy: { dmg: 0.48, hp: 0.48 }, // フローラ（SSR）
+    powder_alchemist: { dmg: 1.29, hp: 1.29 }, // ボルカ（SR）
+    quick_gunner: { dmg: 1.28, hp: 1.28 }, // リリィ（SR）
+    harmonia: { dmg: 1.03, hp: 1.03 }, // ハルモニア（SSR）
+    marionetta: { dmg: 0.9, hp: 0.9 }, // マリオネッタ（SSR）
+    life_mage: { dmg: 1.32, hp: 1.32 }, // イグニス（SSR）
+    firework_maker: { dmg: 1.23, hp: 1.23 }, // ヒバナ（SSR）
+    flag_captain: { dmg: 0.71, hp: 0.71 }, // レオナ（SSR）
+    gambler: { dmg: 1.11, hp: 1.11 }, // ラッキ（R）
+    porter: { dmg: 1.18, hp: 1.18 }, // ゴンザ（R）
+    zakar: { dmg: 1.24, hp: 1.24 }, // ザカール（SSR）
+    drax_hunter: { dmg: 1.2, hp: 1.2 }, // ドラクス（SR）
+    baldo: { dmg: 1.21, hp: 1.21 }, // バルド（SR）
+    olga: { dmg: 1.23, hp: 1.23 }, // オルガ（SSR）
+    shino: { dmg: 0.76, hp: 0.76 }, // シノ（SSR）
+    glen: { dmg: 0.7, hp: 0.7 }, // グレン（SSR）
+    setsuna: { dmg: 0.99, hp: 0.99 }, // セツナ（SSR）
   } as Partial<Record<TankId, PvpTune>>,
   /** 守りの結果：守り切ったら +、破られたら −（そのぶんだけ、相手が攻めたときに反映） */
   defendWin: 5,

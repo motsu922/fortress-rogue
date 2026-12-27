@@ -162,17 +162,13 @@ export class DailyEventScene extends Phaser.Scene {
           sub: `${t.label}・負けても倒した分だけ持ち帰れる`,
           back: { scene: 'DailyEvent', data: { kind } },
           config: {
-            mode: 'vsAi',
             difficulty: t.difficulty,
-            formation: '3',
             enemyCount: enemies.length,
-            stageId: ev.stageId,
-            enemies: enemies.map((e) => ({ tankId: e.tankId, mob: e.mob, wave: e.wave, mobScale: e.mobScale, splitFrom: e.splitFrom })),
+            enemies: enemies.map((e) => ({ tankId: e.tankId, mob: e.mob, splitFrom: e.splitFrom })),
             dailyEvent: { kind, tier: i },
-            rivals: undefined,
           },
         };
-        this.scene.start('Select', { mode: 'vsAi', launch });
+        this.scene.start('Select', { launch });
       },
     })
       .setEnabled(left > 0)

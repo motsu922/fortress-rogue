@@ -85,9 +85,6 @@ button svg {width:55%;fill:currentColor}
 @media(orientation:portrait) {#turn {position:fixed;inset:0;background:#192541;display:grid;place-items:center}}
 
 /* DECISIONS 717：視界の切り替え、連鎖の立ち絵、決着の帯 */
-#tools #view {display:none}
-.valley #tools #view {display:block;font:bold 24px Arial;color:#c9f3ff}
-.valley #tools #view.wide {color:#ffe592;border-color:#ffda77}
 #cutin {position:absolute;right:0;top:120px;width:520px;height:230px;pointer-events:none;overflow:hidden;
   background:linear-gradient(100deg,transparent 8%,#ffd76ad0 9%,#ff8b3cd8 40%,#5b1f4ad8 100%);clip-path:polygon(12% 0,100% 0,100% 100%,0 100%);animation:cutin .9s ease-out forwards}
 #cutin img {position:absolute;right:40px;top:-30px;height:340px;filter:drop-shadow(0 4px 6px #2a0f2a)}
@@ -101,6 +98,23 @@ button svg {width:55%;fill:currentColor}
 #banner.rage b {font-size:46px;color:#ff8a7a;text-shadow:0 4px 0 #5a1212,0 0 18px #ff3b30}
 #banner small {font-size:24px;color:#fff4c6;white-space:pre-line;text-align:center;line-height:34px}
 @keyframes banner {from {transform:scaleY(0);opacity:0} to {transform:scaleY(1);opacity:1}}
+
+/* DECISIONS 747：勝利の演出 */
+#victory {position:absolute;inset:0;pointer-events:none;overflow:hidden;background:radial-gradient(ellipse at 50% 62%,transparent 34%,#140c26a6 100%);animation:fade .4s}
+#victory i {position:absolute;left:50%;top:25%;width:1500px;height:1500px;margin:-750px;border-radius:50%;opacity:.4;
+  background:repeating-conic-gradient(#ffe9a0c0 0 7deg,transparent 7deg 20deg);-webkit-mask:radial-gradient(#000 0,transparent 62%);mask:radial-gradient(#000 0,transparent 62%);animation:rays 24s linear infinite}
+#victory canvas {position:absolute;inset:0;width:100%;height:100%}
+#victory b {position:absolute;left:0;right:0;top:34px;text-align:center;font:400 96px/1 "Mochiy Pop One",sans-serif;letter-spacing:8px;white-space:nowrap}
+#victory.boss b {font-size:88px;letter-spacing:2px}
+#victory span {display:inline-block;color:#ffe15c;-webkit-text-stroke:12px #5a2412;paint-order:stroke fill;filter:drop-shadow(0 7px 0 #35122a);animation:drop .5s cubic-bezier(.2,1.5,.5,1) both}
+#victory.boss span {color:#ffb14a;-webkit-text-stroke-color:#5a0f1c}
+#victory small {position:absolute;left:50%;bottom:22px;translate:-50%;padding:6px 34px;font-size:24px;color:#fff6d8;white-space:nowrap;
+  background:linear-gradient(90deg,transparent,#1d1530e0 16%,#1d1530e0 84%,transparent);animation:fade .5s .55s both}
+.won :is(#command,#party,#tools,#stage,#message,#cutin) {opacity:0;pointer-events:none;transition:opacity .4s .5s}
+@keyframes drop {from {transform:translateY(-190px) scale(1.7);opacity:0} 60% {opacity:1} to {transform:none;opacity:1}}
+@keyframes rays {to {transform:rotate(1turn)}}
+@keyframes fade {from {opacity:0} to {opacity:1}}
+@media (prefers-reduced-motion:reduce) {#victory i,#victory span {animation:none}}
 
 /* DECISIONS 721：作戦と技の指示。戦いの進み具合は上の道のりの下へ移す */
 #command {position:absolute;left:var(--left);right:var(--right);bottom:var(--bottom);display:flex;justify-content:center;align-items:end;gap:20px}
@@ -162,8 +176,6 @@ button svg {width:55%;fill:currentColor}
 /* 上の段 */
 .valley #tools button:not(#mode) {width:66px;height:66px;border:0;border-radius:0;background:var(--round) center/100% 100% no-repeat;box-shadow:none;image-rendering:pixelated}
 .valley #tools button:not(#mode) svg {width:42%;color:#fff6d8;filter:drop-shadow(0 2px 0 #1e0f14)}
-.valley #tools #view,.valley #tools #view.wide {place-content:center;font-size:25px;color:#fff6d8}
-.valley #tools #view {display:grid}
 .valley #tools #mode {width:178px;height:62px;padding:0;font-size:23px}
 /* 左上は残りの敵の数だけ（DECISIONS 735） */
 .valley :is(#route,#meter) {display:none}
@@ -245,3 +257,16 @@ button svg {width:55%;fill:currentColor}
 .valley .command .order.tie:after {content:'';position:absolute;top:-13px;left:14px;right:0;height:8px;z-index:1;border:2px solid #0b3a22;background:linear-gradient(90deg,#4dff92 var(--left),#1c4a31 0)}
 .valley .command .order.tie.ready canvas {filter:drop-shadow(0 0 4px #e0ffe9) drop-shadow(0 0 11px #35e07a)}
 @media (prefers-reduced-motion:reduce) {.valley .command .order.ready canvas,.valley .member.low img {animation:none} .valley .member.low img {filter:drop-shadow(0 0 5px #ff2438) sepia(.6) saturate(3) hue-rotate(-30deg)}}
+/* 対戦（DECISIONS 751）：左下に自分、右下に相手。指示の札は出さない */
+#rivals {display:none}
+.duel :is(#party,#rivals) {position:absolute;display:flex;gap:30px;top:auto;bottom:calc(var(--bottom) + 34px);pointer-events:none}
+.duel #party {left:calc(var(--left) + 26px)}
+.duel #rivals {right:calc(var(--right) + 26px);flex-direction:row-reverse}
+.duel .member {width:98px;height:88px;overflow:visible}
+.duel .member .crop {inset:-80px -46px 0}
+.duel .member b {bottom:-34px;font-size:18px;white-space:nowrap}
+.duel #rivals .crop {transform:scaleX(-1)}
+.duel #rivals .hp i {background:linear-gradient(#ff9a7a,#f0333f 45%,#a5142c)}
+.duel #rivals .member b {color:#ff9d8f}
+.duel #tools #mode,.duel #command {display:none}
+.won #rivals {opacity:0;transition:opacity .4s .5s}

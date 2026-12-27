@@ -240,24 +240,21 @@ it('コンボ：飛ばない技・盾の技にも乗る', () => {
   expect(shield(true)).toBeGreaterThan(shield(false) * 1.3);
 });
 
-it('溜めの間に狙いを選び直せる。突きは離れた敵へ踏み込み、記録からも同じ結果になる', () => {
-  const g = start(), [mint, alto] = g.heroes, [near, far] = g.enemies;
+it('先に指示した敵へ技を出せる。突きは離れた敵へ踏み込み、記録からも同じ結果になる', () => {
+  const g = start(), [, alto] = g.heroes, [near, far] = g.enemies;
   g.enemies.splice(2);
   for (const [e, x] of [[near, 60], [far, 300]] as const) {
     e.stats = { ...e.stats, armor: undefined, speed: 0, power: 0 }; e.awake = true; e.hp = e.maxHp = 1e6; e.x = alto.x + x; e.depth = alto.depth;
   }
   for (const a of g.heroes) a.cooldown = 1e3;
   g.energy = ENERGY.max;
-  g.powers.cast(alto, 1, undefined, near);
-  g.input({ kind: 'pick', index: 1, at: { x: far.x, depth: far.depth, z: 0 }, foe: 1 });
-  expect(alto.charge).toMatchObject({ picked: true });
+  g.input({ kind: 'order', index: 1, slot: 1, target: { kind: 'foe', index: 1 } });
   const x = alto.x;
+  run(g, 3, () => !!alto.charge);
+  expect(alto.charge).toMatchObject({ picked: true });
   run(g, 1);
   expect(far.hp).toBeLessThan(1e6);
   expect(alto.x).toBeGreaterThan(x + 100);
-  // 溜めていない仲間・全員への技には効かない
-  g.input({ kind: 'pick', index: 0, at: { x: 0, z: 0 } });
-  expect(mint.charge).toBeUndefined();
   g.powers.cast(alto, 2);
   expect(g.powers.picks(alto)).toBeUndefined();
 });

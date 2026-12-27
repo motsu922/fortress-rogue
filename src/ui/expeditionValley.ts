@@ -22,7 +22,8 @@ import {
 } from '../meta/expedition';
 import { battleXp, giveXp } from '../meta/progression';
 import { persist, save } from '../meta/store';
-import { expeditionValleyStage, valleyModeDrops } from '../meta/valleyModes';
+import { expeditionValleyStage } from '../meta/valleyModes';
+import { valleyDropOf, valleyDrops } from '../meta/valleyStory';
 import { liveOps } from '../net/ops';
 import { syncTraining } from '../platform/trainingClock';
 import { url } from '../scroll/assets';
@@ -131,12 +132,14 @@ class Route {
   /** 戦闘のマスを見下ろしで戦う */
   async fight(nodeId: number) {
     const before = this.run;
+    const rate = liveOps().drop;
     const { stage, members, difficulty } = expeditionValleyStage(save, before, nodeId);
-    const game = await this.s.fight(stage);
+    const game = await this.s.fight(stage, new URLSearchParams(location.search).get('auto') === '1' ? undefined
+      : (e) => valleyDropOf(stage, e, { difficulty, expeditionDepth: before.depth }, rate));
     if (!game) { this.done(); return; }
     const win = game.state === 'won';
     const hp = members.map((member, i) => ({ member, ratio: game.heroes[i].hp > 0 ? game.heroes[i].hp / game.heroes[i].maxHp : 0 }));
-    const gain = this.grant(game, before, nodeId, difficulty, members);
+    const gain = this.grant(game, before, nodeId, difficulty, members, rate);
     const goldBefore = before.gold;
     this.run = applyBattleResult(before, { nodeId, win, hp });
     audio.jingle(win);
@@ -150,7 +153,7 @@ class Route {
   }
 
   /** 経験値・素材・装備を受け取る（ターン制の結果画面と同じ物） */
-  private grant(game: ScrollBattle, run: RunState, nodeId: number, difficulty: Difficulty, members: number[]): string {
+  private grant(game: ScrollBattle, run: RunState, nodeId: number, difficulty: Difficulty, members: number[], rate: number): string {
     if (new URLSearchParams(location.search).get('auto') === '1') return '';
     const win = game.state === 'won';
     const battle = valleyResult(game);
@@ -167,7 +170,7 @@ class Route {
     const kills = battle.tanks.reduce((n, t) => n + t.stats.kills, 0);
     const mats = battleMaterials(b.seed, { win, difficulty, kills, elite: b.rivals.length > 0, boss: b.formation === 'boss' });
     if (Object.keys(mats).length) addMaterials(save, mats);
-    const drops = valleyModeDrops(game, { difficulty, expeditionDepth: run.depth }, liveOps().drop);
+    const drops = valleyDrops(game, { difficulty, expeditionDepth: run.depth }, rate);
     const items = drops.length ? claimDrops(save, b.seed, drops) : [];
     if (win) { save.battlesWon++; noteDaily(save, 'win'); }
     persist();

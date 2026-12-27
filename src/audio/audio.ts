@@ -604,8 +604,12 @@ class AudioEngine {
   /** 勝利・敗北の短い曲が鳴り終わる時刻（その間に始めるBGMは、鳴り終わる少し前から） */
   private jingleUntil = 0;
   private jingleSrc: AudioBufferSourceNode | null = null;
+  private fanfareAt = -1e9;
   jingle(victory: boolean) {
     if (!this.ok) return;
+    // 戦場で鳴らし始めた勝利の曲は、結果の画面でも頭から鳴らし直さない（DECISIONS 747）
+    if (victory && performance.now() - this.fanfareAt < 7500) return;
+    this.fanfareAt = victory ? performance.now() : -1e9;
     // 音源の曲が読めていれば、BGM を止めてそれを鳴らす（戦闘の初めに読み込んでおく）
     const id: BgmId = victory ? 'win' : 'lose';
     if (this.iphone) {

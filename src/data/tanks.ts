@@ -321,7 +321,7 @@ export interface TankDef {
   twinTurn?: { self: number };
   /** 大輪の花火（ヒバナ。DECISIONS 480）：1つの爆発で巻き込んだ敵の数で威力が上がる（[2体, 3体, 4体以上] の倍率） */
   crowdBlast?: [number, number, number];
-  /** 隊長の旗（レオナ。DECISIONS 480）：投げ旗で加速、支援・待機で再行動（高さは radius の6割、最低70） */
+  /** 隊長の旗（レオナ。DECISIONS 480）：旗槍で加速、支援・待機で再行動（高さは radius の6割、最低70） */
   flagBearer?: { radius: number };
   /** 自分の手番開始時にHPを最大HPの割合で回復 */
   regen?: number;
@@ -1073,9 +1073,9 @@ const LIMITED: TankDef[] = [
     weaponNames: { wing_rescue: '天翼の救援', seraph_leap: '天翔の加護', sanctuary: '天翼の聖域' } }),
   // ── 弓使い ──
   limited('storm', { id: 'elf_archer', rarity: 'SR', name: 'リーフェ', epithet: '森の射手', nameEn: 'LIEFE', role: '精密射撃',
-    description: '森の声を聴く少女。刺さった矢から蔓を伸ばし、壁や橋を編む。戦場の形そのものを変える射手。',
-    windScale: 0.7, firepower: 1.0, weapons: ['normal', 'vine_wall', 'vine_bridge'], signature: 'vine_wall',
-    trait: { name: '蔓の矢', text: '蔓の壁・蔓の橋で地形を足せる（蔓は爆発で壊せる）・味方の弾は蔓の壁を通り抜け、リーフェのコンボが乗る（敵の弾は止める）・矢が風の影響を受けにくい' },
+    description: '森の声を聴く少女。蔓で魔物の群れを縛り、動きの止まった所を一矢で射抜く。',
+    windScale: 0.7, firepower: 1.0, weapons: ['normal', 'leaf_arrow', 'vine_bind'], signature: 'leaf_arrow',
+    trait: { name: '蔓の矢', text: '蔓縛りで敵の群れをまとめて縛る・葉風の矢は直線上の敵を貫く' },
     weaponNames: { normal: '矢' } }),
   limited('storm', { id: 'shadow_hunter', rarity: 'SR', name: 'ノクト', epithet: '影弓の狩人', nameEn: 'NOCT', role: '精密射撃・スロウ',
     description: '夜にだけ狩りをする寡黙な狩人。一度狙った獲物は、壁の向こうへ隠れても逃がさない。',
@@ -1119,10 +1119,10 @@ const LIMITED: TankDef[] = [
     trait: { name: '人形使い', text: '攻撃は使い魔だけ・使い魔は置いた手番から味方の手番の終わりに撃ち、敵の攻撃を引きつける' } }),
   // ── 銃士 ──
   limited('phantom_mirage', { id: 'iron_gunner', rarity: 'SR', name: 'グレイヴ', epithet: '黒鉄の銃士', nameEn: 'GRAVE', role: '貫通・狙撃',
-    description: '黒い鎧の傭兵。丘も壁も関係ない。地面ごと掘り抜いて、隠れた敵を撃つ。',
+    description: '黒い鎧の傭兵。どんな鎧も関係ない。黒鉄の弾で守りを砕き、その後ろの敵まで撃ち抜く。',
     weapons: ['bullet_pierce', 'drill_shot', 'rail'], signature: 'drill_shot', pierceMaxAdd: 2, weaponHeadAdd: { rail: 0.5 },
-    trait: { name: '徹甲', text: '貫通弾が貫ける敵 3→5・掘削弾は地形を150まで掘り抜いてトンネルを残す・狙撃弾は頭に当てると2倍・銃弾は真っ直ぐ飛び、風を受けない・素早さが高い' },
-    weaponNames: { bullet_pierce: '徹甲弾', drill_shot: '掘削弾', rail: '狙撃弾' } }),
+    trait: { name: '徹甲', text: '貫通弾が貫ける敵 3→5・破甲弾は直線上の敵を貫き、当たった敵の防御を5秒壊す・狙撃弾は頭に当てると2倍・銃弾は真っ直ぐ飛び、風を受けない・素早さが高い' },
+    weaponNames: { bullet_pierce: '徹甲弾', drill_shot: '破甲弾', rail: '狙撃弾' } }),
   // ── 盗賊 ──
   limited('phantom', { id: 'cat_blades', rarity: 'SR', name: 'ミャオ', epithet: '猫耳の双剣士', nameEn: 'MYAO', role: '近接・奇襲',
     description: '気まぐれな猫族の双剣使い。弧を描いて跳び、触れた敵を次々と斬り抜ける。猫の爪で斬られた敵はしばらく動きが鈍る。',
@@ -1237,7 +1237,7 @@ const LIMITED: TankDef[] = [
     maxHp: 1800, firepower: 1, weapons: ['flag_throw', 'sun_banner', 'banner_call'], signature: 'banner_call', flagBearer: { radius: 150 },
     barrelStyle: 'lance', projectile: 'arrow',
     palette: { dark: '#14203a', mid: '#2a4a7a', light: '#e0c050', hi: '#fff4c0', accent: '#ffd040', neon: 0xffd040 },
-    trait: { name: '隊長の旗', text: '近く（横150・高さ90以内）の仲間1人が投げ旗で加速。陽光の旗印か待機で再行動、号令なら最大2人。' } }),
+    trait: { name: '隊長の旗', text: '近く（横150・高さ90以内）の仲間1人が旗槍で加速。陽光の旗印か待機で再行動、号令なら最大2人。' } }),
   // ── ガチャのハズレ枠（R）：弱いが使い方で化ける。限定ではない（R の枠に混ざる） ──
   filler('guardian', { id: 'rookie_guard', rarity: 'R', name: 'トト', epithet: '見習い兵', nameEn: 'TOTO', role: '捨て身',
     description: '村の自警団の新入り。勇気だけは人一倍。打たれ弱いが、倒れるとその場で大爆発する。',

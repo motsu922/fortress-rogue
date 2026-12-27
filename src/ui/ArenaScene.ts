@@ -542,18 +542,14 @@ export class ArenaScene extends Phaser.Scene {
           sub: gate && o.gate !== undefined ? `勝てば${ARENA.ranks[o.gate].name}に昇格` : `${t.label}・勝ち +${t.win}pt`,
           back: { scene: 'Arena' },
           config: {
-            mode: 'vsAi',
             difficulty: o.uid ? PVP.defenseAi : t.difficulty,
-            formation: '3',
             enemyCount: 3,
-            stageId: 'random',
             enemies: o.heroes.map((h) => ({ tankId: h.tankId, level: h.level, stars: h.stars, gearMods: arenaHeroMods(h), ...(h.skills ? { skillLevels: h.skills } : {}) })),
             arena: { tier: o.tier, name: o.name, ...(o.uid ? { uid: o.uid } : {}), ...(o.gate !== undefined ? { gate: o.gate } : {}) },
-            rivals: undefined,
           },
         };
         // VS の幕は編成を済ませて出陣を押したあと、戦闘の直前に出す（DECISIONS 477。vsCurtain.ts）
-        this.scene.start('Select', { mode: 'vsAi', launch });
+        this.scene.start('Select', { launch });
       },
     }).setName(gate ? 'arena-go-gate' : `arena-go-${o.tier}`);
   }

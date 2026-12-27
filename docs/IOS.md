@@ -47,7 +47,7 @@
 | 項目 | 状態 / やること |
 | --- | --- |
 | **全キャラ解放のお試し設定** | `src/data/gacha.ts` の `unlockAllHeroes: true` を **false** にする（今は調整用に全員使える） |
-| アプリ名 | 「アーチクロニクル」。商標の重複がないか確認 |
+| アプリ名 | 「ウィンクルクロニクル」。商標の重複がないか確認 |
 | 本番のアイコン | 仮の画像を差し替える（1024×1024、角丸・透明なし）。`resources/icon.png` を差し替えて `ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png` へコピー |
 | 課金・広告 | 組み込み済み（下の「5. 広告と課金」）。アカウントを用意して `src/data/monetizeConfig.ts` の `enabled` を true にすると本物になる |
 | プライバシー | 広告を本物にしない間は外部送信なし。**AdMob を有効にしたら**「App のプライバシー」で広告用のデータ（端末ID・おおまかな位置・利用状況など。Google の案内に合わせる）を申告する |

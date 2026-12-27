@@ -36,10 +36,10 @@ describe('ストーリーの進行', () => {
     expect(nextStoryStage(s)).toBe('1-1');
     expect(storyUnlocked(s, '1-1')).toBe(true);
     expect(storyUnlocked(s, '1-2')).toBe(false);
-    expect(judgeStars('1-1', { win: false, allAlive: true, turns: 1 }).stars).toBe(0);
-    expect(judgeStars('1-1', { win: true, allAlive: false, turns: 99 }).stars).toBe(1);
-    expect(judgeStars('1-1', { win: true, allAlive: true, turns: 99 }).stars).toBe(2);
-    expect(judgeStars('1-1', { win: true, allAlive: true, turns: 3 }).stars).toBe(3);
+    expect(judgeStars('1-1', { win: false, allAlive: true, valley: { seconds: 1, goal: 20 } }).stars).toBe(0);
+    expect(judgeStars('1-1', { win: true, allAlive: false, valley: { seconds: 99, goal: 20 } }).stars).toBe(1);
+    expect(judgeStars('1-1', { win: true, allAlive: true, valley: { seconds: 99, goal: 20 } }).stars).toBe(2);
+    expect(judgeStars('1-1', { win: true, allAlive: true, valley: { seconds: 20, goal: 20 } }).stars).toBe(3);
     const a = recordStory(s, '1-1', 2);
     expect(a.gems).toBe(STORY_REWARD.firstClear);
     expect(storyUnlocked(s, '1-2')).toBe(true);

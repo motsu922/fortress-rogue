@@ -40,19 +40,37 @@ export interface HeroState {
   /** 弁当で次の技から引くコスト、サイコロで決まった大穴狙いのコスト（DECISIONS 734） */
   meal:number; luck?:number;
   /** 改造薬をくれたテオと、改造した技（当たりが終わるまで） */
-  ammoBy?:number; tuned?:{move:ValleyMove;by:number;hits:number;pierce:boolean;mult:number;until:number};
+  ammoBy?:number; net?:{paid:boolean}; tuned?:{move:ValleyMove;by:number;hits:number;pierce:boolean;mult:number;until:number};
   /** 隠れ身の後の一撃を背後からとする。sneak はその一撃が当たる間、backAt は次に癖が働く時刻 */
   ambush?:boolean; sneak:number; backAt:number;
   /** グレイヴ：今の1発が当たった敵。リリィ：無料になるまでに使った連射の回数（DECISIONS 736） */
   line?:Set<Enemy>; rapid:number;
+  /** ガルド：仲間をかばう残り秒数。セツナ：次の遠吠えが安い（DECISIONS 739） */
+  brace:number; howl:boolean;
+  /** 復活の技を使った（1戦に1回） */
+  prayed:boolean;
+  /** ノクト：影縫いの矢の獲物 */
+  hunt?:Enemy;
+  /** リーフェ：この矢で縛られた敵を射抜いた数 */
+  leaf:number;
+  /** シノ：影渡りの力が残る時刻 */
+  veil:number;
+  /** 最後にダメージを受けた時刻（サクヤが祓う傷）と、最後に使った技（アンコールでもう一度出す） */
+  /** エルドの鐘で強まっている。通常攻撃では使わず、次の技まで残す */
+  toll:boolean;
+  hurtAt:number; echo?:{slot:number;at:number};
 }
 export const heroState=():HeroState=>({barrier:0,barrierBy:-1,barrierTime:0,entryReady:0,hidden:0,wrath:0,endured:false,twin:false,
-  boost:1,actions:0,blast:1,last:-1,nextAuto:0,coverTime:0,petBuff:1,petTime:0,decoy:0,storedLoss:0,blessWait:TURN,meal:0,sneak:0,backAt:0,rapid:0});
+  boost:1,actions:0,blast:1,last:-1,nextAuto:0,coverTime:0,petBuff:1,petTime:0,decoy:0,storedLoss:0,blessWait:TURN,meal:0,sneak:0,backAt:0,rapid:0,brace:0,howl:false,prayed:false,leaf:0,veil:0,hurtAt:-99,toll:false});
 export interface EnemyState {
   sleep:number; wake:number; root:number; magnet:number; mark:number; markOwner?:number;
   soul?:{owner:number;time:number};
+  /** 破甲弾で防御が壊れている秒数。net：ドラクスの網（1回で得るのは1度だけなので、同じ網の敵で共有） */
+  bare:number; net?:{paid:boolean};
+  /** フリージアが凍らせた（英雄の番号） */
+  ice?:number;
 }
-export const enemyState=():EnemyState=>({sleep:0,wake:1,root:0,magnet:0,mark:0});
+export const enemyState=():EnemyState=>({sleep:0,wake:1,root:0,magnet:0,mark:0,bare:0});
 export class ValleyEffects {
   readonly pets:Pet[]=[];
   readonly fields:Field[]=[];
@@ -67,6 +85,8 @@ export class ValleyEffects {
   private protect(by:Hero|undefined,n:number) {
     if(by?.hp && by.def.id==='guardian' && n>0) this.g.quirk(by,n/(by.maxHp*QUIRK.guard.per));
   }
+  /** 多段ヒットの続き */
+  after(wait:number,run:()=>void) { this.tasks.push({wait,run}); }
   protected later(wait:number,run:()=>void) {
     // 指示した技は、少し遅れて飛ぶ弾も連鎖する（DECISIONS 721）。
     const manual=this.g.manualNow;
@@ -92,7 +112,7 @@ export class ValleyEffects {
     this.transform(h);
   }
   protected shield(h:Hero,n:number) {
-    n*=this.up;
+    n*=this.up/this.g.rage;
     // だれの技で張った盾か（守った英雄の癖に使う）。
     if(this.casting && Math.round(n)>=h.fx.barrier) h.fx.barrierBy=this.caster;
     h.fx.barrierTime=TURN*2;
@@ -102,6 +122,7 @@ export class ValleyEffects {
   protected boost(h:Hero,mult:number,actions=1) {
     h.fx.boost=Math.max(h.fx.boost,1+(mult-1)*this.up);
     h.fx.actions=Math.max(h.fx.actions,actions);
+    if(this.casting && mult>1) this.g.thank('buff',this.caster,h,1);
   }
   protected hasten(h:Hero,amount:number) {
     // 技の待ち時間が縮む効果は、共有エネルギーで渡す（3人で分け合うので1/3）。
@@ -119,11 +140,12 @@ export class ValleyEffects {
     const d=unit(h);
     const bonus=!regen ? (d?.supportMult??1)*(a.hp<=a.maxHp/2 ? d?.lowHpHealMult??1 : 1) : 1;
     const paid=(this.casting && !regen ? this.casting : 1)*this.up;
-    const n=Math.min(a.maxHp-a.hp,Math.round(value*bonus*paid*(1+(a.def.gear?.healRecv??0))));
+    const n=Math.min(a.maxHp-a.hp,Math.round(value*bonus*paid/this.g.rage*(1+(a.def.gear?.healRecv??0))));
     if(n<=0) return;
     if(a!==h && a.def.id==='life_mage') a.fx.storedLoss=Math.max(a.fx.storedLoss,1-a.hp/a.maxHp);
     if(!regen && a!==h && h.def.id==='medic' && a.hp<=a.maxHp/2) this.g.quirk(h,QUIRK.rescue);
-    h.healed+=n; a.hp+=n;
+    h.healed+=n; a.hp+=n; this.g.healEvent(a,n);
+    this.g.thank('heal',h.index,a,n/a.maxHp);
     this.g.emit('holy',a,104,'#8affad',undefined,'heal');
     if(!regen && d?.healRegen) a.fx.regen={pct:d.healRegen.pct,left:d.healRegen.turns,owner:h.index,wait:TURN};
     if(!regen && d?.healHaste) this.hasten(a,d.healHaste/100);
@@ -133,13 +155,14 @@ export class ValleyEffects {
     const receivers=new Map<Hero,Hero>();
     for(const a of targets) {
       if(!a.hp||a.evade>0||a.fx.hidden>0) continue;
-      const guard=unit(a)?.intercept ? undefined : this.live().filter(t=>t!==a && !t.fx.hidden &&
-        !!unit(t)?.intercept && gap2(a,t)<=unit(t)!.intercept!).sort((l,r)=>gap2(a,l)-gap2(a,r))[0];
+      const guard=this.live().find(t=>t!==a && t.fx.brace && !a.fx.brace) ?? (unit(a)?.intercept ? undefined : this.live().filter(t=>t!==a && !t.fx.hidden &&
+        !!unit(t)?.intercept && gap2(a,t)<=unit(t)!.intercept!).sort((l,r)=>gap2(a,l)-gap2(a,r))[0]);
       if(guard) receivers.set(guard,a);
       else if(!receivers.has(a)) receivers.set(a,a);
     }
     for(const [h,a] of receivers) {
-      if(h.hit>0||h.evade>0||!h.hp) continue;
+      // 被弾のあとの短い無敵は、魔物に囲まれたときのため。対戦では付けない
+      if((h.hit>0 && !this.g.rival)||h.evade>0||!h.hp) continue;
       const d=unit(h), f=h.fx;
       if(f.decoy) { f.decoy=0; this.g.emit('dirt',h,115); continue; }
       const covered=a!==h;
@@ -148,23 +171,25 @@ export class ValleyEffects {
         this.g.emit('holy',a,92,'#9cebff',pos(h,35),'shield');
         h.prevented+=Math.round(value*(a.def.armor??1));
         this.protect(h,value*(a.def.armor??1));
+        this.g.thank('guard',h.index,a,value*(a.def.armor??1)/a.maxHp);
       }
-      const taken=(h.form ? d?.fieldForm?.taken??1 : 1)*(covered?1-COVER_REDUCTION:1);
+      const taken=(h.form ? d?.fieldForm?.taken??1 : 1)*(covered?1-COVER_REDUCTION:1)*(f.brace ? QUIRK.scales.taken : 1);
       const rival=source && this.g.heroes.find(t=>t.hp && t.fx.duel?.e===source);
       const duel=rival && rival!==h ? rival.fx.duel!.others:1;
       const sanctuary=this.fields.find(z=>z.kind==='sanctuary' && gap2(z,h)<=z.radius);
-      const n=Math.round(value*duel*(sanctuary ? .75 : 1)*taken*(h.def.armor??1)*STYLES[h.style].take*(h.hp<=h.maxHp*.3?1-(h.def.gear?.lowDef??0):1)*
+      const n=Math.round(value*duel*(sanctuary ? .75 : 1)*(this.g.energy!==undefined && this.inside(h,'heal') ? QUIRK.ward : 1)*taken*(h.def.armor??1)*STYLES[h.style].take*(h.hp<=h.maxHp*.3?1-(h.def.gear?.lowDef??0):1)*
         (this.g.perk===2 ? .6:1));
       const block=Math.min(n,f.barrier);
       f.barrier-=block; h.prevented+=block;
-      if(!covered && f.barrierBy!==h.index) this.protect(this.g.heroes[f.barrierBy],block);
+      if(!covered && f.barrierBy!==h.index) { this.protect(this.g.heroes[f.barrierBy],block); this.g.thank('guard',f.barrierBy,h,block/h.maxHp); }
       let loss=n-block;
       const blessing=f.undying ?? (sanctuary && {owner:sanctuary.h.index,scale:sanctuary.move.scale});
       const saved=loss>=h.hp && !f.saved && blessing;
       if(saved) { f.saved=true; loss=h.hp-1; }
       else if(loss>=h.hp && d?.lastStand && !f.endured) { f.endured=true; loss=h.hp-1; }
       else if(head && loss>=h.hp && h.hp===h.maxHp && this.live().some(t=>unit(t)?.headWardAura)) loss=h.hp-1;
-      if(d?.wrath) f.wrath=Math.min(f.wrath+Math.min(h.hp,loss)*d.wrath.rate,h.maxHp*d.wrath.cap);
+      if(d?.wrath) f.wrath=Math.min(f.wrath+Math.min(h.hp,loss)/(f.brace ? QUIRK.scales.taken : 1)*d.wrath.rate,h.maxHp*d.wrath.cap);
+      if(loss>0) f.hurtAt=this.g.time;
       this.g.loseHp(h,loss);
       if(saved) {
         const owner=this.g.heroes[saved.owner];
@@ -198,8 +223,12 @@ export class ValleyEffects {
     if(f.mark && !m?.w.warhead.bloom && f.markOwner!==h.index) { raw*=1+f.mark; f.mark=0; }
     if(!m) return raw;
     const w=m.w,wh=w.warhead,f0=h.fx;
-    if(f0.line && m!==normal(h) && !f0.line.has(e) && f0.line.add(e).size===QUIRK.line.foes) this.g.quirk(h,QUIRK.line.gain);
-    if(d.wrath && h.fx.wrath && w.cast!=='wrathBurst') { raw+=h.fx.wrath; h.fx.wrath=0; }
+    const many=h.def.id==='firework_maker' ? QUIRK.bloom : QUIRK.line;
+    if(f0.line && m!==normal(h) && !f0.line.has(e) && f0.line.add(e).size===many.foes) this.g.quirk(h,many.gain);
+    if(w.id==='leaf_arrow' && f.root>0 && f0.leaf<QUIRK.leaf) { f0.leaf++; this.g.quirk(h,1); }
+    if(w.id==='root_arrow' && h.def.id==='shadow_hunter' && (!f0.hunt || e.maxHp>f0.hunt.maxHp)) f0.hunt=e;
+    if(w.id==='drill_shot' && h.def.id==='iron_gunner') f.bare=QUIRK.crack.sec;
+    if(d.wrath && h.fx.wrath && w.cast!=='wrathBurst' && this.g.energy===undefined) { raw+=h.fx.wrath; h.fx.wrath=0; }
     if(h.fx.duel?.e===e) raw*=h.fx.duel.mult;
     if(d.preyHunt) h.fx.prey=e;
     if(d.markOnHit) {f.mark=d.markOnHit.bonus;f.markOwner=h.index;}
@@ -216,23 +245,30 @@ export class ValleyEffects {
       }
       if(d.hitRefundMove) h.dash=Math.max(0,h.dash-d.hitRefundMove/100);
     }
-    if(wh.root) f.root=TURN*1.35;
+    if(wh.root) { f.root=TURN*(w.id==='vine_bind' ? 2.2 : 1.35); f.net=h.def.id==='drax_hunter' ? h.fx.net : undefined; }
     if(wh.duel) h.fx.duel={e,time:wh.duel.turns*TURN,mult:wh.duel.mult,others:wh.duel.others};
-    if(wh.freeze && !e.boss) e.frozen=TURN*.65;
+    if(wh.freeze && !e.boss) { e.frozen=TURN*.65; f.ice=h.def.id==='frost_witch' ? h.index : undefined; }
     if(wh.sleep && !e.boss) { f.sleep=TURN; f.wake=d.lullaby??1; }
     if(wh.magnetize) f.magnet=Math.min(4,f.magnet+wh.magnetize);
     if(!e.boss && d.soulReap && (w.leap || w.cast==='soulChain' || w.cast==='abyss')) f.soul={owner:h.index,time:d.soulReap.turns*TURN};
     if(head) {
       // 自動の狙いは頭に当たりやすいので、共有エネルギーの戦闘では弱った敵へのとどめだけにする（DECISIONS 721）。
-      if(d.headshotKill && !e.boss && !e.mid && (this.g.energy===undefined || e.hp<=e.maxHp*ENERGY.finish)) return Math.max(raw,e.hp);
+      if(d.headshotKill && !this.g.rival && !e.boss && !e.mid && (this.g.energy===undefined || e.hp<=e.maxHp*ENERGY.finish)) return Math.max(raw,e.hp);
       raw*=1.5+(d.weaponHeadAdd?.[w.id]??0)+(d.weakPointBonus??0);
     }
     return raw;
   }
   slain(e:Enemy,by?:Hero) {
+    if(by?.hp && by.def.id==='anemone') this.g.quirk(by,QUIRK.kill);
     if(by?.hp && by.def.id==='storm') this.g.quirk(by,QUIRK.kill);
+    if(by?.hp && by.def.id==='cat_blades' && e.stats.reach>=300) this.g.quirk(by,QUIRK.prowl);
     for(const h of this.live()) if(h.fx.duel?.e===e) { h.fx.duel=undefined; if(h.def.id==='phantom_mirage') this.g.quirk(h,QUIRK.duel); }
     if(this.g.links.poisoned(e) || this.inside(e,'miasma')) for(const h of this.live()) if(h.def.id==='smoke_alchemist') this.g.quirk(h,QUIRK.venom);
+    for(const h of this.live()) if(h.fx.hunt===e) { h.fx.hunt=undefined; this.g.quirk(h,QUIRK.hunt); }
+    const ice=e.frozen>0 && e.fx.ice!==undefined ? this.g.heroes[e.fx.ice] : undefined;
+    if(ice?.hp && by && by!==ice) this.g.quirk(ice,QUIRK.ice);
+    const net=e.fx.root ? e.fx.net : undefined;
+    if(net && !net.paid) { net.paid=true; for(const h of this.live()) if(h.def.id==='drax_hunter') this.g.quirk(h,QUIRK.net); }
     const run=by?.def.run;
     if(by?.hp && run) {
       if(run.killHeal) this.heal(by,by,by.maxHp*run.killHeal,true);
@@ -277,14 +313,17 @@ export class ValleyEffects {
   terrain(h:Hero,m:ValleyMove,at:Point,blast:number) {
     const wh=m.w.warhead;
     if(blast>0) for(const z of this.fields.filter(z=>z.kind==='keg' && gap2(z,at)<blast+22)) {
-      this.fields.splice(this.fields.indexOf(z),1); this.detonate(z,true);
+      this.fields.splice(this.fields.indexOf(z),1);
+      if(z.h!==h && z.h.hp && z.h.def.id==='powder_alchemist') this.g.quirk(z.h,QUIRK.spark);
+      this.detonate(z,true);
     }
+    if(m.w.id==='big_magnet' && h.def.id==='magnet_tinker' && this.foes(at,wh.pull?.radius??0).length>=QUIRK.pull.foes) this.g.quirk(h,QUIRK.pull.gain);
     if(wh.keg) this.place(h,m,at,'keg',wh.keg.blastRadius,TURN*2,wh.keg.damage*m.scale*.44);
     if(wh.wall||wh.vineWall) this.place(h,m,at,'wall',wh.vineWall?74:57,TURN*2);
     if(wh.vineBridge) this.place(h,m,at,'bridge',wh.vineBridge.len/2,TURN*3);
     if(wh.gate) { this.place(h,m,h,'gate',48,TURN*4); this.place(h,m,at,'gate',48,TURN*4); }
     const z=wh.zone;
-    if(z) this.place(h,m,at,z.kind,z.radius,z.turns*TURN,z.amount*m.scale*(z.kind==='heal'?1:.36));
+    if(z) this.place(h,m,at,z.kind,z.radius,z.turns*TURN,z.amount*m.flat*(z.kind==='heal'?this.casting||1:.36));
   }
   private pulse(z:Field) {
     const {h,kind:k,damage:n,radius:r}=z;
@@ -294,23 +333,23 @@ export class ValleyEffects {
       const targets=this.foes(h,r);
       for(let i=0;i<FIELD_PULSE.stormTargets && targets.length;i++) {
         const e=targets.splice(this.g.random.int(0,targets.length-1),1)[0];
-        this.fx(z.move,e,100); this.g.strike(e,h,n);
+        this.fx(z.move,e,100); this.g.strike(e,h,n,false,undefined,undefined,false,'thunder');
       }
     } else if(k==='sanctuary') {
-      for(const a of this.live()) if(gap2(a,z)<=r) this.heal(h,a,FIELD_PULSE.sanctuaryHeal*z.move.scale);
-      for(const e of this.foes(z,r)) this.g.strike(e,h,FIELD_PULSE.sanctuarySmite*z.move.scale);
+      for(const a of this.live()) if(gap2(a,z)<=r) this.heal(h,a,FIELD_PULSE.sanctuaryHeal*z.move.flat);
+      for(const e of this.foes(z,r)) this.g.strike(e,h,FIELD_PULSE.sanctuarySmite*z.move.flat);
     } else if(['miasma','fire','ice','frost','magnet'].includes(k)) {
       for(const e of this.foes(z,r)) {
         if(k==='ice'||k==='frost') this.g.links.slow(e,.5);
         if(k==='magnet') this.g.links.pull(e,z,n);
-        else if(n>0) { this.g.pure=k==='miasma' && h.def.id==='smoke_alchemist'; this.g.strike(e,h,n); this.g.pure=false; }
+        else if(n>0) { this.g.pure=k==='miasma' && h.def.id==='smoke_alchemist'; this.g.strike(e,h,n,false,undefined,undefined,false,k==='miasma' ? 'poison' : k==='fire' ? 'fire' : 'ice'); this.g.pure=false; }
       }
     }
   }
   protected addPet(h:Hero,m:ValleyMove,p:Point) {
     const t=m.w.warhead.turret!;
     const kind=t.kind??'cannon',lv=m.level-1,stat=unit(h)?.statSkill;
-    const hp=t.hp*(1+.23*lv)+(stat?.kind==='summonHp'?h.maxHp*stat.mult:0);
+    const hp=t.hp*(m.flat/m.scale)*(1+.23*lv)+(stat?.kind==='summonHp'?h.maxHp*stat.mult:0);
     const damage=t.damage*m.scale*(1+.18*lv)/(1+.1*lv)*.36*unit(h)!.firepower;
     this.pet(h,p,kind,hp,damage,t.range,t.turns*TURN,h.def.kit?.awakened?2:1);
   }
@@ -342,7 +381,7 @@ export class ValleyEffects {
     const g=this.g;
     for(const e of g.enemies) if(onField(e)) {
       const f=e.fx;
-      f.root=Math.max(0,f.root-DT); f.sleep=Math.max(0,f.sleep-DT);
+      f.root=Math.max(0,f.root-DT*g.wear); f.bare=Math.max(0,f.bare-DT); f.sleep=Math.max(0,f.sleep-DT*g.wear);
       if(f.soul && (f.soul.time-=DT)<=0) f.soul=undefined;
     }
     for(const h of g.heroes) if(h.hp) {
@@ -350,7 +389,7 @@ export class ValleyEffects {
       this.transform(h);
       if(h.form && h.def.id==='glen') g.quirk(h,DT/QUIRK.drake);
       if(f.barrier && (f.barrierTime-=DT)<=0) f.barrier=0;
-      f.decoy=Math.max(0,f.decoy-DT);
+      f.decoy=Math.max(0,f.decoy-DT); f.brace=Math.max(0,f.brace-DT);
       f.hidden=Math.max(0,f.hidden-DT); f.coverTime=Math.max(0,f.coverTime-DT);
       if(f.duel && ((f.duel.time-=DT)<=0||!f.duel.e.hp)) f.duel=undefined;
       if(f.petTime && (f.petTime-=DT)<=0) {f.petBuff=1; f.petTime=0;}
@@ -375,6 +414,7 @@ export class ValleyEffects {
       const p=this.pets[i];
       if(!p.hp||p.hp<0||(p.time-=DT)<=0) {
         this.pets.splice(i,1);
+        if(p.h.hp && p.h.def.id==='zakar') this.g.quirk(p.h,QUIRK.legion);
         const burst=unit(p.h)?.familiarBurst;
         if(burst && p.hp>0) {
           this.g.emit('fire',p,burst.radius*2);

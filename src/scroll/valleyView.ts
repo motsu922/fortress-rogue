@@ -1,5 +1,6 @@
+import { pixelText } from './pixelDigits';
 import { ARMORS } from '../data/foeArmor';
-import { clamp, type Point, type SkillTarget, type ScrollBattle, type ScrollEvent, type Shot } from '../core/scrollBattle';
+import { alive, clamp, type Point, type SkillTarget, type ScrollBattle, type ScrollEvent, type Shot } from '../core/scrollBattle';
 import { DASH, VALLEY, type ValleyLand, type ValleyStage, type ValleyBackdrop } from '../data/scroll';
 import { OMEN, OMEN_RULE } from '../data/foeOmen';
 import { radiusFor } from '../core/valleyPowers';
@@ -19,10 +20,12 @@ const TAU = 2 * PI;
 import { SkillShow, castPose, type Pose } from './skillShow';
 import { ENERGY } from '../data/valleyEnergy';
 import { MID_BOSS, midMove } from '../data/midBosses';
-import { TILT, ZOOM, fitZoom, ZOOM_FAR, ZOOM_NEAR, groundLine, midLine, panoramaFrame, scaleAt, depthAt, project, setZoom, unprojectTerrain } from './valleyCamera';
+import { TILT, ZOOM, fitZoom, ZOOM_NEAR, groundLine, midLine, panoramaFrame, scaleAt, depthAt, project, setZoom, unprojectTerrain } from './valleyCamera';
 import { TRIAL_FIELD } from '../data/valleySlopes';
 import { liftAt, EMPTY_TERRAIN, onSurface, surfaceHeight } from '../core/valleyTerrain';
 import { BOSS_MOVE } from '../data/bossMoves';
+import type { LootShow } from './lootShow';
+import type { Line } from '../core/victoryTalk';
 import type { AnimName } from '../rendering/spriteSheets';
 import { POWER_MAX } from '../data/balance';
 import { drawHill, drawWall } from './valleyObstacles';
@@ -62,12 +65,23 @@ const breathFrames:Record<string,readonly number[]> = {
 // 斜め上から投影した地面・ビルボード・照準はすべて同じカメラを使う。
 /** 技名の吹き出しを出す秒数 */
 const SHOUT = 1.5;
+/** 勝ったあとの会話：話し始めと、次の人が話すまでの間（秒）、吹き出しを置く高さの上限 */
+const CHAT = { from: 1.3, gap: .85, top: 270 };
+/** 勝ったあとの並び：間隔と奥行き（戦場の座標）、歩き出しと長さ（秒）、寄る倍率、足元の高さ（画面の割合） */
+const LINEUP = { gap: 150, depth: 0, from: .35, time: .8, zoom: 1.9, feet: .8 };
 /** 残像を置く間隔と、消えるまでの秒数 */
 const GHOST = { every: .045, life: .3 };
 /** 技のカメラが寄る強さと、見る所の横位置・画面での高さ */
-interface Look { k: number; x: number; up: number; low: number; zoom: number }
+interface Look { k: number; x: number; up: number; low: number; zoom: number; feet?: number }
 /** 技のカメラ（秒・仮の値）。寄る→着弾する所へ動く→当たってから少し見せる→戻る。big は大きく寄る費用（DECISIONS 723） */
-export const SHOT = { lean: .32, pan: .34, stay: .45, back: .3, max: 1.3, zoom: 1.62, pick: 1.2, big: 4 };
+const SHOT = { lean: .32, pan: .34, stay: .45, back: .3, max: 1.3, zoom: 1.25, big: 4 };
+
+/** 重なりの順（大きいほど奥）。ボスは一番奥、中ボスや大型の敵の体に隠れる英雄はその手前 */
+export function frontLayer(b: { x: number; depth: number; boss?: boolean; index?: number }, mids: readonly { x: number; depth: number }[]) {
+  if (b.boss) return VALLEY.back + 1;
+  if (b.index === undefined) return b.depth;
+  return mids.reduce((n, m) => Math.abs(m.x - b.x) < 190 ? Math.min(n, m.depth - .1) : n, b.depth);
+}
 
 export class ValleyView extends MeadowView {
   /** 引っ張っている技ボタンの英雄と技 */
@@ -91,20 +105,20 @@ export class ValleyView extends MeadowView {
   private readonly light;
   private approach=0;
   private readonly land: ValleyLand;
-  /** 広い視界（DECISIONS 717） */
-  wide = false;
   private punch = { t: 0, x: 0, depth: 0 };
   private shakeTime = 0;
   private shakePower = 0;
   private battle?: ScrollBattle;
   /** 決着の演出中。勝利時はその場で決めポーズを取る */
   finale: 'won' | 'lost' | undefined;
+  /** 倒した敵が落とした装備の光の柱（DECISIONS 748） */
+  loot?: LootShow;
   /** 勝って決めポーズを始めた時刻（DECISIONS 718） */
   private wonAt: number | undefined;
   /** コンボの一瞬のズーム。at に寄る */
   chainPunch(at: Point) { this.punch = { t: .42, x: at.x, depth: at.depth ?? 0 }; }
   /** 技のカメラ。使った英雄に寄り、着弾する所へ動き、戻る */
-  private shot: { hero: number; to: Point; cost: number; t: number; pick?: boolean; goAt?: number; hitAt?: number; was?: Look } | undefined;
+  private shot: { hero: number; to: Point; cost: number; t: number; goAt?: number; hitAt?: number; was?: Look } | undefined;
   private look: Look | undefined;
   /** 頭上の技名の吹き出し（英雄の番号ごと） */
   private readonly show = new SkillShow(p => this.surface(p));
@@ -114,26 +128,34 @@ export class ValleyView extends MeadowView {
   private fit = ZOOM_NEAR;
   /** 先頭と最も手前の仲間の、足元の高さ（上下の中央寄せ用） */
   private rise?: { up: number; low: number };
-  private shouts = new Map<number, { name: string; color: string; t: number }>();
+  private shouts = new Map<number, { name: string; color: string; t: number; stay?: boolean }>();
   private drawShouts(g: ScrollBattle, dt: number) {
     const c = this.ctx;
+    const placed: { x: number; y: number; w: number }[] = [];
     for (const [i, s] of this.shouts) {
       s.t += dt;
       const h = g.heroes[i];
-      if (s.t >= SHOUT || !h?.hp) { this.shouts.delete(i); continue; }
+      if ((s.t >= SHOUT && !s.stay) || !h?.hp) { this.shouts.delete(i); continue; }
       const p = this.surface(h), pop = s.t < .12 ? .6 + s.t / .12 * .5 : s.t < .2 ? 1.1 - (s.t - .12) / .08 * .1 : 1;
       c.save();
       c.font = this.face.replace('$', '24'); c.textAlign = 'center'; c.textBaseline = 'middle';
       const w = round(c.measureText(s.name).width / 2) + 14, H = 19, foot = p.y - (92 + (h.charge ? 44 : 26)) * p.k;
       // 画面の端と上の表示にかからない所へ。しっぽだけは本人を指す。
-      const x = clamp(round(p.x), 100 + w, 1270 - w), y = Math.max(166, round(foot - H - 11));
-      c.globalAlpha = clamp((SHOUT - s.t) / .2, 0, 1);
+      const x = clamp(round(p.x), 100 + w, 1270 - w), y0 = Math.max(s.stay ? CHAT.top : 166, round(foot - H - 11));
+      // 会話が並ぶときは、重ならない高さまで上へずらす
+      let y = y0;
+      if (s.stay) {
+        while (y > CHAT.top && placed.some(b => Math.abs(b.x - x) < b.w + w + 8 && Math.abs(b.y - y) < H * 2 + 14)) y -= 4;
+        placed.push({ x, y, w });
+      }
+      const drop = Math.min(46, 12 + y0 - y);
+      c.globalAlpha = s.stay ? 1 : clamp((SHOUT - s.t) / .2, 0, 1);
       c.translate(x, y); c.scale(pop, pop);
       const tail = clamp(round(p.x) - x, 16 - w, w - 16);
       const shape = (g: number) => {
         c.beginPath();
         c.moveTo(-w - g + 5, -H - g); c.lineTo(w + g - 5, -H - g); c.lineTo(w + g, -H - g + 5); c.lineTo(w + g, H + g - 5); c.lineTo(w + g - 5, H + g);
-        c.lineTo(tail + 8 + g, H + g); c.lineTo(tail, H + 12 + g * 1.5); c.lineTo(tail - 8 - g, H + g);
+        c.lineTo(tail + 8 + g, H + g); c.lineTo(tail, H + drop + g * 1.5); c.lineTo(tail - 8 - g, H + g);
         c.lineTo(-w - g + 5, H + g); c.lineTo(-w - g, H + g - 5); c.lineTo(-w - g, -H - g + 5); c.closePath(); c.fill();
       };
       c.fillStyle = '#1e0f14'; shape(5);
@@ -145,14 +167,45 @@ export class ValleyView extends MeadowView {
   }
   /** 技のカメラを除いた、ふだんの見る所 */
   private base = 572;
-  /** 技を追う。狙いを選べるように、いつも最後に使った仲間へ移る */
+  /** 技を追う。いつも最後に使った仲間へ移る */
   follow(e: ScrollEvent) {
     if (e.helper === undefined || matchMedia('(prefers-reduced-motion:reduce)').matches) return false;
     this.shot = { hero: e.helper, to: { x: e.x, z: e.z, depth: e.depth }, cost: e.n, t: 0, was: this.look };
     return true;
   }
   /** 寄る強さ（0〜1）と、いま見る所 */
+  /** 勝ったら、立っている仲間の全員が入るように寄る（DECISIONS 747） */
+  private wonFor = 0;
+  /** 勝ったあとの会話。1人ずつ間をあけて話し、吹き出しは最後まで残す（DECISIONS 747） */
+  private lines: Line[] = [];
+  chat(lines: Line[]) { this.lines = lines; this.shouts.clear(); }
+  private line = new Map<number, { x: number; depth: number; z: number; to: number }>();
+  private cheer(g: ScrollBattle, dt: number): Look | undefined {
+    const live = g.heroes.filter(h => h.hp && !h.foe);
+    if (!live.length) return;
+    this.wonFor += dt;
+    this.lines.forEach((l, i) => {
+      if (this.wonFor > CHAT.from + i * CHAT.gap && !this.shouts.has(l.hero)) this.shouts.set(l.hero, { name: l.text, color: '#7ec8ff', t: 0, stay: true });
+    });
+    const ease = (v: number) => { const u = clamp(v, 0, 1); return u * u * (3 - 2 * u); };
+    // 3人が横に並んで決めポーズ。左右の順は戦い終わりの並びのまま。
+    if (!this.line.size) {
+      const order = [...live].sort((a, b) => a.x - b.x), mid = order.reduce((n, h) => n + h.x, 0) / order.length;
+      order.forEach((h, i) => this.line.set(h.index, { x: h.x, depth: h.depth, z: h.z, to: mid + (i - (order.length - 1) / 2) * LINEUP.gap }));
+    }
+    const walk = ease((this.wonFor - LINEUP.from) / LINEUP.time);
+    for (const h of live) {
+      const l = this.line.get(h.index);
+      if (!l) continue;
+      h.x = l.x + (l.to - l.x) * walk; h.depth = l.depth + (LINEUP.depth - l.depth) * walk; h.z = l.z * (1 - walk); h.face = 1;
+    }
+    // 倒れた敵が消えるところまで進める（戦いの時計は止まっているため）
+    for (const e of g.enemies) if (e.hp <= 0) e.dead += dt;
+    const mid = [...this.line.values()].reduce((n, l) => n + l.to, 0) / this.line.size, up = this.riseOf({ x: mid, depth: LINEUP.depth, z: 0 });
+    return { k: ease((this.wonFor - .3) / 1.1), x: mid, up, low: up, zoom: LINEUP.zoom, feet: LINEUP.feet };
+  }
   private shotAt(g: ScrollBattle, dt: number): Look | undefined {
+    if (this.finale === 'won') return this.cheer(g, dt);
     const s = this.shot;
     if (!s) return;
     s.t += dt;
@@ -162,15 +215,10 @@ export class ValleyView extends MeadowView {
     if (s.t >= end + SHOT.back || !g.heroes[s.hero]) { this.shot = undefined; return; }
     const ease = (v: number) => { const k = clamp(v, 0, 1); return k * k * (3 - 2 * k); };
     const h = g.heroes[s.hero];
-    // 狙いを選べる間は、寄りを弱めて相手も画面に入れる（DECISIONS 728）
-    if (h.charge) { s.pick = !!g.powers.picks(h); if (s.pick) s.to = g.powers.goal(h); }
-    const base = s.pick ? .42 : 0, pan = s.goAt === undefined ? 0 : ease((s.t - s.goAt) / SHOT.pan), go = base + (1 - base) * pan;
-    const near = s.pick || s.cost >= SHOT.big ? 1 : .6;
-    const at = { k: near * (1 - ease((s.t - end) / SHOT.back)), x: h.x + (s.to.x - h.x) * go, up: this.riseOf(h) + (this.riseOf(s.to) - this.riseOf(h)) * pan, low: 0,
-      zoom: s.pick ? SHOT.pick + (SHOT.zoom - SHOT.pick) * pan : SHOT.zoom };
-    // 狙いを選ぶ間は、手前の仲間と相手も下の札に隠さない
-    const front = s.pick ? Math.min(at.up, this.riseOf(s.to), ...g.heroes.filter(o => o.hp).map(o => this.riseOf(o))) : at.up;
-    at.low = front + (at.up - front) * pan;
+    if (h.charge && g.powers.picks(h)) s.to = g.powers.goal(h);
+    const go = s.goAt === undefined ? 0 : ease((s.t - s.goAt) / SHOT.pan), near = s.cost >= SHOT.big ? 1 : .6;
+    const at = { k: near * (1 - ease((s.t - end) / SHOT.back)), x: h.x + (s.to.x - h.x) * go, up: this.riseOf(h) + (this.riseOf(s.to) - this.riseOf(h)) * go, low: 0, zoom: SHOT.zoom };
+    at.low = at.up;
     // 前の技を見せている途中からでも、なめらかにつなぐ。
     const u = ease(s.t / (SHOT.lean * .8)), was = s.was ?? { ...at, k: 0 };
     return { k: was.k + (at.k - was.k) * u, x: was.x + (at.x - was.x) * u, up: was.up + (at.up - was.up) * u, low: was.low + (at.low - was.low) * u, zoom: was.zoom + (at.zoom - was.zoom) * u };
@@ -214,6 +262,9 @@ export class ValleyView extends MeadowView {
   private focus = 572;
   private blurred = new Map<HTMLCanvasElement, HTMLCanvasElement>();
 
+  /** 実際のコマの間隔と、目標の間隔（秒）。重い端末では背景を粗くする */
+  pace(dt: number, target: number) { this.field?.measure(dt, target); }
+  lighten() { this.field?.lighten(); }
   dispose() { this.enemyOutline.dispose(); this.field?.dispose(); }
 
   override receive(events: ScrollEvent[]) {
@@ -243,7 +294,7 @@ export class ValleyView extends MeadowView {
     this.shot = this.look = undefined;
     this.shouts.clear(); this.show.reset(); this.ghosts.clear(); this.midBursts.length = 0;
     this.fit = ZOOM_NEAR; this.rise = undefined;
-    this.finale = undefined;
+    this.finale = undefined; this.wonFor = 0; this.lines = []; this.line.clear(); this.loot?.clear();
     this.wonAt = undefined;
     this.punch.t = 0;
   }
@@ -280,7 +331,7 @@ export class ValleyView extends MeadowView {
   targetAt(g: ScrollBattle, x: number, y: number) {
     let best: SkillTarget | undefined, near = Infinity;
     const check = (b: ScrollBattle['hero'] | ScrollBattle['enemies'][number], index: number) => {
-      if (!b.hp || Math.abs(b.x-this.focus) >= 890*ZOOM_NEAR/ZOOM) return;
+      if (!alive(b) || Math.abs(b.x-this.focus) >= 890*ZOOM_NEAR/ZOOM) return;
       const p = this.targetBox(g,b);
       if (!p) return;
       const dx = p.x-x, dy = p.y-y;
@@ -449,7 +500,7 @@ export class ValleyView extends MeadowView {
     near.save();
     near.translate(0,h-this.ground-236);
     for (const o of this.village.props) {
-      if (o.depth<0 && Math.abs(o.x-this.focus)<635) this.prop(near,o,false);
+      if (o.depth<0 && Math.abs(o.x-this.focus)<635*ZOOM_NEAR/ZOOM) this.prop(near,o,false);
     }
     near.restore();
     drawBank(near,this.nearBank,this.focus,scaleAt(BANK_DEPTH.front),h,1.83);
@@ -540,8 +591,10 @@ export class ValleyView extends MeadowView {
     for (const hill of terrain.hills) if (Math.abs(hill.x-this.focus) < view+hill.r) drawHill(c,hill,P,this.land);
     // 奥の英雄を大きな翼で隠さない。足元の位置と予告範囲は元の座標を使う。
     type Body = ScrollBattle['hero'] | ScrollBattle['enemies'][number];
-    const layer = (b: Body | Wall) => 'boss' in b && b.boss ? VALLEY.back+1 : b.depth;
-    const list = [...g.heroes, ...g.enemies].filter(b => b.dead < .62 && Math.abs(b.x-this.focus)<view)
+    // 手前に立つ中ボスや大型の敵と重なる英雄は、そのすぐ手前に出す（DECISIONS 757）。
+    const mids = g.enemies.filter(e => (e.mid || !e.boss && e.stats.radius >= 60) && !e.waiting && e.dead < .62);
+    const layer = (b: Body | Wall) => frontLayer(b, mids);
+    const list = [...g.heroes.filter(h => !(h.foe && h.hp && this.finale === 'won')), ...g.enemies.filter(e => !e.waiting)].filter(b => b.dead < .62 && Math.abs(b.x-this.focus)<view)
       .sort((a,b) => layer(b)-layer(a));
     const lift = (b: Body) => liftAt(terrain,b);
     for (const b of list) {
@@ -556,7 +609,7 @@ export class ValleyView extends MeadowView {
         if(b.fx.barrier>0) this.ring(b,43,'#5eddff19','#8decff',2);
         if (b.shield) this.ring(b,290,'#51ccff1f','#73cfff',3);
         if (b.buff) this.ring(b,41,'#ffd26240','#ffd262',3);
-        this.ring(b,34,'#142d3d36',b.def.color+'a9',2);
+        this.ring(b,34,'#142d3d36',b.foe ? '#ff4a4ad0' : b.def.color+'a9',2);
       }
     }
     // 雑魚の構え：突進の予告線（伸びていく赤い帯）と、山なりの投げ弾の着弾円。
@@ -637,15 +690,16 @@ export class ValleyView extends MeadowView {
     for (const b of draws) {
       if (!('hp' in b)) { drawWall(c,b,P({ x:b.x, depth:b.depth, z:liftAt(terrain,b) }),this.land); continue; }
       const hero = 'index' in b;
-      if (!hero && b.frozen && !b.stun && b.hp) this.ring(b,45,'#7be1ff88','#d9ffff',3);
+      const held = hero ? g.held?.(b).e : b;
+      if (held?.frozen && !held.stun && b.hp) this.ring(b,45,'#7be1ff88','#d9ffff',3);
       const guard=hero ? b.fx.cover : undefined;
       const reach=hero ? .66*sin(PI*b.fx.coverTime/.3) : 0;
       const rise = hero ? 0 : b.air;
       const sheetId = hero ? (b.form ? unit(b)?.fieldForm?.sheet : undefined) ?? b.def.id : b.sprite;
       const p=this.surface(guard?{x:b.x+(guard.x-b.x)*reach,depth:b.depth+((guard.depth??0)-b.depth)*reach,z:rise}:{...b,z:rise});
-      if(!hero && b.hp) {
-        const status=b.fx.sleep?'Zzz':b.fx.magnet?'磁×'+b.fx.magnet:b.fx.root?'拘束':b.fx.mark?'◆':'';
-        if(status) this.text(status,p.x,p.y-(b.boss?155:66)*p.k,17,'#fffab1','#432754');
+      if(held && b.hp) {
+        const f=held.fx, status=f.sleep?'Zzz':f.magnet?'磁×'+f.magnet:f.root?'拘束':f.mark?'◆':'';
+        if(status) this.text(status,p.x,p.y-(held.boss?155:66)*p.k,17,'#fffab1','#432754');
       }
       c.save(); c.translate(round(p.x),round(p.y)); c.scale(p.k,p.k);
       if (!hero && b.boss) {
@@ -662,16 +716,16 @@ export class ValleyView extends MeadowView {
       const sequence = !hero && b.boss && anim==='cast' ? breathFrames[b.sprite] : undefined;
       if(hero && b.fx.hidden) c.globalAlpha=.44;
       if (hero) this.moving(g, b, p, anim, act?.t, sheetId);
-      else if (b.fling) {
+      if (held?.fling) {
         // 飛ばされる間はのけぞって回り、落ちたら寝てから起き上がる（DECISIONS 729）
-        const f = b.fling, { time, down } = ENERGY.fling, air = f.t < time ? f.t / time : clamp((time + down - f.t) / .16, 0, 1);
-        const x = round(b.x), y = this.ground - b.z - b.stats.radius * .6;
+        const f = held.fling, { time, down } = ENERGY.fling, air = f.t < time ? f.t / time : clamp((time + down - f.t) / .16, 0, 1);
+        const x = round(b.x), y = this.ground - b.z - held.stats.radius * .6;
         c.translate(x, y); c.rotate((Math.sign(f.speed) || 1) * 1.35 * air); c.translate(-x, -y);
       }
       this.unit(b,sheetId,anim,hero,g.manual && b===g.hero,!hero && b.boss,b.x*.003,sequence,act?.t);
       c.restore();
       if (!hero && b.stats.ai === 'shield' && b.hp) this.guardMark(b, p);
-      if (!hero && b.stats.armor && b.hp) this.armorMark(b, p);
+      if (!hero && b.stats.armor && b.hp && !b.fx.bare) this.armorMark(b, p);
       if (!hero && b.hp && (b.broken > 0 || (b.stun ?? 0) > 0 || g.omens.now?.e === b)) this.omenMark(g, b, p);
       if (!hero && (b.mid || b.boss) && b.hp) this.midMark(g, b, p);
       if (!hero && b.boss) this.magic.mouthFlare(this.fx);
@@ -983,16 +1037,22 @@ export class ValleyView extends MeadowView {
   override draw(g: ScrollBattle, dt: number, aim?: Point, realDt = dt) {
     const c = this.ctx;
     this.clock += dt;
-    // 視界の広さとコンボの一瞬のズーム。ズームは実時間で進む（スロー中も同じ長さ）。
+    // コンボの一瞬のズーム。ズームは実時間で進む（スロー中も同じ長さ）。
     this.punch.t = Math.max(0, this.punch.t - realDt);
     const swell = this.punch.t > 0 ? sin(this.punch.t / .42 * PI) : 0;
     const look = this.look = this.shotAt(g, realDt);
     this.battle = g;
+    this.loot?.tick(g, realDt);
     const xs = g.heroes.filter(h => h.hp).map(h => h.x), lead = g.manual ? g.hero.x : Math.max(...xs);
     // 構えている敵とボスは、答えが要るので必ず画面に入れる。
     const must = g.omens.now?.e ?? g.mids.now?.e ?? g.boss;
-    if (xs.length) this.fit += (fitZoom(lead - Math.min(...xs, ...(must && must.x > lead - 700 ? [must.x - 40] : [])), must ? must.x - lead + (must.boss ? 60 : 0) : 0) - this.fit) * (1 - Math.exp(-dt * 2.4));
-    const still = this.fit * (this.wide ? ZOOM_FAR / ZOOM_NEAR : 1) * (1 + .16 * swell);
+    // 地点で戦う間は、画面を止めたまま仲間と敵が全員入る倍率にする（DECISIONS 742）
+    const arena = g.arena;
+    if (arena !== undefined && xs.length) {
+      const foes = g.enemies.filter(e => alive(e) && e.awake).map(e => e.x);
+      this.fit += (fitZoom(arena - Math.min(...xs, ...foes), Math.max(...xs, ...foes) - arena + 40) - this.fit) * (1 - Math.exp(-dt * 1.6));
+    } else if (xs.length) this.fit += (fitZoom(lead - Math.min(...xs, ...(must && must.x > lead - 700 ? [must.x - 40] : [])), must ? must.x - lead + (must.boss ? 60 : 0) : 0) - this.fit) * (1 - Math.exp(-dt * 2.4));
+    const still = this.fit * (1 + .16 * swell);
     setZoom(still + (Math.max(still, look?.zoom ?? 0) - still) * (look?.k ?? 0));
     this.shakeTime = Math.max(0, this.shakeTime - realDt);
     c.save();
@@ -1006,6 +1066,24 @@ export class ValleyView extends MeadowView {
     this.midBursts = this.midBursts.filter(b => b.t < .28);
     for (const [i, list] of this.ghosts) { for (const s of list) s.age += dt; this.ghosts.set(i, list.filter(s => s.age < GHOST.life)); }
     this.drawShouts(g, realDt);
+    this.drawGo(g, realDt);
+    c.restore();
+  }
+
+  /** 次の地点へ進む合図。走り出してから、次の敵と戦い始めるまで出す（DECISIONS 742） */
+  private goTime = 0;
+  private drawGo(g: ScrollBattle, dt: number) {
+    this.goTime = g.going && g.site > 0 ? this.goTime + dt : 0;
+    if (!this.goTime) return;
+    const c = this.ctx, t = this.goTime, x = 1088 + 10 * sin(t * 9), y = c.canvas.height * .4;
+    c.save();
+    c.globalAlpha = Math.min(1, t / .15);
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+    c.font = this.face.replace('$', '58');
+    c.lineWidth = 14; c.strokeStyle = '#26142e'; c.strokeText('GO', x - 34, y);
+    c.fillStyle = '#ffe15c'; c.fillText('GO', x - 34, y);
+    c.beginPath(); c.moveTo(x + 24, y - 30); c.lineTo(x + 74, y); c.lineTo(x + 24, y + 30); c.closePath();
+    c.stroke(); c.fill();
     c.restore();
   }
 
@@ -1014,9 +1092,9 @@ export class ValleyView extends MeadowView {
     this.approach += ((g.boss ? 1 : 0)-this.approach)*(1-Math.exp(-dt*3.8));
     // 先頭の仲間を画面の中央に（DECISIONS 726）
     const live = g.heroes.filter(h=>h.hp).map(h=>h.x);
-    let center = clamp(g.manual ? g.hero.x : live.length ? Math.max(...live) : this.base, 300, g.edge+85);
+    let center = g.arena ?? clamp(g.manual ? g.hero.x : live.length ? Math.max(...live) : this.base, 300, g.edge+85);
     if (swell) center += (this.punch.x - center) * swell * .6;
-    this.base += (center-this.base)*(1-Math.exp(-dt*6));
+    this.base += (center-this.base)*(1-Math.exp(-dt*(g.arena === undefined ? 6 : 3)));
     this.focus = this.base;
     // 上下も先頭の仲間を中央に。奥行きの縮みを含めた足元の高さで合わせる。
     const high=c.canvas.height, living=g.heroes.filter(h=>h.hp);
@@ -1029,7 +1107,7 @@ export class ValleyView extends MeadowView {
     if (look) {
       this.focus += (look.x-this.base)*look.k;
       // 見せたい所を、下の札より上の画面中央へ。
-      this.ground=round(this.ground+(Math.max(midLine(high,look.up,look.low),high*.34+look.up*ZOOM)-this.ground)*look.k);
+      this.ground=round(this.ground+((look.feet ? high*look.feet+look.up*ZOOM : Math.max(midLine(high,look.up,look.low),high*.34+look.up*ZOOM))-this.ground)*look.k);
     }
     this.camera = this.focus-640;
     c.imageSmoothingEnabled = false;
@@ -1050,7 +1128,10 @@ export class ValleyView extends MeadowView {
       c.restore();
     }
     this.show.under(c,g,dt);
+    const spotAt=(p:Point)=>this.surface(p);
+    this.loot?.under(c,spotAt);
     this.actors(g);
+    this.loot?.over(c,spotAt,this.face);
     if (!g.sight) for (const h of g.heroes) if (h.pending) {
       c.save();
       c.globalAlpha = .45;
@@ -1083,9 +1164,8 @@ export class ValleyView extends MeadowView {
       c.fillStyle='#fff'; c.fillRect(p.x-12,p.y-2,24,4); c.fillRect(p.x-2,p.y-12,4,24);
     }
     this.lighting(c);
-    // ダメージ数字は大きくなった顔の一歩前へ。
     this.markTarget(g);
-    this.numbers.draw(c,dt,p=>this.surface(p),175*this.approach);
+    this.numbers.draw(c,dt,p=>this.surface(p));
     if (g.sight) {
       this.basicPath(g,g.sight);
       for(const {a} of g.links.path(g.sight)) {
@@ -1106,6 +1186,6 @@ export class ValleyView extends MeadowView {
         c.restore();
       }
     }
-    if (g.combo >= 5) this.text(g.combo + ' HIT', 1173, 170, 30, '#ffed90', '#722339');
+    if (g.combo >= 5 && !this.finale) pixelText(this.ctx, g.combo + ' HIT', 1173, 160, 3, 'yellow');
   }
 }

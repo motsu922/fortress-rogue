@@ -1,8 +1,9 @@
 import { STYLES, STYLE_IDS, type BattleStyle } from '../data/battleStyles';
 import type { Point, ScrollBattle, SkillTarget } from '../core/scrollBattle';
 import type { ValleyMove } from '../data/valleyKit';
-import { ENERGY, NOTES, QUIRKS, energyOf } from '../data/valleyEnergy';
+import { ENERGY, QUIRKS, energyOf } from '../data/valleyEnergy';
 import { linkFor, linkShort } from '../data/links';
+import { skillText } from '../data/skillText';
 import { waitFor } from '../core/valleyPowers';
 
 interface Options {
@@ -173,7 +174,7 @@ export class CommandBar {
     if (reading && this.detail.hidden) {
       const h = g.heroes[d.hero], m = h.def.kit!.moves[d.slot], r = energyOf(h.def.id, m), link = linkFor(h.def.id, h.def.base);
       this.detail.replaceChildren(make('b', h.def.name + '　' + m.name + ' Lv' + m.level), make('em', 'エネルギー ' + g.powers.price(h, d.slot) + '　' + r.name + '：' + r.info),
-        make('p', energyText(m.w.description) + (NOTES[h.def.id + ':' + m.w.id] ?? '')),
+        make('p', skillText(h.def.id, m.w.id) ?? energyText(m.w.description)),
         ...(link ? [make('em', 'コンボで次の仲間の技に乗る効果：' + link.name + '（' + linkShort(link) + '）')] : []),
         ...(QUIRKS[h.def.id] ? [make('em', h.def.name + 'の癖：' + QUIRKS[h.def.id])] : []),
         make('small', '短く押すと指示　・　戦場へ引っ張ると場所を狙える'));

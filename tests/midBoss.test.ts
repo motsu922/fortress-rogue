@@ -15,6 +15,7 @@ function duel(move: MidMove, id: '1-1' | '4-1' = '1-1', as?: MidId) {
   g.input({ kind: 'energy' }); g.skillAuto = false;
   const e = g.enemies.find(o => o.mid)!;
   for (const o of g.enemies) if (o !== e) o.x = 99999;
+  e.waiting = false;
   e.x = g.heroes[0].x + 240; e.depth = g.heroes[0].depth;
   e.mid!.turn = MID_BOSS[e.mid!.id].moves.indexOf(move as never);
   e.stats = { ...e.stats, speed: 0, reach: 0 };
@@ -174,7 +175,10 @@ it('召喚：2体ずつ呼び、残っている間は呼び足しすぎない', 
 });
 
 it('重装の敵が後ろに残っても、おまかせの仲間が技の届く所まで戻って倒す（DECISIONS 733）', () => {
-  const stage = makeValleyStage(newSave(), '6-1', 137);
+  // 6章の敵に見合うレベルの仲間で確かめる（DECISIONS 746）
+  const save = newSave();
+  for (const u of save.units) u.xp = 99999;
+  const stage = makeValleyStage(save, '6-1', 137);
   stage.foes = stage.foes.filter(f => f.id === 'mob_frost').slice(0, 1);
   for (const p of stage.party) { p.hp *= 4; p.power *= 3; p.skillScale = (p.skillScale ?? 1) * 3; }
   const g = new ScrollBattle(true, stage);

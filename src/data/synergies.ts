@@ -34,7 +34,7 @@ export const TEAM_EXAMPLES: readonly { members: readonly [TankId, TankId, TankId
   { members: ['vulcan_titan', 'quick_gunner', 'iron_gunner'], text: '弾を改造して連射と貫通を強化' },
   { members: ['phantom_mirage', 'shadow_hunter', 'twilight_priest'], text: '足を止めて攻撃を強め、狙撃する' },
   { members: ['medic', 'dragonblood', 'baldo'], text: '守りを固めて逆鱗をため、回復' },
-  { members: ['elf_archer', 'storm', 'guardian'], text: '足場と盾を作り、弓の射線を確保' },
+  { members: ['elf_archer', 'storm', 'guardian'], text: '盾が受け止め、蔓で縛った群れを弓で射抜く' },
   { members: ['anemone', 'marionetta', 'zakar'], text: '使い魔と冥府の兵を並べ、号令で一斉射撃' },
   { members: ['sakura_miko', 'firework_maker', 'star_princess'], text: '桜の加護で花火と星を散らす' },
   { members: ['glen', 'powder_alchemist', 'smoke_alchemist'], text: '火の海で火竜化、毒をまいた敵に引火' },

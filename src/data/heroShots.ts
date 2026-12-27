@@ -85,7 +85,7 @@ export const HERO_SHOTS: Partial<Record<TankId, HeroShot>> = {
   elf_archer: { thing: 'つるが巻いた矢', fx: 'leaf', len: 22, colors: [0x4ac85a, 0xc8ff8a] },
   // 硝煙と火花
   phantom_mirage: { thing: '金飾りの銃弾', fx: 'gunfire', len: 12, colors: [0xffd24d, 0xffffff] },
-  iron_gunner: { thing: 'ドリル弾', fx: 'gunfire', len: 16, colors: [0xffb040, 0xc8d0e0] },
+  iron_gunner: { thing: '黒鉄の重い銃弾', fx: 'gunfire', len: 16, colors: [0xffb040, 0xc8d0e0] },
   quick_gunner: { thing: '細い光の弾', fx: 'gunfire', len: 18, ghost: true, colors: [0xff5ab0, 0xffffff] },
   // 毒の泡
   smoke_alchemist: { thing: 'どくろの小瓶', fx: 'poison', len: 13, spin: 'slow', colors: [0x7aff5a, 0x2a8a3a] },

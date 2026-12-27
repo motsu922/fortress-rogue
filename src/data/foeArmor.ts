@@ -5,6 +5,7 @@
  *  hide（厚皮）：1回ごとに value を引く（最低1）
  */
 export type ArmorKind = 'shell' | 'plate' | 'hide';
+export const ARMOR_KINDS: readonly ArmorKind[] = ['shell', 'plate', 'hide'];
 export interface Armor { kind: ArmorKind; value: number }
 export const ARMORS: Record<ArmorKind, { name: string; color: string; tip: string; good: string }> = {
   shell: { name: '甲殻', color: '#7fe3ff', tip: '1ずつしか通らない。手数で削ろう', good: '手数の技' },

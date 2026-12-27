@@ -52,7 +52,7 @@ const TUNE: Record<string, number> = {
   // 弾が散る・効果が控えめで、コストに見合わなかった技
   'storm:split': 2.5, 'storm:bouncer': 1.2, 'gambler:rail': 1.5, 'gambler:bouncer': 1.15, 'vulcan:thunder': 1.3, 'medic:holy': 1.2,
   'quick_gunner:triple_shot': 1.35, 'quick_gunner:flash_bomb': 1.2, 'olga:thunder': 1.7, 'abyss_knight:abyss_call': 1.25,
-  'shadow_hunter:root_arrow': 1.2, 'drax_hunter:terrain': 1.4, 'cat_blades:swap_blade': 1.15, 'baldo:knock_strike': 1.15,
+  'life_mage:rekindle': .8, 'elf_archer:leaf_arrow': 1.25, 'shadow_hunter:root_arrow': 1.2, 'drax_hunter:terrain': 1.4, 'cat_blades:swap_blade': 1.15, 'baldo:knock_strike': 1.15,
 };
 /** 威力が型で変わらない技のうち、標準のコストでは安すぎた技 */
 const COST: Record<string, number> = { 'powder_alchemist:powder_keg': 4 };
@@ -90,6 +90,35 @@ const SKILLS: Record<string, { role: Role; cost: number }> = {
   'olga:thunder': { role: 'sweep', cost: 4 }, 'olga:rally': { role: 'aid', cost: 4 },
   'glen:fire_field': { role: 'sweep', cost: 4 }, 'glen:flame_wave': { role: 'pierce', cost: 7 },
   'marionetta:puppet_thread': { role: 'rush', cost: 2 }, 'marionetta:grand_finale': { role: 'aid', cost: 6 },
+  // 4組目の6人（DECISIONS 739）
+  'dragonblood:wrath_burst': { role: 'pierce', cost: 2 }, 'dragonblood:bulwark': { role: 'guard', cost: 4 },
+  'abyss_knight:soul_chain': { role: 'bind', cost: 4 }, 'abyss_knight:abyss_call': { role: 'sweep', cost: 8 },
+  'seraph_knight:wing_rescue': { role: 'guard', cost: 5 }, 'seraph_knight:sanctuary': { role: 'guard', cost: 7 },
+  'baldo:knock_strike': { role: 'bind', cost: 2 }, 'baldo:bulwark': { role: 'guard', cost: 5 },
+  'drax_hunter:terrain': { role: 'bind', cost: 4 }, 'drax_hunter:bulwark': { role: 'guard', cost: 5 },
+  'setsuna:frozen_ground': { role: 'bind', cost: 4 }, 'setsuna:blizzard': { role: 'bind', cost: 5 },
+  'saint:revive': { role: 'aid', cost: 6 },
+  // 5組目の6人（DECISIONS 740）
+  'elf_archer:leaf_arrow': { role: 'sweep', cost: 5 }, 'elf_archer:vine_bind': { role: 'bind', cost: 3 },
+  'shadow_hunter:shadow_step': { role: 'rush', cost: 2 }, 'shadow_hunter:root_arrow': { role: 'bind', cost: 4 },
+  'storm_dragoon:storm_cloud': { role: 'sweep', cost: 5 }, 'storm_dragoon:thunder_spear': { role: 'pierce', cost: 7 },
+  'frost_witch:frost_bolt': { role: 'bind', cost: 2 }, 'frost_witch:frozen_ground': { role: 'bind', cost: 5 },
+  'star_princess:star_gate': { role: 'aid', cost: 5 }, 'star_princess:airstrike': { role: 'sweep', cost: 8 },
+  'firework_maker:starmine': { role: 'sweep', cost: 6 }, 'firework_maker:night_fireworks': { role: 'sweep', cost: 8 },
+  // 6組目の6人（DECISIONS 741）
+  'cat_blades:swap_blade': { role: 'bind', cost: 2 }, 'cat_blades:ambush': { role: 'guard', cost: 3 },
+  'shino:smoke_step': { role: 'aid', cost: 2 }, 'shino:smoke_flash': { role: 'pierce', cost: 6 },
+  'life_mage:life_flame': { role: 'aid', cost: 0 }, 'life_mage:rekindle': { role: 'pierce', cost: 8 },
+  'zakar:meteor': { role: 'aid', cost: 4 }, 'zakar:airstrike': { role: 'sweep', cost: 9 },
+  'powder_alchemist:fire_field': { role: 'sweep', cost: 5 }, 'powder_alchemist:powder_keg': { role: 'pierce', cost: 4 },
+  'magnet_tinker:big_magnet': { role: 'bind', cost: 4 }, 'magnet_tinker:magnet_crush': { role: 'sweep', cost: 6 },
+  // 7組目の6人（DECISIONS 749）
+  'anemone:puppet_guard': { role: 'guard', cost: 3 },
+  'sakura_miko:sakura_field': { role: 'guard', cost: 4 }, 'sakura_miko:purge_return': { role: 'bind', cost: 2 },
+  'twilight_priest:repair': { role: 'guard', cost: 4 }, 'twilight_priest:rally': { role: 'aid', cost: 4 },
+  'flower_fairy:repair': { role: 'guard', cost: 3 }, 'flower_fairy:bloom': { role: 'sweep', cost: 5 },
+  'harmonia:encore': { role: 'aid', cost: 5 }, 'harmonia:sleep_pollen': { role: 'bind', cost: 3 },
+  'flag_captain:sun_banner': { role: 'aid', cost: 4 }, 'flag_captain:banner_call': { role: 'aid', cost: 7 },
 };
 /** 役割を決めた技だけ、その役割 */
 export const roleOf = (hero: string, m: ValleyMove): Role | undefined => SKILLS[hero + ':' + m.w.id]?.role;
@@ -111,20 +140,33 @@ export const QUIRKS: Record<string, string> = {
   olga: '「師の教え」を受けた仲間は、次の技のコスト−1',
   glen: '火竜の姿でいる間、3秒ごとにエネルギー＋1',
   marionetta: '味方の使い魔1体につき、「千の糸の号令」のコスト−1（3体まで）',
+  dragonblood: '受けたダメージの8割が逆鱗にたまり、2コストの「逆鱗解放」が大技に育つ',
+  abyss_knight: '自分の影の兵1体につき、「深淵の号令」のコスト−1',
+  seraph_knight: 'HPが3割以下の仲間がいる間、「天翼の救援」のコストは2',
+  baldo: '自分のHPが半分以下の間、「門の大盾」のコスト−2',
+  drax_hunter: '網にかかった敵が倒れると、エネルギー＋2（網1回につき1度）',
+  setsuna: '「白狼の庭」の後、最初の「雪嵐の遠吠え」はコスト−2',
+  elf_archer: '縛られた敵に「葉風の矢」を当てると、1体につきエネルギー＋1（1回2体まで）',
+  shadow_hunter: '「影縫いの矢」を当てた敵が獲物になり、倒れるとエネルギー＋2（獲物は1体だけ）',
+  storm_dragoon: '雷雲が出ている間、「雷槍」のコスト−2',
+  frost_witch: '自分が凍らせた敵を仲間が倒すと、エネルギー＋1',
+  star_princess: '星の門が開いている間、「流星群」のコスト−2',
+  firework_maker: '1回の技で4体以上を巻き込むと、エネルギー＋2',
+  cat_blades: '弓や魔法で遠くから攻撃する敵を倒すと、エネルギー＋1',
+  shino: '「煙幕・影渡り」の後4秒以内の「紅月一閃」で敵を倒すと、エネルギー＋2',
+  life_mage: '「燃え上がる命」はコスト0。自分のHPを1割燃やして、エネルギー＋2',
+  zakar: '自分の冥府の兵が消えると、エネルギー＋1',
+  powder_alchemist: '「爆薬樽」が仲間の爆発で起爆すると、エネルギー＋2',
+  magnet_tinker: '「大磁石」が3体以上を引き寄せると、エネルギー＋2',
+  anemone: '使い魔が敵を倒すと、エネルギー＋1',
+  sakura_miko: '「祓い返し」で仲間の傷を祓うと、1人につきエネルギー＋1（1回2人まで）',
+  twilight_priest: 'HP半分以下の仲間には、「黄昏の癒し」と「祈りの鐘」が強く効く',
+  flower_fairy: '敵全員の状態異常が合わせて3つ以上あるときに「開花」を使うと、エネルギー＋2',
+  harmonia: '「アンコール」は、仲間が最後に使った技を無料でもう一度出させる。高い技のあとほど得',
+  flag_captain: '旗槍の突きを4回当てるごとに、エネルギー＋1',
 };
-/** 見下ろし戦闘だけの効き方。技の説明の後ろに足す（DECISIONS 734） */
-export const NOTES: Record<string, string> = {
-  'phantom:ambush': '次の一撃は必ず背後からになる。',
-  'vulcan_titan:mod_scatter': '次に仲間が使う攻撃技に効く。甲殻を3倍削る。',
-  'vulcan_titan:mod_homing': '次に仲間が使う攻撃技に効く。重装と厚皮を無視する。',
-  'gambler:rail': 'コストは1〜9で変わるが、威力は同じ。',
-  'iron_gunner:rail': '敵を貫き、3体まで当たる。',
-  'smoke_alchemist:poison': '毒のダメージは重装と厚皮を無視する。',
-  'smoke_alchemist:miasma_cloud': '雲のダメージは重装と厚皮を無視する。',
-  'glen:flame_wave': '火竜の姿の間だけ使える。',
-  'porter:rally': '食べるのは仲間1人。',
-  'porter:ally_throw': '着地した所の敵にダメージを与え、1秒スタンさせる。',
-};
+/** 防御のある敵にも、技の威力に関係なくダメージを通せる英雄 */
+export const BREAKERS = ['iron_gunner', 'smoke_alchemist', 'vulcan_titan'];
 export const QUIRK = {
   /** アルト：最大HPのこの割合ぶん、仲間へのダメージを受け止めるごとに＋1 */
   guard: { per: .08 },
@@ -141,6 +183,28 @@ export const QUIRK = {
   /** ゴンザ：弁当で引くコスト。仲間投げの着地の威力（通常攻撃の倍率）・スタンの秒数・範囲 */
   /** グレイヴ：狙撃弾が貫く数／リリィ：無料になるまでの回数／グレン：＋1までの秒数／マリオネッタ：引くコストの上限 */
   line: { gain: 1, foes: 2, pierce: 2 }, rapid: 3, venom: 1, lesson: 1, drake: 3, strings: 3,
+  /** グレイヴ：破甲弾が防御を壊す秒数と、その間に甲殻を削る倍率 */
+  crack: { sec: 5, hits: 3 },
+  /** ガルド：竜鱗の壁で仲間をかばう秒数・受けるダメージの倍率。おまかせが逆鱗解放を使う、たまった量（最大HPの割合） */
+  scales: { sec: 5, taken: .5, auto: .2 },
+  /** セラフィナ／バルド：安くなるHPの割合と、コスト・引く量。ドラクス：網で得る量。セツナ：引く量 */
+  wing: { hp: .3, cost: 2 }, gate: { hp: .5, off: 2 }, net: 2, howl: 2,
+  /** リーフェ：縛られた敵を射抜いて得る量の、技1回での上限。ノクト：獲物で得る量。
+   * ジーク・アストレア：雷雲・星門の間に引く量。フリージア：得る量。ヒバナ：巻き込む数と得る量 */
+  leaf: 2, hunt: 2, field: 2, ice: 1, bloom: { foes: 4, gain: 2 },
+  /** ミャオ：遠くから攻撃する敵を倒して得る量。シノ：影渡りの力が残る秒数と、一閃で倒して得る量。
+   * イグニス：命で買う量、次の2回の攻撃に足す倍率、使えなくなるHPの割合（おまかせは auto まで）。ザカール：兵が消えて得る量。ボルカ：仲間に起爆してもらって得る量。マグナ：引き寄せる数と得る量 */
+  prowl: 1, veil: { sec: 4, gain: 2 }, life: { gain: 2, boost: .3, hp: .2, auto: .6 }, legion: 1, spark: 2, pull: { foes: 3, gain: 2 },
+  /** サクヤ：傷を祓える秒数・得る数の上限・縛る秒数（基本＋1人ごと）、結界の中で受けるダメージの倍率。
+   * アネモネ：いちばん弱った仲間に張る盾の割合。エルド：鐘の攻撃の倍率に足す量。フローラ：要る種と戻る量。ハルモニア：おまかせがくり返させる技のコスト。
+   * レオナ：＋1までに当てる突きの数、号令でエネルギーが速くたまる秒数と倍率（DECISIONS 749） */
+  purge: { sec: 3, max: 2, bind: .8, each: .6 }, ward: .75, web: .65, bell: .3, seed: { need: 3, gain: 2 }, echo: 5, lance: 4, surge: { sec: 8, mult: 2 },
+  /** 復活の技（1戦に1回）：起こす人数、起きたときのHP、咲くまでの秒数。使える間は、技のコストに cost を足す */
+  raise: { cost: 2, of: {
+    'flower_fairy:repair': { count: 1, hp: .4, wait: 3 },
+    'twilight_priest:rally': { count: 2, hp: .2, wait: 0 },
+    'harmonia:encore': { count: 1, hp: .25, wait: 0 },
+  } as Record<string, { count: number; hp: number; wait: number }> },
   lunch: 3, toss: { power: 4, stun: 1, radius: 115 },
 } as const;
 

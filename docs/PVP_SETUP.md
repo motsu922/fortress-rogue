@@ -27,7 +27,7 @@
 
 7. `npm run build` で作り直すと、対戦の画面の右上が「オンライン：他のプレイヤーの守りと対戦」になります。
 
-本番（アーチクロニクルの Firebase プロジェクト `arch-chronicle`）の2つの値は、リポジトリの `.env.production` に入れてある（2026-12-19、DECISIONS 494）。`vite build` のときだけ読まれ、テスト（vitest）では読まれないので、テストはサーバーなしのまま。
+本番（ウィンクルクロニクルの Firebase プロジェクト `arch-chronicle`）の2つの値は、リポジトリの `.env.production` に入れてある（2026-12-19、DECISIONS 494）。`vite build` のときだけ読まれ、テスト（vitest）では読まれないので、テストはサーバーなしのまま。
 
 `apiKey` は秘密の鍵ではありません（Firebase のウェブ用の鍵はアプリに入って配られる前提のもので、守りはルールでかけます）。それでも、Google Cloud の「認証情報」で、その鍵を使えるのを Firestore と Identity Toolkit と Token Service だけに絞っておくと安心です。
 

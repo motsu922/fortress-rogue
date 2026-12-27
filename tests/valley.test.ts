@@ -4,17 +4,17 @@ import { ScrollBattle } from '../src/core/scrollBattle';
 import { FIXED_DT } from '../src/data/balance';
 import { VALLEY } from '../src/data/scroll';
 import { groundLine } from '../src/scroll/valleyCamera';
-import { bossFraming, panoramaFrame, project, unproject } from '../src/scroll/valleyView';
+import { bossFraming, frontLayer, panoramaFrame, project, unproject } from '../src/scroll/valleyView';
 import { bankOffset, BANK_DEPTH } from '../src/scroll/valleyLayers';
 import { Vector3 } from 'three';
 import { EYE, projection } from '../src/scroll/valleyCamera';
 import { fragmentHeight } from '../src/scroll/battleParticles';
-import { damageStyle } from '../src/scroll/damagePopups';
+import { damageStyle, DamagePopups } from '../src/scroll/damagePopups';
 
 it('本編のダメージ表示。雑魚は小さい白と黄、通常は最大HP比、会心は専用配色', () => {
   const g = new ScrollBattle(true);
   const mob = g.enemies[0], boss = g.enemies.find(e=>e.boss)!;
-  const pop = { target: mob, amount: 44, weak: false, age: 0, elapsed: 0, shown: 0 };
+  const pop = { target: mob, amount: 44, weak: false, age: 0 };
   expect(damageStyle(pop)).toMatchObject({ palette:'white', height:24 });
   expect(damageStyle({...pop,weak:true})).toMatchObject({ palette:'yellow', height:24 });
   expect([.05,.1,.25,.45].map(fraction => damageStyle({...pop,target:boss,amount:boss.maxHp*fraction}).palette))
@@ -200,4 +200,29 @@ it('手前の足元は、画面の高さが変わっても下に並ぶ技に隠�
     const ground = groundLine({ walls: [], hills: [] }, 600, height, 0);
     expect(project({ x: 600, depth: VALLEY.front, z: 0 }, 600, ground).y).toBeLessThan(height - 125);
   }
+});
+
+it('続けて当たったダメージをまとめず、1発ごとの数字で出す（DECISIONS 753）', () => {
+  const foe = new ScrollBattle(true).enemies[0], pops = new DamagePopups();
+  for (const n of [30, 40, 50]) pops.add(foe, n, false, true);
+  expect((pops as unknown as { entries: { amount: number }[] }).entries.map(p => p.amount)).toEqual([30, 40, 50]);
+});
+
+it('回復と毒・炎などの特殊なダメージだけ数字の色を変える（DECISIONS 755）', () => {
+  const g = new ScrollBattle(true), foe = g.enemies[0], h = g.heroes[0];
+  const pop = { target: foe, amount: 44, weak: false, age: 0 };
+  for (const tone of ['heal', 'poison', 'fire', 'ice', 'thunder'] as const) expect(damageStyle({ ...pop, tone }).palette).toBe(tone);
+  expect(damageStyle(pop).palette).toBe('white');
+  g.events.length = 0;
+  h.hp = h.maxHp - 50;
+  g.powers.heal(h, h, 30, true);
+  expect(g.events.filter(e => e.damage).map(e => [e.kind, e.n, e.damage!.tone])).toEqual([['mend', 30, 'heal']]);
+});
+
+it('味方は、重なったボス・中ボスより必ず手前に描く（DECISIONS 757）', () => {
+  const mid = { x: 100, depth: -20 }, hero = { x: 150, depth: 30, index: 0 };
+  expect(frontLayer(hero, [mid])).toBeLessThan(frontLayer(mid, [mid]));
+  expect(frontLayer({ ...hero, x: 500 }, [mid])).toBe(30);
+  expect(frontLayer({ ...hero, depth: -40 }, [mid])).toBe(-40);
+  expect(frontLayer({ x: 100, depth: -60, boss: true }, [])).toBeGreaterThan(frontLayer({ ...hero, depth: VALLEY.back }, []));
 });

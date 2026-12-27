@@ -1,8 +1,9 @@
 import { MID_BOSS, MID_MOVE, type MidId } from '../data/midBosses';
 import { PORTRAIT_FOCUS } from '../data/portraitFocus';
 import { PORTRAIT_W } from '../data/portraits';
+import { DUEL } from '../data/duel';
 import { FIXED_DT } from '../data/balance';
-import { FOES, GATES, PACE, PARTY, PERKS, type ValleyHero, type ValleyStage } from '../data/scroll';
+import { GATES, PACE, PARTY, PERKS, type ValleyHero, type ValleyStage } from '../data/scroll';
 import { BOSS_MOVE } from '../data/bossMoves';
 import { TANKS } from '../data/tanks';
 import { haptic } from '../platform/haptics';
@@ -10,11 +11,15 @@ import type { Downed, SkillTarget } from '../core/scrollBattle';
 import { ScrollBattle, clamp, type Point } from '../core/scrollBattle';
 import { loadMeadow, url, type MeadowSound } from './assets';
 import { MeadowView } from './view';
-import { ValleyView, SHOT } from './valleyView';
+import { ValleyView } from './valleyView';
+import { DuelScene } from './duelScene';
 import { TILT } from './valleyCamera';
 import { CommandBar } from './commandBar';
+import { LootShow, type LootOf } from './lootShow';
+import { VICTORY, Victory } from './victory';
+import { victoryTalk } from '../core/victoryTalk';
 import { ARMORS } from '../data/foeArmor';
-import { ENERGY } from '../data/valleyEnergy';
+import { BREAKERS, ENERGY } from '../data/valleyEnergy';
 import { OMEN } from '../data/foeOmen';
 import { STYLES, type BattleStyle } from '../data/battleStyles';
 
@@ -29,9 +34,13 @@ interface MeadowOptions {
   orders?: OrderMemory;
   root: Document | ShadowRoot;
   valley: boolean;
-  sound: Pick<MeadowSound, 'enabled' | 'play' | 'sound'>;
+  sound: Pick<MeadowSound, 'enabled' | 'play' | 'sound'> & { /** 勝利の曲。無ければ短い効果音 */ fanfare?: () => void; /** 装備が落ちた音 */ loot?: (tier: number) => void };
+  /** 倒した敵が落とす装備。渡すと光の柱を出す */
+  loot?: LootOf;
   signal: AbortSignal;
   fps?: () => number;
+  /** 画質「低」：立体の背景をはじめから粗く描く */
+  light?: boolean;
   home?: () => void;
   backLabel?: string;
   stage?: ValleyStage;
@@ -43,7 +52,7 @@ const LOW_HP = .3;
 /** public/ui/valley の部品。切り出しは tools/sprites/cut_valley_ui.py */
 const UI_ART = ['gauge','card','portrait','tile','round','cost','red','purple','hp','plate'];
 /** 単体版とホームの試遊で、同じ戦場・操作・ダメージ表示を使う。 */
-export async function mountMeadow({ root, valley, sound, signal, home, fps, stage, backLabel, finish, orders = { styles: {}, skillAuto: false } }: MeadowOptions) {
+export async function mountMeadow({ root, valley, sound, signal, home, fps, light, stage, backLabel, finish, loot, orders = { styles: {}, skillAuto: false } }: MeadowOptions) {
   const byId = (id: string) => root.getElementById(id)!;
   const button = (id: string) => byId(id) as HTMLButtonElement;
   const field = byId('field') as HTMLCanvasElement;
@@ -63,13 +72,23 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
   }
   let battle = new ScrollBattle(valley,stage);
   const view = valley ? new ValleyView(context, art, stage?.land, stage) : new MeadowView(context, art);
+  if (loot && view instanceof ValleyView) view.loot = new LootShow(loot, (tier, legend) => {
+    sound.loot?.(tier);
+    if (tier) view.shake(3 + tier * 2);
+    haptic(tier > 1 || legend ? 'heavy' : 'light');
+  });
   let bar: CommandBar | undefined;
+  /** 対戦：両チームをまとめて描く。指示の札・作戦・回避・狙いは出さない（オート専用。DECISIONS 751） */
+  const duel = !!stage?.rivals;
+  let scene = duel ? new DuelScene(battle) : undefined;
+  byId('world').classList.toggle('duel', duel);
   let paused = false, started = false, previous = 0, rest = 0, icon = -1, screen = '';
   let message = '', until = 0;
   let aim: Point | undefined;
   let aimTouch: number | undefined;
   // 連鎖のスロー、当たった瞬間の止まり、決着の演出（実時間の秒）。
-  let slowFor = 0, stopFor = 0, finale = 0;
+  let stopFor = 0, finale = 0, victory: Victory | undefined, skip = false;
+  root.addEventListener('pointerdown', () => { if (victory && finale > VICTORY.skip) skip = true; }, { signal, capture: true });
   const downs: string[] = [];
   let guardTold = false;
   const left = new Set<number>(), right = new Set<number>(), hits = new Set<number>();
@@ -80,11 +99,11 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
   }
   /** 顔をはじいた直後の click を、作戦の一覧と取り違えない */
   let swiped = false;
-  const members = party.map((p, i) => {
+  const card = (p: ValleyHero, i: number, rival = false) => {
     const el = document.createElement('button');
     el.className = 'member';
     el.dataset.hero = p.id;
-    el.setAttribute('aria-label', p.name + (valley ? 'の作戦を選ぶ' : 'を操作'));
+    el.setAttribute('aria-label', p.name + (valley ? duel ? '' : 'の作戦を選ぶ' : 'を操作'));
     el.innerHTML = '<span class="crop"></span><span class="hp"><i></i></span><b>' + p.name + '</b>';
     if (p.level) { const level=document.createElement('small'); level.textContent='Lv.'+p.level; el.append(level); }
     const portrait = art.images['face' + p.id].cloneNode() as HTMLImageElement;
@@ -96,13 +115,15 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
     portrait.style.top = cy - y * zoom + 'px';
     portrait.alt = '';
     el.querySelector('.crop')!.append(portrait);
-    byId('party').append(el);
-    el.onclick = () => {
+    byId(rival ? 'rivals' : 'party').append(el);
+    if (!duel) el.onclick = () => {
       if (swiped) { swiped = false; return; }
       if (bar) { start(); bar.open(i); } else select(i);
     };
     return el;
-  });
+  };
+  const members = party.map((p, i) => card(p, i));
+  const rivals = (stage?.rivals ?? []).map((p, i) => card(p, i, true));
   (byId('attack').firstElementChild as HTMLImageElement).src = art.images.sword.src;
   function size() {
     bar?.cancel();
@@ -122,10 +143,13 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
     message = text; until = battle.time + duration;
   }
   const FOE_NAMES: Partial<Record<string,string>> = { slime:'スライム', wolf:'狼', goblin_archer:'ゴブリンの射手', goblin_bomber:'ゴブリンの爆弾兵',
-    orc_warrior:'オーク', mob_kinoko:'キノコ坊', mob_dango:'ダンゴムシ騎士', harpy:'ハーピー', goblin_shield:'盾ゴブリン' };
+    orc_warrior:'オーク', mob_kinoko:'キノコ坊', mob_dango:'ダンゴムシ騎士', harpy:'ハーピー', goblin_shield:'盾ゴブリン',
+    mob_crab:'苔ガニ', mob_frog:'毒ガエル', mob_ram:'角ヒツジ', mob_mole:'岩モグラ', mob_cactus:'サボテン鬼', mob_vulture:'ハゲタカ', mob_mummy:'小ミイラ',
+    mob_scarab:'遺跡スカラベ', mob_hermit:'兜ヤドカリ', mob_cannon:'からくり砲', mob_penguin:'槍ペンギン', mob_frost:'氷雪ゴーレム', mob_tanuki:'化け狸',
+    mob_lantern:'提灯おばけ', mob_salamander:'火トカゲ', mob_magma:'マグマスライム', mob_harpy:'ハーピー', mob_cloud:'雷雲' };
   function foeName(sprite: string, boss: boolean) {
     if (boss && stage?.bossName) return stage.bossName;
-    return MID_BOSS[sprite as MidId]?.name ?? FOE_NAMES[sprite] ?? (TANKS as Record<string,{ name:string } | undefined>)[sprite]?.name ?? (sprite in FOES ? sprite : '敵');
+    return MID_BOSS[sprite as MidId]?.name ?? FOE_NAMES[sprite] ?? (TANKS as Record<string,{ name:string } | undefined>)[sprite]?.name ?? '敵';
   }
   /** やられた理由と、次にどうすればよいか（DECISIONS 717）。 */
   function downText(by: Downed) {
@@ -178,12 +202,14 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
     started = true;
     if (home) byId('trial-back').hidden = true;
     sound.play(true);
-    announce(valley ? '敵や仲間をタップしてから、使いたい技を選ぼう！' : '顔をタップして操作を切り替えよう', 3.4);
+    if (duel) announce(DUEL.limit + '秒で決着しなければ、残りHPの多い方の勝ち', 3.4);
+    else announce(valley ? '敵や仲間をタップしてから、使いたい技を選ぼう！' : '顔をタップして操作を切り替えよう', 3.4);
   }
   /** 覚えておいた作戦を戦闘の始まりに伝える（入力として記録し、再計算でも同じになる） */
   function applyOrders() {
     if (!valley) return;
     battle.input({ kind:'energy' });
+    if (duel) return;
     battle.input({ kind:'skillAuto', on:orders.skillAuto });
     for (const h of battle.heroes) battle.input({ kind:'style', index:h.index, style:orders.styles[h.def.id] ?? 'balance' });
   }
@@ -191,7 +217,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
   /** 防御のある敵に初めて会ったとき、倒し方を1回だけ伝える。貫く技が無ければそれも伝える（DECISIONS 721） */
   const armorTold = new Set<string>();
   function armorTips(g: ScrollBattle) {
-    if (!started || g.state !== 'play' || paused) return;
+    if (duel || !started || g.state !== 'play' || paused) return;
     const near = g.enemies.filter(e => e.awake && e.hp > 0);
     for (const e of near) {
       const a = e.stats.armor;
@@ -202,12 +228,12 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
     }
     if (armorTold.has('stuck') || !near.length || !near.every(e => e.stats.armor?.kind === 'plate')) return;
     const limit = Math.min(...near.map(e => e.stats.armor!.value));
-    if (g.heroes.some(h => h.hp && h.def.kit?.moves.some((_, i) => i && g.powers.blow(h, i) > limit))) return;
+    if (g.heroes.some(h => h.hp && (BREAKERS.includes(h.def.id) || h.def.kit?.moves.some((_, i) => i && g.powers.blow(h, i) > limit)))) return;
     armorTold.add('stuck');
     announce('重装を貫ける技がない！　「攻める」で威力を上げるか、編成を見直そう', 5);
   }
   function toggleSkills() {
-    if (!playing()) return;
+    if (duel || !playing()) return;
     start();
     orders.skillAuto = !battle.skillAuto;
     battle.input({ kind:'skillAuto', on:orders.skillAuto });
@@ -223,8 +249,8 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
   }
   function restart() {
     clearControls();
-    battle = new ScrollBattle(valley,stage); armorTold.clear(); applyOrders(); nextLinkSound=nextStop=0; view.reset();
-    slowFor = stopFor = finale = 0; downs.length = 0; guardTold = false;
+    battle = new ScrollBattle(valley,stage); scene = duel ? new DuelScene(battle) : undefined; armorTold.clear(); applyOrders(); nextLinkSound=nextStop=0; view.reset();
+    stopFor = finale = 0; victory?.remove(); victory = undefined; skip = false; downs.length = 0; guardTold = false;
     byId('banner').hidden = byId('cutin').hidden = true;
     started = false; paused = false; rest = 0; icon = -1; start(); overlay();
   }
@@ -244,14 +270,14 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
     if (next === 'play') return;
     const buttons: [string, () => void][] = [];
     if (next === 'paused') {
-      panel.innerHTML = '<h1>ひとやすみ</h1>' + (valley
+      panel.innerHTML = '<h1>ひとやすみ</h1>' + (duel ? '<p>対戦はおまかせで進みます。編成・装備・技の育て方で勝負しよう</p><p>途中でやめると負けになります</p>' : valley
         ? '<p>敵をタップして攻撃、仲間をタップして回復・支援。枠と同じ色の印が付いた技を選ぼう</p>' +
           '<p>同じ相手か地面をタップすると解除。下の顔をタップすると作戦変更</p>' +
           '<p>技は3人共有のエネルギーを使う。強い技ほど高い。足りない時に押すと予約、もう一度で取消</p>' +
           '<p>仲間をスワイプすると、その向きへ緊急回避。敵の大技は、技で崩すか、よけるか、盾で受ける</p>' +
           '<p>技は長押しで説明、戦場へ引っ張ると場所を狙える。2秒以内に別の仲間の技を続けるとコンボ</p>'
         : '<p>左上の仲間をタップで交代。「手動」を押すと全員オート</p><p>攻撃は長押し。技は狙って離すか、タップで発動</p><p>下矢印で足場から降りる。回避中は無敵</p>') +
-        (home ? '' : valley ? '<p>1〜6 技の指示　Esc 一時停止</p>'
+        (home || duel ? '' : valley ? '<p>1〜6 技の指示　Esc 一時停止</p>'
           : '<p>1〜3 交代　0 オート　← → 移動　↑ ジャンプ</p><p>Z 攻撃　X 大技　C 回避　Esc 一時停止</p>');
       if (valley) for (const h of g.heroes) if (h.def.kit?.passive) {
         const line = document.createElement('p');
@@ -259,14 +285,17 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
         line.textContent = h.def.name + '　' + h.def.kit.passive + (h.def.kit.unit.landShock ? '　回避の終わりに周囲へ衝撃波' : '');
         panel.append(line);
       }
-      buttons.push(['最初から', restart], ['続ける', pause]);
+      // 対戦はやり直せない
+      if (!duel) buttons.push(['最初から', restart]);
+      buttons.push(['続ける', pause]);
     } else if (next === 'perk') {
       panel.innerHTML = '<h1>断崖の族長を撃破！</h1><p>仲間が復帰し、HPを45%回復</p><p>後半に使う紋章を選ぼう</p><p id="count"></p>';
       PERKS.forEach((p, i) => buttons.push([p.name + '<small>' + perkInfo(i) + '</small>', () => { g.choose(i); overlay(); }]));
     } else {
-      sound.play(false);
+      // 勝利の曲は、結果の画面まで続ける
+      if (g.state !== 'won' || !sound.fanfare) sound.play(false);
       if (finish) { finish(g); return; }
-      sound.sound(g.state === 'won' ? 'reward' : 'defeat');
+      if (g.state !== 'won') sound.sound('defeat');
       const title = g.state === 'won' ? '風車の丘　踏破！' : '冒険終了';
       panel.innerHTML = '<h1>' + title + '</h1><p>' + fmt(g.time) + '　撃破 ' + g.kills + '体　最大 ' + g.best + ' HIT　' + g.coins + ' G</p>';
       for (const h of g.heroes) {
@@ -279,7 +308,8 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
       }
       buttons.push(['もう一度', restart]);
     }
-    if (home && next !== 'perk') buttons.unshift([backLabel ?? 'ホームへ', home]);
+    if (duel && finish) buttons.unshift(['あきらめる', () => { g.forfeit(); finish(g); }]);
+    else if (home && next !== 'perk') buttons.unshift([backLabel ?? 'ホームへ', home]);
     const footer = document.createElement('footer');
     for (const [i, [text, callback]] of buttons.entries()) {
       const el = document.createElement('button');
@@ -327,8 +357,8 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
     setText(byId('mode'), valley ? own ? '技 指示' : '技 おまかせ' : own ? '手動' : 'AUTO');
     byId('mode').setAttribute('aria-label', valley ? own ? '技をおまかせにする' : '技を自分で指示する' : own ? '全員をオートにする' : '手動操作にする');
     bar?.update(view instanceof ValleyView ? view.target : undefined);
-    members.forEach((el, i) => {
-      const h = g.heroes[i];
+    [...members, ...rivals].forEach((el, i) => {
+      const h = i < members.length ? g.heroes[i] : g.rival!.heroes[i - members.length];
       el.disabled = !h.hp;
       el.classList.toggle('selected', g.manual && i === g.selected);
       el.classList.toggle('ready', !valley && !h.skill);
@@ -337,7 +367,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
     });
     byId('stage').classList.toggle('danger', !!g.boss);
     // ストーリーの戦闘は、残りの敵の数だけ。ボスのHPは頭上に出す（DECISIONS 735）
-    setText(byId('place'), valley ? '残り ' + (g.enemies.length - g.kills) + '/' + g.enemies.length + '体' : g.boss ? g.bossName + '　' + Math.ceil(g.boss.hp * 100 / g.boss.maxHp) + '%' : stage?.name ?? '風車の丘');
+    setText(byId('place'), duel ? stage!.name + '　残り ' + Math.max(0, Math.ceil(DUEL.limit - g.time)) + '秒' + (g.rage > 1 ? '　激戦！' : '') : valley ? '残り ' + (g.enemies.length - g.kills) + '/' + g.enemies.length + '体' : g.boss ? g.bossName + '　' + Math.ceil(g.boss.hp * 100 / g.boss.maxHp) + '%' : stage?.name ?? '風車の丘');
     const ratio = g.travel / (stage?.end ?? GATES[1].x);
     width(byId('route').querySelector('i')!, g.boss ? g.boss.hp / g.boss.maxHp : ratio);
     byId('route').querySelector('span')!.style.left = roundPercent(ratio);
@@ -363,7 +393,8 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
       byId('skill').classList.toggle('cool',!!g.hero.skill);
       byId('dash').classList.toggle('cool', g.hero.dash > 0);
     }
-    overlay();
+    // 決着したら、draw が勝敗の演出を見せてから結果を開く。ここで開くと演出が飛ぶ（DECISIONS 747）
+    if (!valley || g.state === 'play') overlay();
     if (screen === 'perk') setText(byId('count'), Math.ceil(g.choosing) + '秒後に剣の紋章を自動選択');
   }
   const roundPercent = (value: number) => Math.min(100, Math.round(value * 100)) + '%';
@@ -401,6 +432,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
     const v = view as ValleyView, pos = point(e);
     touch = { id:e.pointerId, x:e.clientX, y:e.clientY, hero:v.grab(battle,...pos)?.index, target:v.targetAt(battle,...pos) };
   };
+  if (duel) field.onpointerdown = null;
   field.onpointermove = swipe;
   field.onpointerup = e => {
     if (touch?.id !== e.pointerId) return;
@@ -418,19 +450,10 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
     // 先に選んだ相手は次の技にも使う。予約済みの技の相手は変えない。
     const same = target && target.kind === view.target?.kind && target.index === view.target.index;
     view.target = same ? undefined : target;
-    // 先に技を押した場合は、従来通り溜め中にも相手・場所を指定できる。
-    const caster = battle.heroes.filter(h => h.hp && h.charge && !h.charge.picked &&
-      (target ? battle.powers.accepts(h,h.charge.slot,target) : battle.powers.picks(h)))
-      .sort((a,b) => b.charge!.left-a.charge!.left)[0];
-    if (caster && !same) {
-      const at = view.screenToWorld(...point(e));
-      battle.input({ kind:'pick', index:caster.index, at:{ x:at.x, depth:at.depth ?? 0, z:0 },
-        foe:target?.kind === 'foe' ? target.index : undefined, mate:target?.kind === 'mate' ? target.index : undefined });
-    }
-    if (target || caster) { sound.sound('select'); haptic('light'); }
+    if (target) { sound.sound('select'); haptic('light'); }
   };
   field.onpointercancel = e => { if (touch?.id === e.pointerId) touch = undefined; };
-  if (valley) members.forEach((el, i) => {
+  if (valley && !duel) members.forEach((el, i) => {
     el.onpointerdown = e => {
       swiped = false;
       if (touch || !playing()) return;
@@ -441,12 +464,6 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
     el.onpointerup = e => { if (touch?.id === e.pointerId) { if (swipe(e)) swiped = true; touch = undefined; } };
     el.onpointercancel = e => { if (touch?.id === e.pointerId) touch = undefined; };
   });
-  button('view').onclick = () => {
-    if (!(view instanceof ValleyView)) return;
-    view.wide = !view.wide;
-    button('view').classList.toggle('wide', view.wide);
-    setText(button('view'), view.wide ? '広' : '近');
-  };
 
   function action(key: string, id: number, down: boolean) {
     if (paused || battle.choosing || battle.state !== 'play') return;
@@ -511,13 +528,20 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
   window.addEventListener('resize', size, { signal });
   let nextLinkSound=0;
   /** 放った技の最初の1発が当たったか（音と揺れは1回だけ） */
-  let landed=true, heavySkill=false, nextStop=0;
+  let told = false, landed=true, heavySkill=false, nextStop=0;
   /** 技のヒットストップ（秒）。最初の1発・高い技・2発目から・盾や回復と、続けて止めない間隔 */
   const STOP = { first: .1, big: .14, more: .04, aid: .06, gap: .16 };
   function step() {
     const previousHero = battle.selected;
     battle.step();
     if (previousHero !== battle.selected) clearControls();
+    if (duel && !told && battle.rage > 1) { told = true; banner('激戦！', 'ダメージが増え、回復と盾が弱まっていく', 'rage', 1.8); sound.sound('buff'); }
+    // 相手側の技は音と絵だけ。揺れ・止まり・振動は自分側の出来事で付ける
+    const far = scene?.rivalEvents() ?? [];
+    if (far.some(e => e.kind === 'blast' || e.kind === 'meteor')) sound.sound('explode_s');
+    else if (far.some(e => e.kind === 'magic')) sound.sound('magic_cast');
+    else if (far.some(e => e.kind === 'slash' || e.kind === 'cut')) sound.sound('slash');
+    if (duel && view instanceof ValleyView) for (const e of [...battle.events, ...far]) if (e.kind === 'cast' && e.n >= ENERGY.cast.big) view.follow(e);
     for (const e of battle.events) {
       if(e.quiet) continue;
       switch (e.kind) {
@@ -532,9 +556,8 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
               sound.sound('buff');
               nextLinkSound=battle.time+.3;
             }
-            // コンボの発動：一瞬寄って少しスロー。2人目は立ち絵のカットイン（DECISIONS 717）。
+            // コンボの発動：一瞬寄る。2人目は立ち絵のカットイン（DECISIONS 717）。
             if (view instanceof ValleyView) view.chainPunch(e);
-            slowFor = Math.max(slowFor, e.linkCount === 2 ? .7 : .4);
             haptic(e.linkCount === 2 ? 'heavy' : 'medium');
             if (e.linkCount === 2 && e.helper !== undefined) cutin(e.helper, 2, e.linkName);
           }
@@ -542,7 +565,6 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
         case 'slash': sound.sound('slash'); break;
         case 'combo':
           sound.sound('buff'); haptic(e.linkCount! > 2 ? 'heavy' : 'medium');
-          slowFor = Math.max(slowFor, .3);
           break;
         case 'launch':
           sound.sound(e.n || ['heal', 'shield', 'rally'].includes(e.heroArt ?? '') ? 'magic_cast' : 'slash'); landed = false; heavySkill = e.helper !== undefined && battle.powers.price(battle.heroes[e.helper], battle.heroes[e.helper].castSlot) >= ENERGY.cast.big;
@@ -551,8 +573,8 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
           break;
         case 'cast':
           sound.sound('charge');
-          // 使った英雄に寄り、少しゆっくりにしてから着弾する所へ。狙いや作戦を選ぶ間は動かさない（DECISIONS 723）。
-          if (view instanceof ValleyView && bar && !bar.holding && bar.picking === undefined && view.follow(e)) slowFor = Math.max(slowFor, SHOT.lean);
+          // 使った英雄に寄ってから着弾する所へ。狙いや作戦を選ぶ間は動かさない（DECISIONS 723）。
+          if (view instanceof ValleyView && bar && !bar.holding && bar.picking === undefined) view.follow(e);
           break;
         case 'tell': {
           const move = BOSS_MOVE[battle.move];
@@ -574,7 +596,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
           const [what, tip] = downText(e.down.by);
           const line = party[e.down.hero].name + '：' + what;
           downs.push(line + '　→ ' + tip);
-          announce(line + 'でダウン　' + tip, 2.6);
+          announce(line + 'でダウン' + (duel ? '' : '　' + tip), 2.6);
           haptic('failure');
         } break;
         case 'guard': if (!guardTold) { guardTold = true; announce('盾で防がれた！　弓や魔法の山なりなら通る', 2.4); } break;
@@ -590,13 +612,16 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
           } else if (e.damage) hit(4, 0, 'light');
           break;
         case 'boss': sound.sound('charge'); announce(battle.bossName + ' が現れた！', 1.8); break;
+        case 'go': sound.sound('buff'); haptic('medium'); break;
         case 'perk': sound.sound('buff'); announce(PERKS[e.n].name + '　' + perkInfo(e.n)); break;
         case 'level': sound.sound('levelup'); announce('LEVEL UP!　Lv. ' + e.n + '　攻撃力アップ・HP回復', 1.6); break;
       }
     }
-    view.receive(battle.events);
+    scene?.sync();
+    view.receive(far.length ? [...battle.events, ...far] : battle.events);
     battle.events.length = 0;
   }
+  if (light && view instanceof ValleyView) view.lighten();
   let frame = 0;
   function draw(now: number) {
     if (signal.aborted) return;
@@ -605,32 +630,41 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
     if (limit && now - previous < 1000 / limit - 1) return;
     const dt = Math.min(.075, (now - previous) / 1000);
     previous = now;
+    if (started && !paused && view instanceof ValleyView) view.pace(dt, 1 / (limit || 60));
     // 手動の大技はフレーム間の指離しで決着することもある。
     if (battle.state !== 'play') {
       // 決着の演出をはさんでから結果へ（DECISIONS 717）。勝ちは最後の一撃に寄って決めポーズ、負けはやられた理由を出す。
-      if (valley && view instanceof ValleyView && finale < 2.8) {
+      if (valley && view instanceof ValleyView && !skip && finale < (battle.state === 'won' ? VICTORY.end : 2.8)) {
         if (!finale) {
           view.finale = battle.state === 'won' ? 'won' : 'lost';
+          // 残った予告円・弾・場の効果を消して、仲間を見せる
+          if (battle.state === 'won') battle.settle();
           const last = battle.enemies.filter(e => e.hp <= 0).sort((a,b) => b.dead - a.dead)[0];
           if (battle.state === 'won' && last) { view.chainPunch(last); view.shake(5); }
           clearControls();
-          if (battle.state === 'won') { banner('勝利！', fmt(battle.time) + '　撃破 ' + battle.kills, '', 3); sound.sound('reward'); haptic('success'); }
-          else { banner('全滅…', downs.slice(-3).join('\n') || 'もう一度挑戦しよう', 'lost', 3); haptic('failure'); }
+          byId('banner').hidden = true;
+          if (battle.state === 'won') {
+            victory = new Victory(byId('world'), battle.enemies.some(e => e.boss), duel ? stage!.name + 'に勝利　残り ' + Math.max(0, Math.ceil(DUEL.limit - battle.time)) + '秒' : 'タイム ' + fmt(battle.time) + '　撃破 ' + battle.kills, duel ? 'WIN' : undefined);
+            byId('world').classList.add('won');
+            view.chat(victoryTalk(battle, !!stage && battle.time < stage.goal * .7));
+            if (sound.fanfare) sound.fanfare(); else sound.sound('reward');
+            haptic('success');
+          }
+          else { banner(duel ? battle.time >= DUEL.limit ? '時間切れ…' : '敗北…' : '全滅…', duel ? '編成や育成を見直して、また挑もう' : downs.slice(-3).join('\n') || 'もう一度挑戦しよう', 'lost', 3); haptic('failure'); }
           byId('message').hidden = true;
         }
         finale += dt;
-        view.draw(battle, dt * (finale < .8 ? .25 : 1), undefined, dt);
+        victory?.tick(finale, dt);
+        view.draw(scene?.sync() ?? battle, dt * (finale < .8 ? .25 : 1), undefined, dt);
         return;
       }
       byId('banner').hidden = true;
+      victory?.remove(); victory = undefined; byId('world').classList.remove('won');
       overlay(); return;
     }
     if (!paused) {
-      // 作戦や技を選ぶ間は止めずにスロー。コンボの発動は少しスロー、当たった瞬間はごく短く止める。
-      slowFor = Math.max(0, slowFor - dt);
-      let scale = aim ? .24 : bar && (bar.picking !== undefined || bar.holding) ? PACE.aimSlow : slowFor > 0 ? .35 :
-        // 狙いを選ぶ間をゆっくりに。選んだら元の速さへ戻す（DECISIONS 728）
-        bar && !battle.skillAuto && battle.heroes.some(h => battle.powers.picks(h) && !h.charge!.picked) ? .4 : 1;
+      // 作戦や技の狙いを選ぶ間だけスロー。技の発動では遅くしない（DECISIONS 742）。当たった瞬間はごく短く止める。
+      let scale = aim ? .24 : bar && (bar.picking !== undefined || bar.holding) ? PACE.aimSlow : 1;
       if (stopFor > 0) { stopFor = Math.max(0, stopFor - dt); scale = 0; }
       if (started) {
         rest += dt * scale;
@@ -639,7 +673,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
       if (view instanceof ValleyView) {
         const held = bar?.dragged;
         view.aimHero = held?.hero; view.aimSlot = held?.slot;
-        view.draw(battle, dt * scale, bar?.aim, dt);
+        view.draw(scene?.sync() ?? battle, dt * scale, bar?.aim, dt);
       }
       else view.draw(battle, dt * scale, aim);
       hud();
@@ -647,7 +681,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
   }
   // 札は技の費用を表示するので、エネルギー制にしてから作る。
   applyOrders();
-  if (valley) bar = new CommandBar({
+  if (valley && !duel) bar = new CommandBar({
     root: byId('command'), battle: () => battle, ready: playing,
     member: i => members[i],
     icon: (canvas, move) => drawIcon(canvas, move.icon),
@@ -678,6 +712,8 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, stag
   size(); soundIcon(); hud();
   byId('loading').hidden = true;
   byId('world').hidden = false;
+  // 対戦はVSの幕のあと、そのまま始める
+  if (duel) start();
   frame = requestAnimationFrame(draw);
   signal.addEventListener('abort', () => {
     cancelAnimationFrame(frame);

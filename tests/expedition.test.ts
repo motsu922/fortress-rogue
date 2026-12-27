@@ -1,6 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { Battle } from '../src/core/battle';
-import { BLESSINGS, applyBlessings } from '../src/data/blessings';
 import { TANKS } from '../src/data/tanks';
 import { sanitizeSave } from '../src/meta/collection';
 import { aliveMembers, applyBattle, applyRest, applyTreasure, bankedGold, clearBonus, rivalsFor, battleFor, buy, canBuy, canChoose, chooseBlessing, EVENTS, EXPEDITION, generateMap, leaveShop, newRun, openEvent, openShop, reachable, resolveEvent } from '../src/meta/expedition';
@@ -89,28 +87,6 @@ describe('遠征の進行', () => {
     const s = sanitizeSave(JSON.parse(JSON.stringify({ run })));
     expect(s.run?.nodes.length).toBe(run.nodes.length);
     expect(sanitizeSave({ run: { nodes: 'x' } }).run).toBeNull();
-  });
-});
-
-describe('祝福と開始HP', () => {
-  it('祝福は性能に重なって効き、開始HPの割合で戦闘を始める', () => {
-    const base = TANKS.storm;
-    const d = applyBlessings(base, ['sharp', 'sharp', 'iron']);
-    expect(d.firepower).toBeCloseTo(base.firepower * 1.15 * 1.15);
-    expect(d.armor).toBeCloseTo(base.armor * 0.88);
-    expect(Object.keys(BLESSINGS).length).toBeGreaterThanOrEqual(12);
-    const b = new Battle({
-      seed: 1,
-      stageId: 'canyon',
-      mode: 'vsAi',
-      units: [
-        { tankId: 'storm', team: 0, controller: 'human', name: 'P', startHp: 0.5, blessings: ['vigor'] },
-        { tankId: 'goblin_archer', team: 1, controller: 'ai', name: 'E' },
-      ],
-    });
-    const me = b.tanks[0];
-    expect(me.maxHp).toBe(Math.round(base.maxHp * 1.15));
-    expect(me.hp).toBe(Math.round(me.maxHp * 0.5));
   });
 });
 

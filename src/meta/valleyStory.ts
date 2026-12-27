@@ -1,12 +1,12 @@
 import { effectiveTankDef } from '../combat/loadout';
-import { applyLevel } from '../core/battle';
-import type { Difficulty } from '../core/types';
+import { applyLevel } from '../data/growth';
 import type { ScrollBattle } from '../core/scrollBattle';
-import { dropLevel, legendChance, rollDrop, type GearDrop } from './drops';
+import { dropLevel, legendChance, rollDrop, type DropContext, type GearDrop } from './drops';
 import { slopingField } from '../data/valleySlopes';
 import { BOSS_ARTS } from '../data/bossArts';
+import { foeLevel, swellOf } from '../data/growth';
 import { makeValleyHero } from '../data/valleyKit';
-import { FIELD_FOES, FOES, PACE, type FoeAi, type FoeStats, type Foe, type Spawn, type ValleyHero, type ValleyStage, type ValleyLand, type ValleyBackdrop } from '../data/scroll';
+import { AREA, FIELD_FOES, FOES, PACE, TOUGH, type FoeAi, type FoeStats, type Foe, type Spawn, type ValleyHero, type ValleyStage, type ValleyLand, type ValleyBackdrop } from '../data/scroll';
 import { FIELD_MIDS, MID_ANY, MID_BOSS, MID_RULE, type MidId } from '../data/midBosses';
 import { armorOf, armoredHp } from '../data/foeArmor';
 import { STORY_STAGES, storyStage } from '../data/story';
@@ -47,17 +47,17 @@ const TINT: Record<string,string> = {
   fortress:'#27346146', lair:'#57173e56',
 };
 
-export function valleyDrops(g: ScrollBattle, stageId: string, difficulty: Difficulty, rate = 1) {
-  const drops: GearDrop[] = [];
-  if (!g.stage || g.state === 'play') return drops;
-  const ctx = { difficulty, story:{ stageId } };
-  for (const e of g.enemies) {
-    if (e.hp > 0 || e.rewardIndex === undefined) continue;
-    const d = rollDrop(g.stage.seed, g.heroes.length + e.rewardIndex, difficulty, e.boss, e.x, e.z,
-      dropLevel(ctx,e.boss), legendChance(ctx,e.boss), stageId, rate);
-    if (d) drops.push(d);
-  }
-  return drops;
+/** 倒した敵1体が落とす装備。種だけで決まるので、戦闘中の光の柱と結果画面の戦利品が必ず一致する（DECISIONS 748） */
+export function valleyDropOf(stage: ValleyStage, e: { rewardIndex?: number; boss: boolean; x: number; z: number }, ctx: DropContext, rate = 1): GearDrop | null {
+  if (e.rewardIndex === undefined) return null;
+  return rollDrop(stage.seed, stage.party.length + e.rewardIndex, ctx.difficulty, e.boss, e.x, e.z,
+    dropLevel(ctx,e.boss), legendChance(ctx,e.boss), ctx.story?.stageId, rate);
+}
+/** 決着したあとに受け取る装備（報酬つきの敵1体につき1回） */
+export function valleyDrops(g: ScrollBattle, ctx: DropContext, rate = 1): GearDrop[] {
+  const stage = g.stage;
+  if (!stage || g.state === 'play') return [];
+  return g.enemies.filter(e => e.hp <= 0).map(e => valleyDropOf(stage,e,ctx,rate)).filter(d => d !== null);
 }
 
 /** ★の目標時間。引いて撃つ戦いで長くなった分に合わせた（DECISIONS 717。仮） */
@@ -78,8 +78,17 @@ export function stageMids(stageId: string): { id: MidId; after: number }[] {
     : [{ id:pair[turn],after:boss || !(stage.no%2) ? half : last }];
 }
 
-/** 本来の敵は1体につき1回だけ報酬を抽選。取り巻きは戦績・経験値稼ぎに使わせない。 */
-export function makeValleyStage(save: SaveData, stageId: string, seed: number): ValleyStage {
+/** 物語の面の、敵の攻撃に掛ける倍率（DECISIONS 745） */
+export function storyTough(stageId: string) {
+  const [c,n] = stageId.split('-').map(Number), t = TOUGH.power[c-1] ?? 1;
+  return n === 6 ? Math.max(1,t*TOUGH.boss) : t;
+}
+
+/** 敵1体につく取り巻きの数。rank は面の順番（0 = 1-1） */
+export const retinueCount = (rank: number) => 2+Math.floor(rank/18);
+
+/** 本来の敵は1体につき1回だけ報酬を抽選。取り巻きは戦績・経験値稼ぎに使わせない。遠征・イベントは tough=1 で土台だけ使う */
+export function makeValleyStage(save: SaveData, stageId: string, seed: number, tough = storyTough(stageId)): ValleyStage {
   const stage = storyStage(stageId);
   if (!stage) throw new Error('ステージが見つかりません');
   const party = save.team.slice(0,3).map(s=>valleyHero(save,s));
@@ -89,14 +98,15 @@ export function makeValleyStage(save: SaveData, stageId: string, seed: number): 
   const boss = BOSS_ARTS[stageId];
   const foes: Spawn[] = [];
   const path = stage.enemies.map((e,i)=>({ ...e,i })).sort((a,b)=>Number(a.i===0 && !!boss)-Number(b.i===0 && !!boss));
-  const extra = 2+Math.floor(rank/18);
+  const extra = retinueCount(rank);
   const mids = stageMids(stageId), last = path.length-1;
   const slot = (k: number) => k+mids.filter(m=>m.after<k).length;
-  const end = 850+(last+mids.length)*640;
+  const at = (n: number) => AREA.first+n*AREA.pitch;
+  const end = at(last+mids.length);
   for (const [k,enemy] of path.entries()) {
     const def = TANKS[enemy.id];
     const big = !!boss && enemy.i===0;
-    const x = 850+slot(k)*640;
+    const area = slot(k), x = at(area);
     const type: Foe = big ? 'dragon' : def.roleClass === 'support' || /mage|shaman|bomber|wisp|witch|summoner/.test(def.id)
       ? 'goblin_bomber' : /archer|gunner|sniper|hunt|marksman/.test(def.id) ? 'goblin_archer' : 'orc_warrior';
     const base = FOES[type];
@@ -113,11 +123,11 @@ export function makeValleyStage(save: SaveData, stageId: string, seed: number): 
       const flier = rank >= 2 && i === extra-1 && k % 2 === 1;
       const id: Foe = flier ? 'mob_harpy' : local ? local[(i+k)%local.length] : (i+k+chapter)%3 ? 'slime' : 'wolf';
       const f = FOES[id], armor = armorOf(id,rank);
-      foes.push({ id,x:x-300+i*59,z:0,stats:{...f,armor,hp:armoredHp(armor,Math.round(f.hp*scale*PACE.foeHp),rank,false),power:Math.round(f.power*damageScale*PACE.foePower),exp:0} });
+      foes.push({ id,area,x:x-300+i*59,z:0,stats:{...f,armor,hp:armoredHp(armor,Math.round(f.hp*scale*PACE.foeHp),rank,false),power:Math.round(f.power*damageScale*PACE.foePower),exp:0} });
     }
     const armor = big ? undefined : armorOf(enemy.id,rank);
     foes.push({
-      id:type, sprite:big ? 'chapter_boss_'+chapter : enemy.id, x,z:0, boss:big, rewardIndex:enemy.i,
+      id:type, sprite:big ? 'chapter_boss_'+chapter : enemy.id, x,z:0, area, boss:big, rewardIndex:enemy.i,
       stats:{ ...base, ...(ai === 'flier' ? { reach:60, speed:Math.max(base.speed,150) } : {}), ai, armor, exp:0,
         hp:armoredHp(armor,Math.round((big ? 3400*PACE.bossHp : (260+Math.min(220,def.maxHp*.09))*PACE.foeHp)*scale),rank,true),
         power:Math.round((big ? 70 : base.power*1.8)*damageScale*PACE.foePower),radius:big ? 83 : 33 },
@@ -125,10 +135,18 @@ export function makeValleyStage(save: SaveData, stageId: string, seed: number): 
   }
   mids.forEach((m,i) => {
     const d = MID_BOSS[m.id], growth = (rank ? 1 : MID_RULE.debut)*(1+rank*.021+(rank>9 ? (rank-9)*.008 : 0));
-    foes.push({ id:m.id,mid:m.id,x:850+(m.after+1+i)*640,z:0,stats:{ hp:Math.round(d.hp*growth*(mids.length>1 ? MID_RULE.pair : 1)),power:Math.round(d.power*growth*(1+Math.max(0,rank-6)*.005)*PACE.foePower),
+    foes.push({ id:m.id,mid:m.id,area:m.after+1+i,x:at(m.after+1+i),z:0,stats:{ hp:Math.round(d.hp*growth*(mids.length>1 ? MID_RULE.pair : 1)),power:Math.round(d.power*growth*(1+Math.max(0,rank-6)*.005)*PACE.foePower),
       speed:d.speed,reach:d.reach,radius:d.radius,exp:0 } });
   });
   const backdrop = (boss && ARENAS[chapter]) || LOCATIONS[stage.stageId] || 'dayMeadow';
+  // 攻撃は tough、HPはその一部。どちらも、この面に着くころのレベルの伸び（DECISIONS 746）を掛ける。甲殻のHPは「当てる回数」なので伸ばさない
+  const swell = swellOf(foeLevel(rank));
+  for (const { stats } of foes) if (stats) {
+    const shell = stats.armor?.kind === 'shell';
+    stats.power = Math.round(stats.power*tough*swell);
+    if (!shell) stats.hp = Math.round(stats.hp*(1+(tough-1)*TOUGH.hp)*swell);
+    if (stats.armor && !shell) stats.armor = { ...stats.armor, value:Math.round(stats.armor.value*swell) };
+  }
   return { name:stageId+'　'+stage.name,party,foes,seed,end,goal:valleyGoal(stage),
     terrain:slopingField(stage.stageId,chapter),
     panorama:boss ? 'boss'+String(chapter).padStart(2,'0') : backdrop,

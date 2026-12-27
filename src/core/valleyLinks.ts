@@ -8,7 +8,7 @@ import { slowRate } from '../data/turns';
 import { normal, unit } from './valleyEffects';
 import type { ValleyMove } from '../data/valleyKit';
 import type { WarheadDef } from '../data/weapons';
-import type { Hero, Enemy, Point, ScrollBattle, Shot } from './scrollBattle';
+import type { Hero, HitTone, Enemy, Point, ScrollBattle, Shot } from './scrollBattle';
 import type { DrawnAttack } from './drawnAttack';
 
 const RADIUS = 30 + LINK_PAD;
@@ -19,6 +19,8 @@ const active = (e:Enemy) => e.awake && e.hp>0;
 const ink = (color:number) => '#' + color.toString(16).padStart(6,'0');
 // ターン制で固定値だった追加ダメージと回復を見下ろし版のHPに合わせる。倍率は共通。
 const SCALE = .22;
+/** コンボの固定値も、レベルの伸びに合わせる（DECISIONS 746） */
+const unitScale = (h:Hero) => SCALE*(h.def.kit?.swell ?? 1);
 const TURN = 1;
 export interface Flight {
   move?:ValleyMove; prey?:Enemy;
@@ -34,7 +36,7 @@ export interface Flight {
 }
 /** コンボで技に乗る、前の仲間の効果。flight は飛ばない技のための見本、fired は1回だけの効果を出したか */
 export interface Tie { move:ValleyMove; by:number[]; mult:number; flight:Flight; fired:boolean; until:number }
-type Strike = (e:Enemy,h:Hero,power:number,strong:boolean,by:number[])=>void;
+type Strike = (e:Enemy,h:Hero,power:number,strong:boolean,by:number[],move?:ValleyMove,head?:boolean,tone?:HitTone)=>void;
 type Source = { h:Hero; by:number[]; damage:number };
 type Zone = Source & { at:Point; radius:number; frost:boolean; left:number; hit:Set<Enemy> };
 
@@ -105,7 +107,7 @@ export class ValleyLinks {
     if(w.snare) this.slow(e,slowRate(w.snare.delay));
     if(w.vuln) e.vuln=Math.max(e.vuln,w.vuln);
     if(w.knockback) this.g.fling(e,dir,w.knockback*(this.g.energy===undefined ? 4 : 1));
-    if(w.poison) this.poison.set(e,{h,by:by.slice(),damage:w.poison.damage*SCALE,
+    if(w.poison) this.poison.set(e,{h,by:by.slice(),damage:w.poison.damage*unitScale(h),
       left:w.poison.turns,wait:this.poison.get(e)?.wait??TURN});
   }
 
@@ -254,9 +256,9 @@ export class ValleyLinks {
 
   private heal(h:Hero,a:Hero,amount:number) {
     if(!a.hp || a.hp>=a.maxHp) return;
-    const n=Math.min(a.maxHp-a.hp,Math.round(amount*(1+(a.def.gear?.healRecv??0))));
+    const n=Math.min(a.maxHp-a.hp,Math.round(amount/this.g.rage*(1+(a.def.gear?.healRecv??0))));
     if(!n) return;
-    a.hp+=n; h.healed+=n;
+    a.hp+=n; h.healed+=n; this.g.healEvent(a,n);
     this.effect(a,'#9fffc1',90,'holy');
   }
 
@@ -285,7 +287,7 @@ export class ValleyLinks {
       if((p.wait-=DT)>0) continue;
       // ミアズマの毒は、重装と厚皮をすり抜ける（DECISIONS 736）
       this.g.pure=p.h.def.id==='smoke_alchemist';
-      this.strike(e,p.h,p.damage,false,p.by);
+      this.strike(e,p.h,p.damage,false,p.by,undefined,false,'poison');
       this.g.pure=false;
       p.wait+=TURN;
       if(!--p.left) this.poison.delete(e);
@@ -294,7 +296,7 @@ export class ValleyLinks {
       const z=this.zones[i];
       for(const e of this.g.enemies) if(active(e) && !z.hit.has(e) && dist(e,z.at)<=z.radius+e.stats.radius) {
         z.hit.add(e);
-        this.strike(e,z.h,z.damage,false,z.by);
+        this.strike(e,z.h,z.damage,false,z.by,undefined,false,z.frost ? 'ice' : 'fire');
         if(z.frost) this.slow(e,.5);
       }
       if((z.left-=DT)<=0) this.zones.splice(i,1);
@@ -305,7 +307,7 @@ export class ValleyLinks {
 
   impact(f:Flight,h:Hero,at:Point,direct?:Enemy,strong=false,exclude:Enemy[]=[]) {
     const {head:w,by}=f;
-    const before=h.damage;
+    const before=h.damage+this.g.booked;
     // 地面の爆発は空を飛ぶ敵に届かない（DECISIONS 717）。
     const targets=this.g.enemies.filter(e=>active(e) && !exclude.includes(e) && (e===direct || !e.air || at.z>e.air-30) &&
       (e===direct || (w.blastRadius>0 && dist(e,at)<=w.blastRadius+e.stats.radius)));
@@ -321,22 +323,22 @@ export class ValleyLinks {
       this.g.strike(e,h,w.damage*mult,strong,by,f.move,head);
       this.afflict(w,h,e,by,Math.sign(at.x-h.x)||h.face);
     }
-    if(f.move) this.g.powers.afterImpact(f,h,at,targets,h.damage-before);
+    if(f.move) this.g.powers.afterImpact(f,h,at,targets,h.damage+this.g.booked-before);
     if(f.move && (f.move.w.id==='firework' || f.move!==normal(h) && !f.move.w.volley && !f.move.w.split)) {
       this.g.events.push({kind:'magic',x:at.x,z:at.z,depth:at.depth,n:Math.max(80,w.blastRadius*2),
         color:f.color!,from:{x:h.x,z:h.z+36,depth:h.depth},heroArt:f.move.art,technique:f.move.w.id});
     } else if(w.blastRadius>0 && (w.blastRadius>30||by.length)) this.effect(at,f.color!,w.blastRadius*2);
-    if(w.drain) this.g.powers.heal(h,h,(h.damage-before)*w.drain);
-    if(w.heal) for(const a of this.g.heroes) if(dist(at,a)<=w.heal.radius) this.heal(h,a,w.heal.amount*SCALE);
+    if(w.drain) this.g.powers.heal(h,h,(h.damage+this.g.booked-before)*w.drain);
+    if(w.heal) for(const a of this.g.heroes) if(dist(at,a)<=w.heal.radius) this.heal(h,a,w.heal.amount*unitScale(h));
     if(w.pull) for(const e of this.g.enemies) if(active(e) && dist(at,e)<=w.pull.radius) this.pull(e,at,w.pull.strength);
-    if(w.zone) this.zone(h,by,at,w.zone.radius,w.zone.amount*SCALE,w.zone.kind==='frost');
+    if(w.zone) this.zone(h,by,at,w.zone.radius,w.zone.amount*unitScale(h),w.zone.kind==='frost');
     if(w.chain) {
       for(let i=0;i<(w.chain.count??1);i++) {
       const next=this.g.enemies.filter(e=>active(e) && !targets.includes(e) && dist(e,at)<=w.chain!.range)
         .sort((a,b)=>dist(a,at)-dist(b,at))[0];
       if(next) {
         this.g.events.push({kind:'cut',...{x:next.x,depth:next.depth,z:28},n:74,color:f.color!,from:at,technique:'thunder',quiet:true});
-        this.strike(next,h,w.chain.damage*SCALE*(f.move?.scale??1),false,by);
+        this.strike(next,h,w.chain.damage*unitScale(h)*(f.move?.scale??1),false,by,undefined,false,'thunder');
         targets.push(next);
       } else break;
       }
@@ -349,7 +351,8 @@ export class ValleyLinks {
     const tint=ink(a.color), allies=this.g.heroes.filter(v=>v.hp);
     const all=this.g.enemies.filter(active).sort((a,b)=>dist(a,at)-dist(b,at));
     const near=all.filter(e=>dist(e,at)<=180+e.stats.radius);
-    const extra=(e:Enemy,scale:number)=>this.strike(e,h,h.def.power*scale,false,f.by);
+    const tone=a.kind==='stormBolts' ? 'thunder' : a.kind==='dragonBreath' ? 'fire' : undefined;
+    const extra=(e:Enemy,scale:number)=>this.strike(e,h,h.def.power*scale,false,f.by,undefined,false,tone);
     this.effect(at,tint,146);
     switch(a.kind) {
       case 'starfall': case 'barrage': case 'stormBolts': case 'moonBolts': case 'moonArrows': {
@@ -375,7 +378,7 @@ export class ValleyLinks {
           if(a.kind==='encoreSong') v.encore=true;
         }
         break;
-      case 'execute': for(const e of near) if(!e.boss && !e.mid && e.hp<=e.maxHp*.3) this.strike(e,h,e.hp,true,f.by); break;
+      case 'execute': for(const e of near) if(!e.boss && !e.mid && !this.g.rival && e.hp<=e.maxHp*.3) this.strike(e,h,e.hp,true,f.by); break;
       case 'crimsonSlash': case 'dragonBreath': {
         const flame=a.kind==='dragonBreath';
         this.effect({...at,x:at.x+185},tint,170,'cut',{...at,x:at.x-185});

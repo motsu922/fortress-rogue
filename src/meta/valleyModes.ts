@@ -12,7 +12,6 @@ import { STORY_STAGES } from '../data/story';
 import { TANKS, type TankId } from '../data/tanks';
 import type { Difficulty } from '../core/types';
 import type { ScrollBattle } from '../core/scrollBattle';
-import { dropLevel, legendChance, rollDrop, type DropContext, type GearDrop } from './drops';
 import { aliveMembers, battleFor, kindLabel, type RunState } from './expedition';
 import type { SaveData } from './collection';
 import { makeValleyStage, valleyHero } from './valleyStory';
@@ -65,7 +64,7 @@ export function expeditionValleyStage(save: SaveData, run: RunState, nodeId: num
   const b = battleFor(run, nodeId);
   const members = aliveMembers(run).slice(0, 3);
   if (!members.length) throw new Error('戦える仲間がいません');
-  const base = makeValleyStage(save, expeditionStoryId(run, nodeId), seed ?? b.seed);
+  const base = makeValleyStage(save, expeditionStoryId(run, nodeId), seed ?? b.seed, 1);
   const party = members.map((i) => expeditionHero(save, run, i));
   let foes = base.foes;
   // 強敵：先頭の敵からライバルの冒険者（英雄）に入れ替える。少し硬い
@@ -100,24 +99,11 @@ export const EVENT_RANK = [8, 26, 50] as const;
 export function eventValleyStage(save: SaveData, tier: number, enemies: readonly { tankId: TankId; mob?: string; splitFrom?: number }[], seed: number, name: string): ValleyStage {
   const t = Math.max(0, Math.min(EVENT_RANK.length - 1, tier));
   const boss = enemies.length > 0 && !!TANKS[enemies[0].tankId]?.boss;
-  const base = makeValleyStage(save, storyIdForRank(EVENT_RANK[t], boss), seed);
+  const base = makeValleyStage(save, storyIdForRank(EVENT_RANK[t], boss), seed, 1);
   const looks = enemies.filter((e) => e.splitFrom === undefined && !(e.mob && MOBS[e.mob as keyof typeof MOBS]?.treasure)).map((e) => e.tankId);
   let k = 0;
   const foes = looks.length ? base.foes.map((f) => (f.rewardIndex === undefined || f.boss ? f : reskin(f, looks[k++ % looks.length]))) : base.foes;
   return { ...base, foes, name };
-}
-
-/** 遠征・イベントの見下ろし戦闘で落ちる装備（報酬つきの敵1体につき1回） */
-export function valleyModeDrops(g: ScrollBattle, ctx: DropContext, rate = 1): GearDrop[] {
-  const drops: GearDrop[] = [];
-  if (!g.stage || g.state === 'play') return drops;
-  for (const e of g.enemies) {
-    if (e.hp > 0 || e.rewardIndex === undefined) continue;
-    const d = rollDrop(g.stage.seed, g.heroes.length + e.rewardIndex, ctx.difficulty, e.boss, e.x, e.z,
-      dropLevel(ctx, e.boss), legendChance(ctx, e.boss), undefined, rate);
-    if (d) drops.push(d);
-  }
-  return drops;
 }
 
 /** 報酬つきの敵の数と倒した数（日替わりイベントの報酬の割合に使う） */

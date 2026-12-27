@@ -1,7 +1,7 @@
 import { PORTRAIT_H, PORTRAIT_W, type StoryFace } from './portraits';
 import type { TankId } from './tanks';
 
-/** 480×640 の台紙で両目の中央。兜や魔物は視線の基準点（DECISIONS 740）。 */
+/** 480×640 の台紙で両目の中央。兜や魔物は視線の基準点（DECISIONS 761・762）。 */
 export const PORTRAIT_FOCUS: Partial<Record<TankId, readonly [number, number]>> = {
   abyss_knight: [334, 172],
   abyss_summoner: [281, 107],
@@ -33,7 +33,7 @@ export const PORTRAIT_FOCUS: Partial<Record<TankId, readonly [number, number]>> 
   magic_marksman: [229, 155],
   magnet_tinker: [215, 126],
   marionetta: [232, 121],
-  medic: [267, 180],
+  medic: [267, 142],
   moon_huntress: [248, 111],
   moon_witch: [253, 125],
   olga: [248, 100],

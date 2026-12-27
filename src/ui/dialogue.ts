@@ -145,7 +145,7 @@ export function playDialogue(scene: Phaser.Scene, lines: readonly StoryLine[], o
     audio.select();
     show();
   });
-  // 挿絵の顔や紋章を隠さないように、せりふ枠の右側をボタン用に空ける（DECISIONS 739）。
+  // 挿絵の顔や紋章を隠さないように、せりふ枠の右側をボタン用に空ける（DECISIONS 760）。
   const skip = new NeonButton(scene, BOX.x + BOX.w - 96, BOX.y + 48, { w: 140, h: 48, label: 'スキップ', size: 18, accent: COLORS.dim, onPress: finish }).setName('dialogue-skip');
   root.add(skip);
   scene.input.keyboard?.on('keydown-ENTER', () => !done && show());

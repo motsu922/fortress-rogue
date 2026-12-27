@@ -6,7 +6,7 @@ import type { Difficulty } from '../core/types';
 import type { StoryFace } from './portraits';
 import type { TankId } from './tanks';
 import { STORY_INTERLUDES } from './storyInterludes';
-import { STAGE_DESIGN, STORY_GOAL_MULT, STORY_GOALS, type StageDesign } from './storyDesign';
+import { STAGE_FOES, STORY_GOAL_MULT, STORY_GOALS } from './storyFoes';
 import { TANKS } from './tanks';
 
 export type Speaker = TankId | 'narr';
@@ -47,8 +47,6 @@ export interface StoryStage {
   boss?: boolean;
   /** 初めてクリアしたときに仲間に加わるキャラ（まだ持っていなければ1体もらえる。DECISIONS 244） */
   joins?: TankId;
-  /** 攻略のかぎ・地形・敵の並び（DECISIONS 426、storyDesign.ts） */
-  design?: StageDesign;
   before: StoryLine[];
   after: StoryLine[];
 }
@@ -353,7 +351,7 @@ export const STORY: StoryChapter[] = [
           { who: 'narr', text: '空に、再び「アーチの紋章」が輝いた。魔物たちは静かに眠りへと帰っていく。', cg: 'ev_ending' },
           { who: C, text: '終わった……んですね。' },
           { who: A, text: 'うん。でも、冒険はまだまだこれから！' },
-          { who: 'narr', text: 'アーチクロニクル 第一部 完。' },
+          { who: 'narr', text: 'ウィンクルクロニクル 第一部 完。' },
         ],
       },
     ],
@@ -643,7 +641,7 @@ export const STORY: StoryChapter[] = [
           { who: C, text: '影はなくなりません。だから、私たちが見守ります。何度でも。' },
           { who: 'star_princess', text: '星の国から、心からの感謝を。紋章の英雄たちに。', right: true },
           { who: A, text: '星がいっぱい……うん、冒険はまだまだ続くよ！' },
-          { who: 'narr', text: 'アーチクロニクル 第二部 完。' },
+          { who: 'narr', text: 'ウィンクルクロニクル 第二部 完。' },
         ],
       },
     ],
@@ -948,7 +946,7 @@ export const STORY: StoryChapter[] = [
           { who: K, text: '……おかえり、父さん。' },
           { who: 'narr', name: 'オルガ', face: 'olga', right: true, text: 'さて、ルミナ。研究の続きは、あなたたちの旅を見ながらにしようかしら。' },
           { who: A, text: 'うん、冒険はまだまだ続くよ！' },
-          { who: 'narr', text: 'アーチクロニクル 第三部 完。' },
+          { who: 'narr', text: 'ウィンクルクロニクル 第三部 完。' },
         ],
       },
     ],
@@ -1297,7 +1295,7 @@ export const STORY: StoryChapter[] = [
           { who: KA, text: '礼ならガルドに言ってくれ。あいつが、一番体を張った。' },
           { who: GA, text: '……償いは、まだ続く。旅をしながら、な。' },
           { who: KA, text: 'ああ。次はどこへ行く？ 俺たちの冒険も、まだまだ続くぞ！' },
-          { who: 'narr', text: 'アーチクロニクル 第四部 完。' },
+          { who: 'narr', text: 'ウィンクルクロニクル 第四部 完。' },
         ],
       },
     ],
@@ -1310,21 +1308,19 @@ for (const c of STORY) for (const s of c.stages) {
   if (pre) s.before = [...pre, ...s.before];
 }
 
-// ステージの作り（DECISIONS 426）：敵は最大6体。足した敵の数だけ ★3 のターン数を延ばし、「移動＋わざ1回」（DECISIONS 427）に合わせて伸ばす。英雄の敵の星は元のまま
+// 敵の並び（DECISIONS 426）：最大6体。足した敵の数だけ ★3 の目標を延ばす。英雄の敵の星は元のまま
 for (const c of STORY) for (const s of c.stages) {
-  const d = STAGE_DESIGN[s.id];
+  const d = STAGE_FOES[s.id];
   if (!d) continue;
   const orig = s.enemies;
   const before = (s.turnGoal + Math.max(0, d.foes.length - orig.length) + (d.goalAdd ?? 0)) * STORY_GOAL_MULT;
   s.turnGoal = Math.max(before, STORY_GOALS[s.id] ?? 0);
-  s.enemies = d.foes.map((e) => {
-    const o = orig.find((x) => x.id === e.id);
-    const hero = !TANKS[e.id]?.monster;
-    return hero ? { id: e.id, level: e.level ?? o?.level ?? 1, stars: o?.stars ?? 5 } : { id: e.id };
+  s.enemies = d.foes.map(([id, level]) => {
+    const o = orig.find((x) => x.id === id);
+    return TANKS[id]?.monster ? { id } : { id, level: level ?? o?.level ?? 1, stars: o?.stars ?? 5 };
   });
-  s.design = d;
 }
-// ラッキ（博打の銃使い）は 5-2 のあとで仲間に（まっすぐな弾のかぎ。DECISIONS 426）
+// ラッキ（博打の銃使い）は 5-2 のあとで仲間に（DECISIONS 426）
 const s52 = STORY.flatMap((c) => c.stages).find((s) => s.id === '5-2');
 if (s52) s52.joins = 'gambler';
 

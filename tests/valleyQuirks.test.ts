@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
 import { ScrollBattle } from '../src/core/scrollBattle';
 import { FIXED_DT } from '../src/data/balance';
-import type { TankId } from '../src/data/tanks';
+import { skillText } from '../src/data/skillText';
+import { TANK_LIST, type TankId } from '../src/data/tanks';
 import { QUIRK } from '../src/data/valleyEnergy';
 import { newSave } from '../src/meta/collection';
 import { makeValleyStage, valleyHero } from '../src/meta/valleyStory';
@@ -190,4 +191,395 @@ it('マリオネッタ：使い魔の数だけ号令が安くなる（3体まで
   expect(g.powers.price(h, 2)).toBe(5);
   for (let i = 0; i < 4; i++) g.powers.pets.push({ ...g.powers.pets[0] });
   expect(g.powers.price(h, 2)).toBe(3);
+});
+
+// 4組目の6人とグレイヴの破甲弾（DECISIONS 739）
+it('グレイヴ：破甲弾は直線上の敵を貫き、重装の守りを5秒壊す', () => {
+  const { g, h, mate, e } = duo('iron_gunner', 'plate');
+  const back = { ...e, stats: { ...e.stats }, fx: { ...e.fx }, x: e.x + 70, id: e.id };
+  g.enemies.push(back as never);
+  g.strike(e, mate, 50);
+  expect(e.maxHp - e.hp).toBeLessThan(2);
+  g.energy = 10;
+  expect(g.powers.cast(h, 1, { x: e.x, depth: e.depth, z: e.z })).toBe(true);
+  let bare = 0;
+  for (let t = 0; t < 2 / FIXED_DT; t++) { for (const a of g.heroes) a.cooldown = 999; g.step(); bare = Math.max(bare, Math.min(e.fx.bare, back.fx.bare)); }
+  expect(bare).toBeGreaterThan(3);
+  expect(back.hp).toBeLessThan(back.maxHp - 100);
+  const hp = e.hp;
+  g.strike(e, mate, 50);
+  expect(hp - e.hp).toBeGreaterThan(20);
+  for (let t = 0; t < QUIRK.crack.sec / FIXED_DT; t++) { for (const a of g.heroes) a.cooldown = 999; g.step(); }
+  const left = e.hp;
+  g.strike(e, mate, 50);
+  expect(left - e.hp).toBeLessThan(2);
+});
+
+it('グレイヴ：破甲弾の後は、甲殻を3倍削れる', () => {
+  const { g, mate, e } = duo('iron_gunner', 'shell');
+  const cut = () => { const hp = e.hp; g.strike(e, mate, 50); return hp - e.hp; };
+  const before = cut();
+  e.shellHit.length = 0;
+  e.fx.bare = 5;
+  expect(cut()).toBe(before * QUIRK.crack.hits);
+});
+
+it('ガルド：竜鱗の壁で仲間への攻撃を引き受け、半分にして、逆鱗は元の量でたまる', () => {
+  const { g, h, mate } = duo('dragonblood');
+  use(g, 0, 2);
+  expect(h.fx.brace).toBeGreaterThan(0);
+  h.fx.wrath = 0; h.fx.barrier = 0; mate.fx.barrier = 0;
+  const mine = h.hp, his = mate.hp;
+  g.powers.damage([mate], 40);
+  expect(mate.hp).toBe(his);
+  const loss = mine - h.hp;
+  expect(loss).toBeGreaterThan(0);
+  expect(h.fx.wrath).toBeCloseTo(loss * 2 * .8, 0);
+});
+
+it('ヴァルゼス：自分の影の兵の数だけ号令が安くなる', () => {
+  const { g, h } = duo('abyss_knight');
+  expect(g.powers.price(h, 2)).toBe(8);
+  use(g, 0, 2);
+  const n = g.powers.pets.filter(p => p.h === h && p.hp > 0).length;
+  expect(n).toBeGreaterThan(0);
+  expect(g.powers.price(h, 2)).toBe(8 - n);
+});
+
+it('セラフィナ：HPが3割以下の仲間がいる間、救援は2', () => {
+  const { g, h, mate } = duo('seraph_knight');
+  expect(g.powers.price(h, 1)).toBe(5);
+  mate.hp = mate.maxHp * .3;
+  expect(g.powers.price(h, 1)).toBe(QUIRK.wing.cost);
+});
+
+it('バルド：自分のHPが半分以下の間、大盾は2安い', () => {
+  const { g, h } = duo('baldo');
+  expect(g.powers.price(h, 2)).toBe(5);
+  h.hp = h.maxHp * .5;
+  expect(g.powers.price(h, 2)).toBe(3);
+});
+
+it('ドラクス：網の中の敵が何体倒れても、得るのは網1回につき1度', () => {
+  const { g, h, mate, e } = duo('drax_hunter');
+  const other = { ...e, stats: { ...e.stats }, fx: { ...e.fx }, x: e.x + 15 };
+  g.enemies.push(other as never);
+  g.energy = 10;
+  expect(g.powers.cast(h, 1, { x: e.x, depth: e.depth, z: e.z })).toBe(true);
+  for (let t = 0; t < 3 / FIXED_DT && !e.fx.root; t++) { for (const a of g.heroes) a.cooldown = 999; g.step(); }
+  expect(e.fx.root).toBeGreaterThan(0); expect(other.fx.root).toBeGreaterThan(0);
+  const got = h.gained;
+  g.strike(e, mate, 1e6); g.strike(other as never, mate, 1e6);
+  expect(h.gained - got).toBe(QUIRK.net);
+});
+
+it('セツナ：白狼の庭の後、最初の遠吠えだけ2安い', () => {
+  const { g, h } = duo('setsuna');
+  use(g, 0, 1);
+  expect(h.form).toBe(true);
+  expect(g.powers.price(h, 2)).toBe(3);
+  g.energy = 10;
+  expect(g.powers.cast(h, 2)).toBe(true);
+  expect(10 - g.energy).toBe(3);
+  for (let t = 0; t < 1.2 / FIXED_DT; t++) g.step();
+  expect(g.powers.price(h, 2)).toBe(5);
+});
+
+it('エルシア：復活の祈りは、倒れた仲間を1戦に1回だけ起こす', () => {
+  const { g, h, mate } = duo('saint');
+  expect(g.powers.reason(h, 2)).not.toBe('');
+  mate.hp = 0;
+  use(g, 0, 2);
+  expect(mate.hp).toBeGreaterThan(mate.maxHp * .29);
+  mate.hp = 0;
+  expect(g.powers.reason(h, 2)).toBe('使用済み');
+});
+
+it('リーフェ：縛られた敵を葉風の矢で射抜くと＋1、1回2体まで。縛っていなければ増えない', () => {
+  const { g, h, e } = duo('elf_archer');
+  const more = [30, 60].map(x => ({ ...e, fx: { ...e.fx }, x: e.x + x }));
+  g.enemies.push(...more as never[]);
+  use(g, 0, 1, e);
+  expect(h.gained).toBe(0);
+  for (const foe of g.enemies) foe.fx.root = 99;
+  use(g, 0, 1, e);
+  expect(h.gained).toBe(QUIRK.leaf);
+});
+
+it('リーフェ：蔓縛りは、まわりの敵をまとめて縛る', () => {
+  const { g, h, e } = duo('elf_archer');
+  const other = { ...e, fx: { ...e.fx }, x: e.x + 35 };
+  g.enemies.push(other as never);
+  g.energy = 10;
+  expect(g.powers.cast(h, 2, e)).toBe(true);
+  for (let t = 0; t < 3 / FIXED_DT && !e.fx.root; t++) { for (const a of g.heroes) a.cooldown = 999; g.step(); }
+  expect(e.fx.root).toBeGreaterThan(0); expect(other.fx.root).toBeGreaterThan(0);
+  expect(g.powers.fields).toHaveLength(0);
+});
+
+it('ノクト：影縫いの矢の獲物が倒れると＋2。別の敵では増えない', () => {
+  const { g, h, mate, e } = duo('shadow_hunter');
+  const other = { ...e, fx: { ...e.fx }, x: e.x + 400 };
+  g.enemies.push(other as never);
+  use(g, 0, 2, e);
+  expect(h.fx.hunt).toBe(e);
+  const got = h.gained;
+  g.strike(other as never, mate, 1e6);
+  expect(h.gained).toBe(got);
+  g.strike(e, mate, 1e6);
+  expect(h.gained - got).toBe(QUIRK.hunt);
+});
+
+it('ジーク：雷雲が出ている間だけ雷槍が2安い', () => {
+  const { g, h } = duo('storm_dragoon');
+  expect(g.powers.price(h, 2)).toBe(7);
+  g.energy = 10;
+  expect(g.powers.cast(h, 1)).toBe(true);
+  for (let t = 0; t < 1.5 / FIXED_DT; t++) g.step();
+  expect(g.powers.price(h, 2)).toBe(5);
+  for (let t = 0; t < 6 / FIXED_DT; t++) g.step();
+  expect(g.powers.price(h, 2)).toBe(7);
+});
+
+it('アストレア：星の門が開いている間だけ流星群が2安い', () => {
+  const { g, h, e } = duo('star_princess');
+  expect(g.powers.price(h, 2)).toBe(8);
+  use(g, 0, 1, e);
+  expect(g.powers.price(h, 2)).toBe(6);
+  for (let t = 0; t < 8 / FIXED_DT; t++) g.step();
+  expect(g.powers.price(h, 2)).toBe(8);
+});
+
+it('フリージア：凍らせた敵を仲間が倒すと＋1、自分で倒すと増えない', () => {
+  for (const byMate of [true, false]) {
+    const { g, h, mate, e } = duo('frost_witch');
+    g.powers.damageFor(h, e, 1, h.def.kit!.moves[1]);
+    expect(e.fx.ice).toBe(h.index);
+    const got = h.gained;
+    g.strike(e, byMate ? mate : h, 1e6);
+    expect(h.gained - got).toBe(byMate ? QUIRK.ice : 0);
+  }
+});
+
+it('ヒバナ：1回の技で4体を巻き込むと＋2、3体では増えない', () => {
+  for (const n of [3, 4]) {
+    const { g, h, e } = duo('firework_maker');
+    for (let i = 1; i < n; i++) g.enemies.push({ ...e, fx: { ...e.fx }, x: e.x + i * 8 } as never);
+    use(g, 0, 1, e);
+    expect(h.gained).toBe(n === 4 ? QUIRK.bloom.gain : 0);
+  }
+});
+
+it('ミャオ：遠くから攻撃する敵を倒すと＋1、近くで戦う敵では増えない', () => {
+  for (const reach of [90, 320]) {
+    const { g, h, e } = duo('cat_blades');
+    e.stats = { ...e.stats, reach };
+    g.strike(e, h, 1e6);
+    expect(h.gained).toBe(reach === 320 ? QUIRK.prowl : 0);
+  }
+});
+
+it('シノ：影渡りの力は居合い斬りでは減らず、直後の一閃で倒すと＋2。影渡りなしでは増えない', () => {
+  for (const veil of [true, false]) {
+    const { g, h, e } = duo('shino');
+    if (veil) {
+      g.energy = 10;
+      expect(g.powers.cast(h, 1, { x: h.x - 60, depth: h.depth, z: 0 })).toBe(true);
+      for (let t = 0; t < 1 / FIXED_DT; t++) { for (const a of g.heroes) a.cooldown = 999; g.step(); }
+      expect(h.fx.actions).toBe(1);
+      g.powers.basic(h, undefined);
+      expect(h.fx.actions).toBe(1);
+    }
+    e.hp = 1;
+    use(g, 0, 2, e);
+    expect(e.hp).toBeLessThanOrEqual(0);
+    expect(h.gained).toBe(veil ? QUIRK.veil.gain : 0);
+  }
+});
+
+it('イグニス：HPを1割払ってエネルギーを買う。燃えている間とHP2割以下では使えない', () => {
+  const { g, h } = duo('life_mage');
+  expect(g.powers.price(h, 1)).toBe(0);
+  expect(g.powers.cast(h, 1)).toBe(true);
+  for (let t = 0; t < 1.2 / FIXED_DT; t++) { for (const a of g.heroes) a.cooldown = 999; g.step(); }
+  expect(h.gained).toBe(QUIRK.life.gain);
+  expect(h.hp).toBe(h.maxHp - Math.round(h.maxHp * .1));
+  expect(g.powers.reason(h, 1)).toBe('燃焼中');
+  h.fx.actions = 0; h.hp = h.maxHp * .2;
+  expect(g.powers.reason(h, 1)).toBe('HP不足');
+});
+
+it('ザカール：冥府の兵が時間切れでも倒されても、消えると＋1', () => {
+  const { g, h } = duo('zakar');
+  const own = g.powers.pets.filter(p => p.h === h);
+  expect(own).toHaveLength(1);
+  own[0].hp = 0; g.step();
+  expect(h.gained).toBe(QUIRK.legion);
+  use(g, 0, 1);
+  const n = g.powers.pets.length;
+  expect(n).toBeGreaterThan(0);
+  for (const p of g.powers.pets) p.time = 0;
+  g.step();
+  expect(h.gained).toBe(QUIRK.legion * (1 + n));
+});
+
+it('ボルカ：樽を仲間の爆発で起爆すると＋2、自分の爆発では増えない', () => {
+  for (const byMate of [true, false]) {
+    const { g, h, mate, e } = duo('powder_alchemist');
+    g.powers.terrain(h, h.def.kit!.moves[2], e, 0);
+    expect(g.powers.fields).toHaveLength(1);
+    const by = byMate ? mate : h;
+    g.powers.terrain(by, by.def.kit!.moves[0], e, 40);
+    expect(g.powers.fields).toHaveLength(0);
+    expect(h.gained).toBe(byMate ? QUIRK.spark : 0);
+  }
+});
+
+it('マグナ：大磁石が3体以上を引き寄せると＋2、2体では増えない', () => {
+  for (const n of [2, 3]) {
+    const { g, h, e } = duo('magnet_tinker');
+    for (let i = 1; i < n; i++) g.enemies.push({ ...e, fx: { ...e.fx }, x: e.x + i * 30 } as never);
+    use(g, 0, 1, e);
+    expect(h.gained).toBe(n === 3 ? QUIRK.pull.gain : 0);
+  }
+});
+
+const calm = (g: ScrollBattle, sec: number) => { for (let t = 0; t < sec / FIXED_DT; t++) { for (const a of g.heroes) a.cooldown = 999; g.step(); } };
+
+it('レオナ：近接で戦い、旗槍の突きを4回当てると＋1', () => {
+  const { g, h, e } = duo('flag_captain');
+  expect(h.def.basic).toBe('slash');
+  expect(h.def.reach).toBe(135);
+  for (let i = 1; i <= QUIRK.lance; i++) {
+    const before = e.hp;
+    h.x = e.x - 60; h.depth = e.depth;
+    g.powers.basic(h, e);
+    expect(e.hp).toBeLessThan(before);
+    expect(h.gained).toBe(i === QUIRK.lance ? 1 : 0);
+  }
+  expect(g.shots.length).toBe(0);
+});
+
+it('レオナ：号令のあと8秒、エネルギーが2倍の速さでたまる', () => {
+  const { g, h } = duo('flag_captain');
+  use(g, 0, 2);
+  expect(g.surge).toBeGreaterThan(g.time);
+  const rate = () => { g.energy = 0; calm(g, 1); return g.energy!; };
+  const fast = rate(); g.surge = 0; h.gained = 0;
+  expect(fast / rate()).toBeCloseTo(QUIRK.surge.mult, 1);
+});
+
+it('アネモネ：糸の守りは自分と弱った仲間に張る。使い魔が倒すと＋1', () => {
+  const { g, h, mate, e } = duo('anemone');
+  mate.hp = mate.maxHp * .5;
+  g.energy = 10;
+  g.powers.cast(h, 1); calm(g, 1);
+  expect(h.fx.barrier).toBeGreaterThan(mate.fx.barrier);
+  expect(mate.fx.barrier).toBeGreaterThan(0);
+  e.hp = 1; g.powers.basic(h, e); calm(g, 1.5);
+  expect(e.hp).toBe(0);
+  expect(h.gained).toBe(1);
+});
+
+it('サクヤ：祓い返しは、傷を受けたばかりの仲間の数だけ＋1（2人まで）と、長い縛り', () => {
+  const held: number[] = [];
+  for (const n of [0, 1, 3]) {
+    const { g, h, e } = duo('sakura_miko');
+    g.energy = 10; g.powers.cast(h, 2, undefined, e);
+    for (const a of g.heroes.slice(0, n)) Object.assign(a, { x: h.x - 20, depth: h.depth }).fx.hurtAt = g.time;
+    calm(g, 1.1);
+    expect(h.gained).toBe(Math.min(QUIRK.purge.max, n));
+    held.push(e.fx.root);
+  }
+  expect(held[0]).toBeGreaterThan(0);
+  expect(held[1]).toBeGreaterThan(held[0]);
+  expect(held[2]).toBeGreaterThan(held[1]);
+});
+
+it('サクヤ：桜の結界の中は受けるダメージが減る', () => {
+  const loss = (ward: boolean) => {
+    const { g, h } = duo('sakura_miko');
+    if (ward) use(g, 0, 1, { x: h.x, depth: h.depth, z: 34 });
+    const zone = g.powers.fields[0];
+    if (ward) Object.assign(h, { x: zone.x, depth: zone.depth });
+    h.hp = h.maxHp; h.hit = 0; g.powers.damage([h], 200);
+    return h.maxHp - h.hp;
+  };
+  expect(loss(true) / loss(false)).toBeCloseTo(QUIRK.ward, 1);
+});
+
+it('フローラ：状態異常が3つ以上のときの開花で＋2', () => {
+  for (const n of [2, 3]) {
+    const { g, h, e } = duo('flower_fairy');
+    e.frozen = 999; if (n > 1) e.slow = .5; if (n > 2) e.vuln = .1;
+    e.slowTime = 99;
+    g.energy = 10; g.powers.cast(h, 2); calm(g, 1);
+    expect(h.gained).toBe(n === 3 ? QUIRK.seed.gain : 0);
+  }
+});
+
+it('ハルモニア：アンコールで、仲間が最後に使った技が無料でもう一度出る（続けては出ない）', () => {
+  const { g, h, mate } = duo('harmonia');
+  expect(use(g, 1, 1)).toBeGreaterThan(0);
+  const n = mate.skills;
+  expect(use(g, 0, 1)).toBe(5);
+  expect(mate.skills).toBe(n + 1);
+  use(g, 0, 1);
+  expect(mate.skills).toBe(n + 2);
+  expect(h.fx.echo).toBeUndefined();
+});
+
+it('エルド：祈りの鐘は次の技まで残り、通常攻撃では消えない', () => {
+  const { g, h, mate, e } = duo('twilight_priest');
+  g.energy = 10; g.powers.cast(h, 2); calm(g, .8);
+  const up = mate.fx.boost;
+  expect(up).toBeGreaterThan(1.4);
+  for (let i = 0; i < 3; i++) g.powers.basic(mate, e);
+  expect(mate.fx.boost).toBe(up);
+  use(g, 1, 1);
+  expect(mate.fx.boost).toBe(1);
+});
+
+it('復活の技：フローラは3秒後に1人、エルドは全員、ハルモニアは1人。1戦に1回だけで、その時だけコスト＋2', () => {
+  const cases = [['flower_fairy', 1, 1, .4, 3], ['twilight_priest', 2, 2, .2, 4], ['harmonia', 1, 1, .25, 5]] as const;
+  for (const [id, slot, count, rate, cost] of cases) {
+    const { g, h } = duo(id);
+    const fallen = g.heroes.slice(1);
+    expect(g.powers.price(h, slot)).toBe(cost);
+    for (const a of fallen) a.hp = 0;
+    expect(g.powers.reason(h, slot), id).toBe('');
+    expect(g.powers.price(h, slot)).toBe(cost + QUIRK.raise.cost);
+    g.energy = 10; expect(g.powers.cast(h, slot)).toBe(true);
+    if (id === 'flower_fairy') { calm(g, 2); expect(fallen.filter(a => a.hp)).toHaveLength(0); }
+    calm(g, 3.2);
+    const up = fallen.filter(a => a.hp);
+    expect(up, id).toHaveLength(count);
+    for (const a of up) expect(a.hp / a.maxHp).toBeGreaterThanOrEqual(rate - .01);
+    expect([...g.thanks.values()].filter(t => t.kind === 'revive')).toHaveLength(count);
+    for (const a of fallen) a.hp = 0;
+    expect(g.powers.price(h, slot)).toBe(cost);
+  }
+});
+
+it('復活の技は、おまかせでも仲間が倒れたらためずに使う', () => {
+  for (const id of ['flower_fairy', 'twilight_priest', 'harmonia'] as const) {
+    const { g, h, e } = duo(id);
+    g.input({ kind: 'skillAuto', on: true });
+    g.heroes[1].hp = 0; h.fx.nextAuto = 0;
+    const slot = id === 'twilight_priest' ? 2 : 1;
+    g.energy = g.powers.price(h, slot);
+    expect(g.powers.auto(h, e, 90), id).toBe(true);
+    expect(h.castSlot, id).toBe(slot);
+  }
+});
+
+it('見下ろし用の説明が、使える英雄の技すべてにあり、横から見る版の言葉が残っていない', () => {
+  for (const t of TANK_LIST) {
+    const kit = valleyHero(newSave(), { tank: t.id } as never).kit;
+    for (const m of kit?.moves.slice(1) ?? []) {
+      const s = skillText(t.id, m.w.id);
+      expect(s, `${t.id}:${m.w.id}`).toBeTruthy();
+      expect(s, `${t.id}:${m.w.id}`).not.toMatch(/崖|風|手番|足場|高台|屋根|坂|掘/);
+    }
+  }
 });
