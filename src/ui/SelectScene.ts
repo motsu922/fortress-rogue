@@ -470,15 +470,15 @@ export class SelectScene extends Phaser.Scene {
     c.add(new NeonButton(this, x + 156, y + 45, { w: 254, h: 52, label: '◀ 仲間との相性', size: 20, accent: COLORS.cyan, onPress: () => this.openSynergy() }).setName('bonus-back'));
     c.add(textJP(this, x + 48, y + 88, now ? 'いまの編成：' + now.name : 'いまの編成には付いていません', 22, now ? COLORS.yellow : COLORS.dim).setName('bonus-now'));
     (Object.values(PARTY_BONUS) as PartyBonus[]).forEach((b, i) => {
-      const yy = y + 128 + 84 * i, on = b === now;
+      const yy = y + 122 + 73 * i, on = b === now;
       const g = this.add.graphics();
-      drawCard(g, x + 40, yy, 1120, 74, on ? 'SSR' : 'R');
+      drawCard(g, x + 40, yy, 1120, 65, on ? 'SSR' : 'R');
       c.add(g);
-      c.add(textJP(this, x + 112, yy + 37, b.name, 28, on ? COLORS.yellow : COLORS.cyan).setOrigin(0.5));
-      c.add(textJP(this, x + 190, yy + 37, b.need, 21, COLORS.text).setOrigin(0, 0.5));
-      c.add(textJP(this, x + 640, yy + 37, b.text, 21, on ? COLORS.yellow : COLORS.text).setOrigin(0, 0.5));
+      c.add(textJP(this, x + 112, yy + 32, b.name, 28, on ? COLORS.yellow : COLORS.cyan).setOrigin(0.5));
+      c.add(textJP(this, x + 190, yy + 32, b.need, 21, COLORS.text).setOrigin(0, 0.5));
+      c.add(textJP(this, x + 640, yy + 32, b.text, 21, on ? COLORS.yellow : COLORS.text).setOrigin(0, 0.5));
     });
-    c.add(textJP(this, x + 48, y + 562, '3人のタイプの組み合わせで、どれか1つが付きます。対戦では付きません。', 20, COLORS.dim));
+    c.add(textJP(this, x + 48, y + 566, '3人のタイプの組み合わせで、どれか1つが付きます。対戦では付きません。', 20, COLORS.dim));
   }
 
   private openSynergy(links = false, page = 0) {

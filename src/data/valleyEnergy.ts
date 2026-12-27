@@ -47,12 +47,14 @@ export const rhythmOf = (hero: string): Rhythm => TYPE.get(hero) ?? 'steady';
 /** 測った1エネルギーあたりの強さが外れていた技だけ、威力に掛ける補正（DECISIONS 721 の測定） */
 const TUNE: Record<string, number> = {
   // 敵が固まると全弾が当たる範囲技
-  'firework_maker:starmine': .5, 'firework_maker:night_fireworks': .55, 'star_princess:airstrike': .55, 'zakar:airstrike': .7,
+  'firework_maker:starmine': .62, 'firework_maker:night_fireworks': .7, 'star_princess:airstrike': .75, 'zakar:airstrike': .95,
   'glen:fire_field': .6, 'glen:flame_wave': .62, 'iron_gunner:drill_shot': .85, 'crimson_sword:crimson_slash': .85, 'marionetta:puppet_thread': .85,
   // 弾が散る・効果が控えめで、コストに見合わなかった技
-  'storm:split': 2.5, 'storm:bouncer': 1.2, 'gambler:rail': 1.5, 'gambler:bouncer': 1.15, 'vulcan:thunder': 1.3, 'medic:holy': 1.2,
-  'quick_gunner:triple_shot': 1.35, 'quick_gunner:flash_bomb': 1.2, 'olga:thunder': 1.7, 'abyss_knight:abyss_call': 1.25,
+  'storm:split': 2.5, 'storm:bouncer': 1.2, 'gambler:rail': 1.5, 'gambler:bouncer': 1.15, 'vulcan:thunder': 1.7, 'vulcan:meteor': 1.4, 'medic:holy': 1.2,
+  'quick_gunner:triple_shot': 1.35, 'quick_gunner:flash_bomb': 1.2, 'olga:thunder': 2.2, 'abyss_knight:abyss_call': 1.25,
   'life_mage:rekindle': .8, 'elf_archer:leaf_arrow': 1.5, 'shadow_hunter:root_arrow': 1.2, 'drax_hunter:terrain': 1.4, 'cat_blades:swap_blade': 1.15, 'baldo:knock_strike': 1.15,
+  // 火力2人と組むと沈んでいた支援の技（DECISIONS 765）
+  'frost_witch:frost_bolt': 1.4, 'frost_witch:frozen_ground': 1.4, 'smoke_alchemist:poison': 1.4, 'smoke_alchemist:miasma_cloud': 1.3,
   'storm_dragoon:storm_cloud': 1.6, 'storm_dragoon:thunder_spear': 1.6,
 };
 /** 威力が型で変わらない技のうち、標準のコストでは安すぎた技 */
@@ -178,7 +180,7 @@ export const QUIRK = {
   back: { gain: 1, wait: 3 },
   duel: 1,
   /** テオ：改造した技の威力（弾の技／ほかの技に分裂／ほかの技に追尾）、甲殻への手数の倍率、とどめで得る量 */
-  mod: { shot: 1.6, split: 2.5, aim: 2, hits: 3, gain: 1 },
+  mod: { shot: 1.8, split: 3, aim: 2.4, hits: 3, gain: 1 },
   /** ラッキ：出目（1〜6）ごとの大穴狙いのコスト、6の目で得る量、おまかせが使うコストの上限 */
   dice: { cost: [9, 8, 6, 5, 3, 1], six: 2, auto: 5 },
   /** ゴンザ：弁当で引くコスト。仲間投げの着地の威力（通常攻撃の倍率）・スタンの秒数・範囲 */
@@ -206,7 +208,7 @@ export const QUIRK = {
     'twilight_priest:rally': { count: 2, hp: .2, wait: 0 },
     'harmonia:encore': { count: 1, hp: .25, wait: 0 },
   } as Record<string, { count: number; hp: number; wait: number }> },
-  lunch: 3, toss: { power: 4, stun: 1, radius: 115 },
+  lunch: 3, toss: { power: 6, stun: 1, radius: 115 },
 } as const;
 
 /** 技のコストと、その分の威力の倍率・手数。威力はコストに比例させ、費用対効果を揃える。 */

@@ -16,15 +16,15 @@ it('3人のタイプで、編成ボーナスがどれか1つ付く。対戦で�
     [['medic', 'harmonia', 'storm'], 'bless'], [['medic', 'harmonia', 'guardian'], 'bless'],
     [['gambler', 'magnet_tinker', 'medic'], 'trick'], [['gambler', 'magnet_tinker', 'guardian'], 'trick'],
     [['storm', 'guardian', 'medic'], 'royal'], [['gambler', 'guardian', 'medic'], 'royal'],
-    [['storm', 'vulcan', 'guardian'], undefined], [['storm', 'gambler', 'medic'], undefined], [['storm', 'vulcan'], undefined],
+    [['storm', 'vulcan', 'guardian'], 'escort'], [['storm', 'gambler', 'medic'], 'escort'], [['storm', 'vulcan'], undefined],
   ];
   for (const [ids, key] of cases) expect(bonusKeyOf(ids), ids.join()).toBe(key);
   const team = (['storm', 'vulcan', 'glen'] as TankId[]).map(hero);
   expect(new ScrollBattle(true, duelStage(team, team, 1, '')).bonus).toBeUndefined();
 });
 
-it('猛攻の間は、敵を倒すと立っている全員が回復する', () => {
-  for (const [ids, gain] of [[['storm', 'vulcan', 'glen'], PARTY_BONUS.rush.heal], [['storm', 'vulcan', 'guardian'], 0]] as [TankId[], number][]) {
+it('猛攻と護衛の間は、敵を倒すと立っている全員が回復する', () => {
+  for (const [ids, gain] of [[['storm', 'vulcan', 'glen'], PARTY_BONUS.rush.heal], [['storm', 'vulcan', 'guardian'], PARTY_BONUS.escort.heal], [['storm', 'guardian', 'medic'], 0]] as [TankId[], number][]) {
     const g = battle(ids), e = g.enemies.find(o => !o.waiting)!;
     for (const h of g.heroes) h.hp = Math.round(h.maxHp / 2);
     g.powers.slain(e);

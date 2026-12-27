@@ -25,44 +25,44 @@ export const PVP = {
     // 見下ろしの対戦で測り直した（DECISIONS 751。tools/balance/duel.sh）。Lv20・★3どうしのランダムな3対3で全員の勝率が5割に近づく値に、
     // レアリティの差（SSR ×1.05、R ×0.96）を掛けたもの。攻撃とHPに同じだけ配る
     guardian: { dmg: 0.75, hp: 0.75 }, // アルト（R）
-    storm: { dmg: 1.55, hp: 1.55 }, // ミント（R）
-    vulcan: { dmg: 1.47, hp: 1.47 }, // ルミナ（R）
-    vulcan_titan: { dmg: 1.6, hp: 1.6 }, // テオ（SR）
+    storm: { dmg: 1.66, hp: 1.66 }, // ミント（R）
+    vulcan: { dmg: 1.26, hp: 1.26 }, // ルミナ（R）
+    vulcan_titan: { dmg: 1.18, hp: 1.18 }, // テオ（SR）
     phantom_mirage: { dmg: 0.5, hp: 0.5 }, // ロッテ（SR）
-    phantom: { dmg: 1.24, hp: 1.24 }, // レン（R）
-    medic: { dmg: 1.15, hp: 1.15 }, // ノエル（R）
-    crimson_sword: { dmg: 0.62, hp: 0.62 }, // カイエン（SR）
+    phantom: { dmg: 1.31, hp: 1.31 }, // レン（R）
+    medic: { dmg: 1.21, hp: 1.21 }, // ノエル（R）
+    crimson_sword: { dmg: 0.66, hp: 0.66 }, // カイエン（SR）
     dragonblood: { dmg: 0.44, hp: 0.44 }, // ガルド（SR）
     abyss_knight: { dmg: 0.8, hp: 0.8 }, // ヴァルゼス（SSR）
     seraph_knight: { dmg: 0.63, hp: 0.63 }, // セラフィナ（SSR）
     elf_archer: { dmg: 1.03, hp: 1.03 }, // リーフェ（SR）
     shadow_hunter: { dmg: 1.1, hp: 1.1 }, // ノクト（SR）
     storm_dragoon: { dmg: 1.02, hp: 1.02 }, // ジーク（SSR）
-    frost_witch: { dmg: 1.18, hp: 1.18 }, // フリージア（SR）
-    star_princess: { dmg: 1.13, hp: 1.13 }, // アストレア（SSR）
-    smoke_alchemist: { dmg: 1.35, hp: 1.35 }, // ミアズマ（SR）
-    anemone: { dmg: 0.49, hp: 0.49 }, // アネモネ（SR）
+    frost_witch: { dmg: 1.03, hp: 1.03 }, // フリージア（SR）
+    star_princess: { dmg: 0.97, hp: 0.97 }, // アストレア（SSR）
+    smoke_alchemist: { dmg: 1.1, hp: 1.1 }, // ミアズマ（SR）
+    anemone: { dmg: 0.53, hp: 0.53 }, // アネモネ（SR）
     iron_gunner: { dmg: 1.07, hp: 1.07 }, // グレイヴ（SR）
-    cat_blades: { dmg: 1.25, hp: 1.25 }, // ミャオ（SR）
+    cat_blades: { dmg: 1.33, hp: 1.33 }, // ミャオ（SR）
     sakura_miko: { dmg: 1.16, hp: 1.16 }, // サクヤ（SR）
-    twilight_priest: { dmg: 0.85, hp: 0.85 }, // エルド（SR）
+    twilight_priest: { dmg: 0.88, hp: 0.88 }, // エルド（SR）
     flower_fairy: { dmg: 0.48, hp: 0.48 }, // フローラ（SSR）
     powder_alchemist: { dmg: 1.29, hp: 1.29 }, // ボルカ（SR）
     quick_gunner: { dmg: 1.28, hp: 1.28 }, // リリィ（SR）
     harmonia: { dmg: 1.03, hp: 1.03 }, // ハルモニア（SSR）
     marionetta: { dmg: 0.9, hp: 0.9 }, // マリオネッタ（SSR）
     life_mage: { dmg: 1.32, hp: 1.32 }, // イグニス（SSR）
-    firework_maker: { dmg: 1.23, hp: 1.23 }, // ヒバナ（SSR）
+    firework_maker: { dmg: 1.08, hp: 1.08 }, // ヒバナ（SSR）
     flag_captain: { dmg: 0.71, hp: 0.71 }, // レオナ（SSR）
-    gambler: { dmg: 1.11, hp: 1.11 }, // ラッキ（R）
-    porter: { dmg: 1.18, hp: 1.18 }, // ゴンザ（R）
-    zakar: { dmg: 1.24, hp: 1.24 }, // ザカール（SSR）
+    gambler: { dmg: 1.19, hp: 1.19 }, // ラッキ（R）
+    porter: { dmg: 1.04, hp: 1.04 }, // ゴンザ（R）
+    zakar: { dmg: 1.07, hp: 1.07 }, // ザカール（SSR）
     drax_hunter: { dmg: 1.14, hp: 1.14 }, // ドラクス（SR）
     baldo: { dmg: .94, hp: .94 }, // バルド（SR）
-    olga: { dmg: 1.23, hp: 1.23 }, // オルガ（SSR）
+    olga: { dmg: 0.94, hp: 0.94 }, // オルガ（SSR）
     shino: { dmg: 0.76, hp: 0.76 }, // シノ（SSR）
     glen: { dmg: 0.7, hp: 0.7 }, // グレン（SSR）
-    setsuna: { dmg: 0.99, hp: 0.99 }, // セツナ（SSR）
+    setsuna: { dmg: 0.96, hp: 0.96 }, // セツナ（SSR）
   } as Partial<Record<TankId, PvpTune>>,
   /** 守りの結果：守り切ったら +、破られたら −（そのぶんだけ、相手が攻めたときに反映） */
   defendWin: 5,
