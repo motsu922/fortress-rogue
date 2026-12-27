@@ -1,4 +1,5 @@
 import type { Enemy, Hero, Point, ScrollBattle, ScrollEvent, Shot } from '../core/scrollBattle';
+import type { Area } from '../core/valleyPowers';
 import type { DrawnAttack } from '../core/drawnAttack';
 import { DUEL } from '../data/duel';
 
@@ -21,6 +22,7 @@ export class DuelScene {
       pets: { get: () => [...mine.powers.pets, ...foe.powers.pets.map(p => ({ ...p, x: this.flip(p.x), h: this.shadows[p.h.index] }))] },
       picks: { value: (h: Hero) => own(h) ? mine.powers.picks(h) : foe.powers.picks(foe.heroes[h.index - n]) },
       goal: { value: (h: Hero) => own(h) ? mine.powers.goal(h) : this.at(foe.powers.goal(foe.heroes[h.index - n])) },
+      areas: { value: (h: Hero, slot: number) => own(h) ? mine.powers.areas(h, slot, mine.powers.goal(h)) : foe.powers.areas(foe.heroes[h.index - n], slot, foe.powers.goal(foe.heroes[h.index - n])).map(a => this.area(a)) },
       price: { value: (h: Hero, slot: number) => own(h) ? mine.powers.price(h, slot) : foe.powers.price(foe.heroes[h.index - n], slot) },
     });
     const links = Object.create(mine.links, {
@@ -38,6 +40,7 @@ export class DuelScene {
 
   private flip(x: number) { return DUEL.field - x; }
   private at<T extends Point>(p: T): T { return { ...p, x: this.flip(p.x) }; }
+  private area(a: Area): Area { return { ...this.at(a), cone: a.cone && { ...a.cone, dir: Math.PI - a.cone.dir } }; }
   private attack(s: DrawnAttack): DrawnAttack { return { ...s, owner: s.owner + this.count, from: this.at(s.from), to: this.at(s.to) }; }
   private shot(s: Shot): Shot { return { ...s, x: this.flip(s.x), vx: -s.vx, owner: s.owner + this.count }; }
 
@@ -63,7 +66,7 @@ export class DuelScene {
     const n = this.count, foe = this.mine.rival!;
     const out = foe.events.filter(e => (!e.damage || e.kind === 'mend') && e.kind !== 'energy' && e.kind !== 'down').map(e => ({
       ...e, x: this.flip(e.x), from: e.from && (foe.heroes.includes(e.from as Hero) ? this.shadows[(e.from as Hero).index] : this.at(e.from)),
-      helper: e.helper === undefined ? undefined : e.helper + n, foe: e.foe && this.target(e.foe),
+      helper: e.helper === undefined ? undefined : e.helper + n, foe: e.foe && this.target(e.foe), areas: e.areas?.map(a => this.area(a)),
       // 相手が回復した量は、相手の英雄の写しの上に出す
       damage: e.damage && { ...e.damage, target: this.shadows[(e.damage.target as Hero).index] },
     }));

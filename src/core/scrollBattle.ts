@@ -11,7 +11,7 @@ import { effectiveTankDef } from '../combat/loadout';
 import { MULTI, hitsOf, splitHits } from '../data/multiHit';
 import { makeValleyHero, type ValleyMove } from '../data/valleyKit';
 import { heroState, enemyState, kind as basicKind, normal, unit, type HeroState, type EnemyState } from './valleyEffects';
-import { ValleyPowers } from './valleyPowers';
+import { ValleyPowers, type Area } from './valleyPowers';
 import { Rng } from './rng';
 import { flatRange, inSlash, isArc, planBasic, powerFor, type DrawnAttack } from './drawnAttack';
 import { TRIAL_FIELD } from '../data/valleySlopes';
@@ -148,6 +148,8 @@ export interface ScrollEvent extends Point {
   damage?: { target: Hero | Enemy; critical: boolean; skill?: boolean; tone?: HitTone };
   /** 技の効く範囲と、追いかける相手（kind 'launch'） */
   radius?: number; foe?: Enemy;
+  /** 技の効果が届く範囲（kind 'launch'。DECISIONS 771） */
+  areas?: readonly Area[];
   mid?: { move: MidMove; areas: readonly MidArea[] };
   /** 倒れた英雄と原因（kind 'down'） */
   down?: { hero: number; by: Downed };

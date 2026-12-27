@@ -41,7 +41,7 @@ export const PVP = {
     frost_witch: { dmg: 1.03, hp: 1.03 }, // フリージア（SR）
     star_princess: { dmg: 0.97, hp: 0.97 }, // アストレア（SSR）
     smoke_alchemist: { dmg: 1.1, hp: 1.1 }, // ミアズマ（SR）
-    anemone: { dmg: 0.53, hp: 0.53 }, // アネモネ（SR）
+    anemone: { dmg: 0.37, hp: 0.37 }, // アネモネ（SR）
     iron_gunner: { dmg: 1.07, hp: 1.07 }, // グレイヴ（SR）
     cat_blades: { dmg: 1.33, hp: 1.33 }, // ミャオ（SR）
     sakura_miko: { dmg: 1.16, hp: 1.16 }, // サクヤ（SR）
@@ -50,7 +50,7 @@ export const PVP = {
     powder_alchemist: { dmg: 1.29, hp: 1.29 }, // ボルカ（SR）
     quick_gunner: { dmg: 1.28, hp: 1.28 }, // リリィ（SR）
     harmonia: { dmg: 1.03, hp: 1.03 }, // ハルモニア（SSR）
-    marionetta: { dmg: 0.9, hp: 0.9 }, // マリオネッタ（SSR）
+    marionetta: { dmg: 0.65, hp: 0.65 }, // マリオネッタ（SSR）
     life_mage: { dmg: 1.32, hp: 1.32 }, // イグニス（SSR）
     firework_maker: { dmg: 1.08, hp: 1.08 }, // ヒバナ（SSR）
     flag_captain: { dmg: 0.71, hp: 0.71 }, // レオナ（SSR）

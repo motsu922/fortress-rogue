@@ -1,4 +1,5 @@
 /** わざの効果の数値（戦闘中の長押し・編成画面のスキル詳細で共通） */
+import { QUIRK } from '../data/valleyEnergy';
 import { TEAM_PLAY } from '../data/synergies';
 import { CONTROL } from '../data/control';
 import { coverHeal, revivalRate } from '../data/skillLevels';
@@ -138,7 +139,7 @@ export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {
     if (wh.blastRadius > 0) out.push(`範囲 ${wh.blastRadius}`);
     if (wh.heal) out.push(`回復 ${Math.round(wh.heal.amount * sp * sw)}`);
     if (wh.ammoMod) out.push(`次の一発を改造 範囲 ${Math.round(wh.ammoMod.radius * sp)}`);
-    if (wh.buff) out.push(`攻撃 ×${(1 + (wh.buff.attack - 1) * sp).toFixed(2)} ${wh.buff.actions}回`);
+    if (wh.buff) out.push((w.id === 'sun_banner' ? '旗の範囲で攻撃 ×' : '攻撃 ×') + (1 + (wh.buff.attack - 1) * sp).toFixed(2) + (w.id === 'sun_banner' ? ` ${QUIRK.flag.sec}秒` : ` ${wh.buff.actions}回`));
     if (wh.buff?.shield) out.push(`盾 最大HPの${Math.round(wh.buff.shield * sp * 100)}%`);
     if (wh.rekindle) out.push(`減ったHPが多いほど威力アップ・最大 ×${(1 + wh.rekindle).toFixed(1)}`);
     if (wh.magnetCrush) out.push(`磁力の印1体ごとに +${Math.round(wh.magnetCrush.perMark * 100)}%・${wh.magnetCrush.max}体まで、2体以上でさらに +${CONTROL.magnetExtra * 100}%`);

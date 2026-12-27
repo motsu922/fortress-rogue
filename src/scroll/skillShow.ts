@@ -1,5 +1,7 @@
 import type { Enemy, Hero, Point, ScrollBattle, ScrollEvent } from '../core/scrollBattle';
+import type { Area } from '../core/valleyPowers';
 import { ENERGY } from '../data/valleyEnergy';
+import { AREA_INK, drawArea } from './areaMarks';
 
 type Ctx = CanvasRenderingContext2D;
 type Screen = { x: number; y: number; k: number };
@@ -34,6 +36,8 @@ interface Flight { from: Point; to: Point; foe?: Enemy; color: string; t: number
 interface Burst { at: Point; color: string; t: number; r: number; ground: boolean }
 /** 効果を渡した仲間 by から、受け取った仲間 to へ。gone は放ってからの秒数 */
 interface Chain { by: number[]; to: number; t: number; gone: number }
+/** 放った（着弾した）後、効いた範囲を見せておく秒数 */
+const AREA_SEC = .8;
 const CHAIN = { grow: .24, fade: .9 };
 interface Label { on: Hero | Enemy; text: string; color: string; t: number; row: number }
 
@@ -43,6 +47,8 @@ export class SkillShow {
   private bursts: Burst[] = [];
   private labels: Label[] = [];
   private chains: Chain[] = [];
+  /** 放った技が効いた範囲。残る技（回復の陣など）は場の表示にまかせる */
+  private areas: { area: Area; t: number; wait: number }[] = [];
   private seen = new WeakMap<object, Record<string, number>>();
   private shade = 0;
   private clock = 0;
@@ -50,7 +56,7 @@ export class SkillShow {
   /** 盾と回復の文字は、技を放った直後だけ（通常攻撃の小さな盾では出さない） */
   private aidUntil = 0;
   constructor(private readonly surface: (p: Point) => Screen) {}
-  reset() { this.flights = []; this.bursts = []; this.labels = []; this.chains = []; this.seen = new WeakMap(); this.shade = 0; }
+  reset() { this.flights = []; this.bursts = []; this.labels = []; this.chains = []; this.areas = []; this.seen = new WeakMap(); this.shade = 0; }
 
   receive(events: ScrollEvent[], g?: ScrollBattle) {
     for (const e of events) {
@@ -61,6 +67,7 @@ export class SkillShow {
       if (e.kind === 'launch') {
         this.ink = e.color.slice(0, 7); this.aidUntil = this.clock + e.n + .9;
         const w = e.helper === undefined ? undefined : g?.heroes[e.helper].def.kit?.moves[g.heroes[e.helper].castSlot]?.w;
+        for (const area of e.areas ?? []) if (!area.stay) this.areas.push({ area, t: 0, wait: e.n });
         this.bursts.push({ at: e.from!, color: this.ink, t: 0, r: 62, ground: false });
         const to = { x: e.x, z: 0, depth: e.depth };
         if (e.n) this.flights.push({ from: e.from!, to, foe: e.foe, color: this.ink, t: 0, time: e.n, radius: max(46, e.radius ?? 60), drop: !!(w?.meteor || w?.airstrike) });
@@ -93,8 +100,8 @@ export class SkillShow {
       slow: ['鈍足', '#8fd8ff'], vuln: ['防御ダウン', '#ff9ad5'], poison: ['毒', '#d98aff'], ice: ['動けない', '#9fe8ff'], stun: ['スタン', '#ffe15c'], sleep: ['眠り', '#c9b6ff'],
       root: ['拘束', '#8fe39a'], magnet: ['磁力', '#ff9a9a'], mark: ['狙いの印', '#ffd27a'], fling: ['吹き飛ばし', '#ffd27a'], soul: ['魂の印', '#c58cff'], hunt: ['獲物', '#b589ff'], bare: ['防御破壊', '#ffb35c'] });
     for (const h of g.heroes) if (h.hp) {
-      const was = turn(h, h, { boost: h.fx.actions, hide: h.fx.hidden, ammo: +!!h.fx.ammo, meal: h.fx.meal, bless: +!!h.fx.undying, brace: h.fx.brace, wrath: +(h.fx.wrath >= h.maxHp * .4), barrier: h.fx.barrier, hp: h.hp }, {
-        boost: ['攻撃アップ', '#ffc653'], hide: ['身を隠す', '#c9d2e8'], ammo: ['次の技を改造', '#ffb35c'], meal: ['次の技のコスト−' + h.fx.meal, '#ffe15c'], bless: ['加護', '#fff0a8'], brace: ['仲間をかばう', '#ffb35c'], wrath: ['逆鱗が高まる', '#ff7a5c'] });
+      const was = turn(h, h, { boost: h.fx.actions, hide: h.fx.hidden, ammo: +!!h.fx.ammo, meal: h.fx.meal, bless: +!!h.fx.undying, flag: g.powers.flagged(h) - 1, brace: h.fx.brace, wrath: +(h.fx.wrath >= h.maxHp * .4), barrier: h.fx.barrier, hp: h.hp }, {
+        boost: ['攻撃アップ', '#ffc653'], hide: ['身を隠す', '#c9d2e8'], ammo: ['次の技を改造', '#ffb35c'], meal: ['次の技のコスト−' + h.fx.meal, '#ffe15c'], flag: ['軍旗で攻撃アップ', '#ffd23f'], bless: ['加護', '#fff0a8'], brace: ['仲間をかばう', '#ffb35c'], wrath: ['逆鱗が高まる', '#ff7a5c'] });
       if (!was || this.clock > this.aidUntil) continue;
       if (h.fx.barrier > was.barrier + 1) this.say(h, '盾 ' + round(h.fx.barrier), '#7fdcff');
     }
@@ -119,6 +126,15 @@ export class SkillShow {
       for (let i = 0; i < 3; i++) { const a = this.clock * 6 + i * TAU / 3; this.oval(c, p, 58 * out(u * 2), a, a + 1.1); c.stroke(); }
       c.restore();
     }
+    // 溜めの間は、いまの狙いで効果が届く範囲を予告する
+    for (const h of busy) for (const a of g.powers.areas(h, h.charge!.slot, g.powers.goal(h)))
+      drawArea(c, this.surface, a, a.r * out((1 - h.charge!.left / h.charge!.max) * 2.5), this.clock, { color: AREA_INK[a.tone], foe: h.foe, quiet: a.r > 400 });
+    for (const s of this.areas) {
+      s.t += dt;
+      const u = (s.t - s.wait) / AREA_SEC;
+      drawArea(c, this.surface, s.area, s.area.r, this.clock, { color: AREA_INK[s.area.tone], alpha: min(1, max(0, (1 - u) / .5)), quiet: s.area.r > 400 });
+    }
+    this.areas = this.areas.filter(s => s.t < s.wait + AREA_SEC);
     for (const h of busy) this.aims(c, g, h);
     // 着弾する所を先に見せる
     for (const f of this.flights) {

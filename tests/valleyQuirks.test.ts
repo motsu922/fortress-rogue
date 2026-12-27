@@ -469,6 +469,55 @@ it('レオナ：号令のあと8秒、エネルギーが2倍の速さでたま�
   expect(fast / rate()).toBeCloseTo(QUIRK.surge.mult, 1);
 });
 
+// 軍旗と範囲の表示（DECISIONS 770・771）
+it('レオナ：立てた旗の中の仲間だけ攻撃が上がり、旗が消えると戻る', () => {
+  const { g, h, mate } = duo('flag_captain');
+  use(g, 0, 1);
+  const flag = g.powers.fields.find(f => f.kind === 'banner')!;
+  expect(flag).toBeDefined();
+  Object.assign(mate, { x: flag.x + flag.radius - 5, depth: flag.depth });
+  expect(g.powers.flagged(mate)).toBeCloseTo(1.25);
+  mate.x += 10;
+  expect(g.powers.flagged(mate)).toBe(1);
+  expect(h.fx.actions).toBe(0);
+  flag.time = 0; calm(g, .1);
+  expect(g.powers.fields.some(f => f.kind === 'banner')).toBe(false);
+});
+
+it('範囲の予告は、実際に置かれる範囲と同じ所・同じ広さ', () => {
+  for (const [id, slot] of [['sakura_miko', 1], ['flag_captain', 1], ['flag_captain', 2], ['seraph_knight', 2], ['powder_alchemist', 1], ['powder_alchemist', 2], ['smoke_alchemist', 2]] as const) {
+    const { g, h, e } = duo(id);
+    const to = g.powers.aim(h, slot, e), [area] = g.powers.areas(h, slot, to).filter(a => a.stay);
+    g.powers.cast(h, slot, undefined, e) || use(g, 0, slot, e);
+    for (let t = 0; t < 1.6 && !g.powers.fields.length; t += .1) calm(g, .1);
+    const f = g.powers.fields.find(z => z.h === h)!;
+    expect(f, id + slot).toBeDefined();
+    expect(f.radius, id + slot).toBeCloseTo(area.r);
+  }
+});
+
+// からくりの複数召喚（DECISIONS 769）
+it('からくりは通常攻撃と技のたびに増え、5体（覚醒で6体）で止まる。そろった後は傷んだ1体を直す', () => {
+  for (const id of ['marionetta', 'anemone'] as const) {
+    const { g, h, e } = duo(id);
+    const own = () => g.powers.pets.filter(p => p.h === h);
+    g.powers.pets.length = 0;
+    g.powers.basic(h, e); g.powers.basic(h, e);
+    expect(own().length).toBe(2);
+    use(g, 0, 1, e);
+    expect(own().length).toBe(3);
+    for (let i = 0; i < 6; i++) g.powers.basic(h, e);
+    expect(own().length).toBe(QUIRK.troupe.max);
+    expect(new Set(own().map(p => p.post)).size).toBe(QUIRK.troupe.max);
+    own()[2].hp = 1;
+    g.powers.basic(h, e);
+    expect(own().every(p => p.hp === p.maxHp)).toBe(true);
+    h.def.kit!.awakened = true;
+    g.powers.basic(h, e); g.powers.basic(h, e);
+    expect(own().length).toBe(QUIRK.troupe.awakened);
+  }
+});
+
 it('アネモネ：糸の守りは自分と弱った仲間に張る。使い魔が倒すと＋1', () => {
   const { g, h, mate, e } = duo('anemone');
   mate.hp = mate.maxHp * .5;

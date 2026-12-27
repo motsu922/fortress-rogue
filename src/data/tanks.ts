@@ -1116,7 +1116,7 @@ const LIMITED: TankDef[] = [
   limited('vulcan_titan', { id: 'anemone', statSkill: { weapon: 'puppet_turret', kind: 'summonHp', mult: 0.2 }, rarity: 'SR', name: 'アネモネ', epithet: 'からくり人形使い', nameEn: 'ANEMONE', role: '設置・使い魔',
     description: '糸の指輪で木の人形を操る少女。自分では戦わず、からくりの使い魔を戦場に置いて戦わせる。危なくなったら糸の盾で身を守る。',
     maxHp: 1210, firepower: 1.08, initiative: 16, weapons: ['puppet_turret', 'puppet_guard'], signature: 'puppet_turret',
-    trait: { name: '人形使い', text: '攻撃は使い魔だけ・使い魔は置いた手番から味方の手番の終わりに撃ち、敵の攻撃を引きつける' } }),
+    trait: { name: '人形使い', text: '攻撃は使い魔だけ。通常攻撃のたびに使い魔が1体増え、5体まで並ぶ（覚醒すると6体）・使い魔は敵の攻撃を受け止める' } }),
   // ── 銃士 ──
   limited('phantom_mirage', { id: 'iron_gunner', rarity: 'SR', name: 'グレイヴ', epithet: '黒鉄の銃士', nameEn: 'GRAVE', role: '貫通・狙撃',
     description: '黒い鎧の傭兵。どんな鎧も関係ない。黒鉄の弾で守りを砕き、その後ろの敵まで撃ち抜く。',
@@ -1212,7 +1212,7 @@ const LIMITED: TankDef[] = [
   limited('vulcan_titan', { id: 'marionetta', rarity: 'SSR', name: 'マリオネッタ', epithet: '人形劇の女王', nameEn: 'MARIONETTA', role: '使い魔・号令',
     description: '千の糸を操る人形劇団の座長。幕が上がるときにはもう、からくり騎士が舞台に立っている。糸で絡め取った敵へ、騎士がすかさず斬りかかる。号令ひとつで、味方の使い魔すべてが勢いづく。',
     maxHp: 1150, initiative: 21, firepower: 1.08, weapons: ['puppet_knight', 'puppet_thread', 'grand_finale'], signature: 'grand_finale', openingFamiliar: 'puppet_knight',
-    trait: { name: '千の糸', text: '操り糸で当てた敵へ、からくり騎士が追撃する・戦いの始めから、からくり騎士が1体前に立つ・千の糸の号令で、誰が置いたものでも味方全員の使い魔の攻撃が上がる・自分の手番2回' } }),
+    trait: { name: '千の糸', text: '通常攻撃と操り糸のたびにからくり騎士が1体増え、5体まで並ぶ（覚醒すると6体）・戦いの始めから1体前に立つ・操り糸で当てた敵へ、騎士全員が追撃する・千の糸の号令で、誰が置いたものでも味方全員の使い魔の攻撃が上がる' } }),
   // ── 組み合わせで活きる新しい4人（DECISIONS 480。数値は仮・絵は仮：職業の基本の絵） ──
   limited('vulcan', { id: 'life_mage', rarity: 'SSR', name: 'イグニス', epithet: '命燃やしの魔導士', nameEn: 'IGNIS', role: '2回行動・火力',
     description: '自分の命を炎に変えて戦う魔導士。手番が来ると2回続けて動けるが、そのたびに命の炎が身を焦がす。旗持ちの隊長と組めば、焦がさずにもう1回。',
@@ -1237,7 +1237,7 @@ const LIMITED: TankDef[] = [
     maxHp: 1800, firepower: 1, weapons: ['flag_throw', 'sun_banner', 'banner_call'], signature: 'banner_call', flagBearer: { radius: 150 },
     barrelStyle: 'lance', projectile: 'arrow',
     palette: { dark: '#14203a', mid: '#2a4a7a', light: '#e0c050', hi: '#fff4c0', accent: '#ffd040', neon: 0xffd040 },
-    trait: { name: '隊長の旗', text: '近く（横150・高さ90以内）の仲間1人が旗槍で加速。陽光の旗印か待機で再行動、号令なら最大2人。' } }),
+    trait: { name: '隊長の旗', text: '近く（足元の金の輪の中）の仲間1人が旗槍で加速・技で立てた軍旗は8秒残り、輪の中の仲間の攻撃が上がる' } }),
   // ── ガチャのハズレ枠（R）：弱いが使い方で化ける。限定ではない（R の枠に混ざる） ──
   filler('guardian', { id: 'rookie_guard', rarity: 'R', name: 'トト', epithet: '見習い兵', nameEn: 'TOTO', role: '捨て身',
     description: '村の自警団の新入り。勇気だけは人一倍。打たれ弱いが、倒れるとその場で大爆発する。',

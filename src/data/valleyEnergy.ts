@@ -208,6 +208,13 @@ export const QUIRK = {
     'twilight_priest:rally': { count: 2, hp: .2, wait: 0 },
     'harmonia:encore': { count: 1, hp: .25, wait: 0 },
   } as Record<string, { count: number; hp: number; wait: number }> },
+  /** からくり（マリオネッタ・アネモネ）：同時に出せる数（覚醒した英雄は awakened）、1体が残る秒数、1体の攻撃とHPの割合。
+   * 通常攻撃と call の技のたびに1体ずつ増え、そろうほど火力が上がる（DECISIONS 769） */
+  troupe: { max: 5, awakened: 6, life: 22, power: .5, hp: .6, call: ['puppet_thread', 'puppet_guard'] as readonly string[],
+    /** 主人のまわりに並ぶ位置（前方・奥行き） */
+    post: [[92, 0], [62, 62], [62, -62], [138, 38], [138, -38], [8, -88]] as const },
+  /** レオナの軍旗：立っている間、範囲の中の仲間の攻撃が上がる。旗印は技の範囲に掛ける倍率、号令は範囲・倍率（DECISIONS 770） */
+  flag: { sec: 8, wide: 1.45, call: { radius: 190, attack: 1.2 } },
   lunch: 3, toss: { power: 6, stun: 1, radius: 115 },
 } as const;
 

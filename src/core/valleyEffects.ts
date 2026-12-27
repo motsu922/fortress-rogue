@@ -20,12 +20,16 @@ export const unit = (h:Hero)=>h.def.kit?.unit;
 export const normal = (h:Hero)=>h.form ? h.def.kit?.form : h.def.kit?.moves[0];
 export const kind = (h:Hero)=>h.form?'slash':h.def.basic;
 export const lowest = (hs:Hero[])=>hs.filter(a=>a.hp).sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp)[0];
-type FieldKind = NonNullable<WarheadDef['zone']>['kind']|'wall'|'bridge'|'gate'|'sanctuary'|'storm'|'keg';
+type FieldKind = NonNullable<WarheadDef['zone']>['kind']|'wall'|'bridge'|'gate'|'sanctuary'|'storm'|'keg'|'banner';
 interface Field extends Point {
   kind:FieldKind; h:Hero; radius:number; damage:number; time:number; wait:number; move:ValleyMove;
+  /** 置いたときの残り秒数（範囲の表示が、残り時間の割合を出す） */
+  max:number;
 }
 interface Pet extends Point {
   h:Hero; kind:TurretKind; damage:number; hp:number; maxHp:number; time:number; wait:number; range:number;
+  /** からくりが主人のまわりで守る位置の番号 */
+  post?:number;
 }
 export interface HeroState {
   barrier:number; barrierBy:number; barrierTime:number; entryReady:number; hidden:number; wrath:number; endured:boolean; twin:boolean;
@@ -222,6 +226,7 @@ export class ValleyEffects {
     if(d.pyro && this.inside(e,'fire')) raw*=d.pyro;
     if(this.g.links.poisoned(e)) raw*=1+Math.max(0,...this.live().map(a=>unit(a)?.corrode??0));
     if(this.inside(h,'sanctuary')) raw*=TEAM_PLAY.wing.attack;
+    raw*=this.flagged(h);
     if(f.sleep && !m?.w.warhead.bloom) { raw*=f.wake; f.sleep=0; }
     if(f.mark && !m?.w.warhead.bloom && f.markOwner!==h.index) { raw*=1+f.mark; f.mark=0; }
     if(!m) return raw;
@@ -293,6 +298,8 @@ export class ValleyEffects {
     return this.fields.some(z=>z.kind===kind && gap2(z,p)<=z.radius) ||
       ((kind==='fire'||kind==='frost') && this.g.links.zones.some(z=>z.frost===(kind==='frost') && gap2(z.at,p)<=z.radius));
   }
+  /** 立っている軍旗の中にいる仲間の、攻撃の倍率（重なっても強い方だけ。DECISIONS 770） */
+  flagged(h:Point) { return this.fields.reduce((n,z)=>z.kind==='banner' && gap2(z,h)<=z.radius ? Math.max(n,z.damage) : n,1); }
   transform(h:Hero) {
     const form=unit(h)?.fieldForm;
     if(!form) return;
@@ -303,10 +310,10 @@ export class ValleyEffects {
   }
   protected place(h:Hero,m:ValleyMove,at:Point,kind:FieldKind,radius:number,time:number,damage=0) {
     const same=this.fields.filter(f=>f.h===h && f.kind===kind);
-    const limit=kind==='keg'?3:kind==='gate'?2:kind==='fire'?8:3;
+    const limit=kind==='keg'?3:kind==='gate'||kind==='banner'?2:kind==='fire'?8:3;
     const remove=same.find(f=>gap2(f,at)<16)??(same.length>=limit?same[0]:undefined);
     if(remove) this.fields.splice(this.fields.indexOf(remove),1);
-    this.fields.push({...pos(at),h,kind,radius,damage,time,wait:0,move:m});
+    this.fields.push({...pos(at),h,kind,radius,damage,time,max:time,wait:0,move:m});
     for(const a of this.g.heroes) this.transform(a);
   }
   private detonate(z:Field,early:boolean) {
@@ -350,21 +357,40 @@ export class ValleyEffects {
       }
     }
   }
+  /** からくりを操る英雄か（通常攻撃で使い魔を出す） */
+  puppeteer(h:Hero) { return !!h.def.kit?.moves[0].w.warhead.turret; }
+  /** からくりを同時に出せる数 */
+  troupe(h:Hero) { return QUIRK.troupe[h.def.kit?.awakened ? 'awakened' : 'max']; }
+  private home(h:Hero,post:number):Point {
+    const [x,d]=QUIRK.troupe.post[post];
+    return {x:h.x+x,depth:cap(h.depth+d,VALLEY.front,VALLEY.back),z:0};
+  }
   protected addPet(h:Hero,m:ValleyMove,p:Point) {
     const t=m.w.warhead.turret!;
     const kind=t.kind??'cannon',lv=m.level-1,stat=unit(h)?.statSkill;
     const hp=t.hp*(m.flat/m.scale)*(1+.23*lv)+(stat?.kind==='summonHp'?h.maxHp*stat.mult:0);
     const damage=t.damage*m.scale*(1+.18*lv)/(1+.1*lv)*.36*unit(h)!.firepower;
-    this.pet(h,p,kind,hp,damage,t.range,t.turns*TURN,h.def.kit?.awakened?2:1);
+    const q=QUIRK.troupe, own=this.pets.filter(a=>a.h===h);
+    if(!this.puppeteer(h)) { this.pet(h,p,kind,hp,damage,t.range,t.turns*TURN,h.def.kit?.awakened?2:1); return; }
+    const life=q.life*t.turns/3;
+    if(own.length>=this.troupe(h)) {
+      // そろったら、いちばん傷んだ1体を直して長く残す
+      const worn=own.sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp || a.time-b.time)[0];
+      worn.hp=worn.maxHp; worn.time=life;
+      this.g.emit('holy',worn,70,h.def.color);
+      return;
+    }
+    const post=q.post.findIndex((_,i)=>!own.some(a=>a.post===i));
+    this.pet(h,this.home(h,post),kind,hp*q.hp,damage*q.power,t.range,life,99,post);
   }
   protected shadow(h:Hero,p:Point) {
     const s=unit(h)!.soulReap!;
     this.pet(h,p,'shadow',s.hpRate*h.maxHp,h.def.power*.6,580,(s.life??4)*TURN,s.max);
   }
-  private pet(h:Hero,at:Point,kind:TurretKind,hp:number,damage:number,range:number,time:number,max:number) {
+  private pet(h:Hero,at:Point,kind:TurretKind,hp:number,damage:number,range:number,time:number,max:number,post?:number) {
     const own=this.pets.filter(p=>p.h===h);
     if(own.length>=max) this.pets.splice(this.pets.indexOf(own[0]),1);
-    this.pets.push({...pos(at),h,kind,hp,maxHp:hp,damage,time,wait:.2,range});
+    this.pets.push({...pos(at),h,kind,hp,maxHp:hp,damage,time,wait:.2+(post??0)*.13,range,post});
     this.g.emit('holy',at,80,h.def.color);
   }
   protected volley(p:Pet,mult:number,target?:Enemy) {
@@ -425,7 +451,9 @@ export class ValleyEffects {
           this.g.area(pos(p,30),burst.radius,p.h,burst.damage*.44,true);
         }
       } else {
-        if(gap2(p,p.h)>240) {p.x+=(p.h.x-p.x)*DT*2; p.depth=(p.depth??0)+(p.h.depth-(p.depth??0))*DT*2;}
+        const home=p.post===undefined ? undefined : this.home(p.h,p.post);
+        if(home) { if(gap2(p,home)>26) { p.x+=(home.x-p.x)*DT*2.4; p.depth=(p.depth??0)+((home.depth??0)-(p.depth??0))*DT*2.4; } }
+        else if(gap2(p,p.h)>240) {p.x+=(p.h.x-p.x)*DT*2; p.depth=(p.depth??0)+(p.h.depth-(p.depth??0))*DT*2;}
         if((p.wait-=DT)<=0) { p.wait=.95;this.volley(p,1); }
       }
       if(g.choosing||g.state!=='play') return;

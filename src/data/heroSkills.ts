@@ -110,7 +110,7 @@ export const HERO_SKILLS: Partial<Record<TankId, Kit>> = {
   smoke_alchemist: {play:'毒を広げ、逃げ道に瘴気を置く', counter:'毒を解除して雲から離れる', skills:{
     normal:shot(177), poison:shot(154,1,{radius:60}), miasma_cloud:shot(211,2),
   }},
-  anemone: {play:'人形を射程内に置き、守りながら追撃する', counter:'糸の守りを使う前に人形を壊す', skills:{
+  anemone: {play:'人形を増やし続け、数がそろうほど火力が上がる', counter:'糸の守りを使う前に人形を壊す', skills:{
     puppet_turret:turret(.8), puppet_guard:{cd:1},
   }},
   iron_gunner: {play:'破甲弾で防御を壊し、狙撃と仲間の軽い技を通す', counter:'一直線を避け、別々の足場に立つ', skills:{
@@ -139,7 +139,7 @@ export const HERO_SKILLS: Partial<Record<TankId, Kit>> = {
   harmonia: {play:'花粉で敵を休ませ、直前の仲間にもう一手渡す', counter:'再行動させたい攻撃役を先に止める', skills:{
     normal:shot(64), encore:{cd:2}, sleep_pollen:shot(45,1,{radius:58}),
   }},
-  marionetta: {play:'騎士の追撃は糸で狙い、使い魔が2体以上なら号令', counter:'騎士を射程外に置くか先に壊す', skills:{
+  marionetta: {play:'操り糸で騎士を増やし、そろったところで号令', counter:'騎士を射程外に置くか先に壊す', skills:{
     puppet_knight:turret(1), puppet_thread:shot(165,0), grand_finale:{tune(w){w.volleyMult=1.8;}},
   }},
   life_mage: {play:'余力があれば命を燃やし、追い込まれたら再燃', counter:'HPを少しだけ削って放置せず、一気に倒す', skills:{

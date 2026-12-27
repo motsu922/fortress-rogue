@@ -334,6 +334,14 @@ export class BattleParticles {
     for(const f of g.powers.fields) {
       const p=this.ground(f),r=f.radius, fade=clamp(f.time*4,0,1);
       if(f.kind==='keg') continue;
+      if(f.kind==='banner') {
+        // 軍旗：範囲の中から金の光が立ちのぼる
+        for(let i=0;i<14;i++) {
+          const a=i*2.4,d=r*Math.sqrt((i+.5)/14),u=(t*.8+i*.371)%1;
+          this.glow(offset(this.along(p,d*cos(a),0,d*sin(a)),0,u*80,0),0xffd23f,30*fade,1-u);
+        }
+        continue;
+      }
       if(f.kind==='gate') {
         const q=offset(p,0,55,0);
         this.arc(q,0xaf87ff,r,5,t*3,TAU,PI*.5);

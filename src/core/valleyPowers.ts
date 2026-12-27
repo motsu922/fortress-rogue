@@ -13,6 +13,10 @@ import type { Hero, Enemy, Point, Shot, SkillTarget } from './scrollBattle';
 import type { Flight } from './valleyLinks';
 
 const AIM_RANGE = 620;
+/** 雷雲が雷を落とす半径と、聖域の半径 */
+const STORM=610, HAVEN=130;
+/** 技の効果が届く範囲。aid：仲間に効く、harm：敵に効く */
+export interface Area extends Point { depth:number; r:number; tone:'aid'|'harm'; stay:boolean; cone?:{dir:number;half:number} }
 export function waitFor(h:Hero,i:number) {
   return i===((h.def.kit?.moves.length??1)-1) ? h.skill : h.wait[i]??0;
 }
@@ -113,6 +117,45 @@ export class ValleyPowers extends ValleyEffects {
     return { x:cap(h.x+(target.x-h.x)*fraction,36,this.g.edge+85),
       depth:cap(h.depth+((target.depth??0)-h.depth)*fraction,VALLEY.front,VALLEY.back),z:34 };
   }
+  /**
+   * 技の効果が届く範囲（DECISIONS 771）。溜めの間の予告と、放った直後の表示に使う。1体だけ・全員・画面全体に効く技は空。
+   * stay：放った後も場に残る（残っている間は fields の側で描く）
+   */
+  areas(h:Hero,i:number,to:Point=this.aim(h,i)):Area[] {
+    const m=h.def.kit!.moves[i],w=m.w,a=w.warhead,at=pos(to),me=pos(h);
+    const one=(p:Point,r:number,tone:Area['tone'],stay=false):Area[]=>[{x:p.x,depth:p.depth??0,z:0,r,tone,stay}];
+    const out:Area[]=[];
+    if(unit(h)?.fieldForm?.cast===w.id) out.push(...one(me,unit(h)!.fieldForm!.radius,'harm',true));
+    if(w.breath) {
+      const b=w.breath,dir=Math.atan2((at.depth-me.depth),at.x-me.x);
+      return [{...me,r:cap(gap2(me,at),b.minRange,b.maxRange),tone:'harm',stay:false,cone:{dir,half:b.halfDeg*Math.PI/180}}];
+    }
+    if(w.cast==='hail') return [...out,...one(me,radiusFor(m),'harm')];
+    if(w.cast==='wrathBurst'||w.cast==='soulChain') return one(me,a.blastRadius,'harm');
+    if(w.cast==='abyss') return this.pets.filter(p=>p.h===h).flatMap(p=>one(p,a.blastRadius,'harm'));
+    if(w.cast==='rescue') return one(at,a.blastRadius,'harm');
+    if(w.instant) return w.instant.kind==='storm' ? one(me,STORM,'harm',true) : one(me,HAVEN,'aid',true);
+    if(w.bannerCall) return this.g.energy===undefined ? [] : one(me,QUIRK.flag.call.radius,'aid',true);
+    if(w.carry) return this.g.energy===undefined ? [] : one(at,QUIRK.toss.radius,'harm');
+    if(w.cast||w.teamShield||w.hideSelf||w.lifeFlame||w.revive||w.volleyMult||a.turret||a.ammoMod||this.gift(h,m)||this.bell(h,m)) return out;
+    if(a.purgeReturn) return one(me,a.purgeReturn.radius,'aid');
+    if(a.zone) return [...out,...one(at,a.zone.radius,a.zone.kind==='heal' ? 'aid' : 'harm',true)];
+    if(a.heal||a.buff) return unit(h)?.flagBearer ? one(at,this.flagSize(m),'aid',true) : one(at,radiusFor(m),'aid');
+    if(a.keg) return one(at,a.keg.blastRadius,'harm',true);
+    if(a.gate) return [...one(me,48,'aid',true),...one(at,48,'aid',true)];
+    if(a.wall||a.vineWall) return [...out,...one(at,a.vineWall?74:57,'aid',true)];
+    if(a.pull) return one(at,a.pull.radius,'harm');
+    if(w.airstrike) {
+      const r=w.airstrike,n=r.bombs;
+      return Array.from({length:n},(_,j)=>one({...at,x:at.x+(j-(n-1)/2)*r.spacing},r.bomb.blastRadius,'harm')[0]);
+    }
+    if(a.shield) out.push(...one(at,a.shield.radius,'aid'));
+    if(a.cluster) return [...out,...one(at,a.cluster.spread+a.cluster.blastRadius,'harm')];
+    if(w.smoke) return 'radius' in w.smoke ? one(at,w.smoke.radius,'harm') : [];
+    return !w.melee && !w.leap && a.blastRadius>=40 ? [...out,...one(at,a.blastRadius,'harm')] : out;
+  }
+  /** 旗印の旗が効く半径 */
+  private flagSize(m:ValleyMove) { return radiusFor(m)*(this.g.energy===undefined ? 1 : QUIRK.flag.wide); }
   /** 指示された技がオートの狙いで届く距離。相手が要らない技は Infinity（DECISIONS 721） */
   reachOf(h:Hero,i:number) {
     const m=h.def.kit!.moves[i],w=m.w,a=w.warhead;
@@ -175,6 +218,8 @@ export class ValleyPowers extends ValleyEffects {
         else { const t=this.echoer(h); if(!t || energyOf(t.def.id,t.def.kit!.moves[t.fx.echo!.slot]).cost<QUIRK.echo) continue; priority=9; }
       }
       if(this.bell(h,m)) { if(this.live().some(t=>t!==h && t.fx.toll) && !this.raises(h,m)) continue; priority=Math.max(priority,7); }
+      // 立てた旗が残っている間は、同じ旗を立て直さない
+      if(e!==undefined && this.fields.some(f=>f.h===h && f.kind==='banner' && f.move===m)) continue;
       if(w.bannerCall && e!==undefined) { if(this.g.time<this.g.surge) continue; priority=8; }
       if(a.bloom && e!==undefined && this.seeds()>=QUIRK.seed.need) priority=8;
       if(a.purgeReturn && e!==undefined && this.wounds(h).length) priority=7;
@@ -368,7 +413,7 @@ export class ValleyPowers extends ValleyEffects {
     const travel=!slow ? drop ? .32 : .16 : drop ? c.meteor : cap(gap2(h,to)/c.speed,c.lo,c.hi);
     if(slow && w.cast!=='encore') h.fx.echo={slot:i,at:this.g.time};
     if(!slow) h.skills++;
-    else this.g.events.push({kind:'launch',...to,n:flies ? travel : 0,color:m.color,from,helper:h.index,radius:radiusFor(m),foe,technique:w.id,heroArt:m.art});
+    else this.g.events.push({kind:'launch',...to,n:flies ? travel : 0,color:m.color,from,helper:h.index,radius:radiusFor(m),areas:this.areas(h,i,to),foe,technique:w.id,heroArt:m.art});
     this.tune(h,m,this.shoots(m));
     if(slow && h.def.id==='setsuna') h.fx.howl=w.id==='frozen_ground';
     if(slow && h.def.id==='dragonblood' && w.id==='bulwark') h.fx.brace=QUIRK.scales.sec;
@@ -478,8 +523,8 @@ export class ValleyPowers extends ValleyEffects {
       const storm=w.instant.kind==='storm';
       // ジークの雷雲は、続けて雷槍を撃てるだけ長く残す。合計の威力は変えない（DECISIONS 740）
       const long=slow && h.def.id==='storm_dragoon' ? 1.5 : 1;
-      this.place(h,m,h,storm?'storm':'sanctuary',storm?610:130,w.instant.turns*TURN*long,FIELD_PULSE.stormDamage*m.flat/long);
-      if(!storm) for(const t of mates) if(gap2(h,t)<=130 && !t.fx.saved) t.fx.undying={owner:h.index,scale:m.scale};
+      this.place(h,m,h,storm?'storm':'sanctuary',storm?STORM:HAVEN,w.instant.turns*TURN*long,FIELD_PULSE.stormDamage*m.flat/long);
+      if(!storm) for(const t of mates) if(gap2(h,t)<=HAVEN && !t.fx.saved) t.fx.undying={owner:h.index,scale:m.scale};
       emit();
     } else if(w.hideSelf) {
       h.fx.hidden=TURN;
@@ -491,12 +536,17 @@ export class ValleyPowers extends ValleyEffects {
       this.boost(h,1+(slow ? QUIRK.life.boost : w.lifeFlame.attack-1)*m.scale,2);emit();
       if(h.def.id==='life_mage') this.g.quirk(h,QUIRK.life.gain);
     } else if(w.cast==='encore'||w.bannerCall) {
-      if(w.bannerCall && slow) this.g.surge=this.g.time+QUIRK.surge.sec;
+      if(w.bannerCall && slow) {
+        this.g.surge=this.g.time+QUIRK.surge.sec;
+        const f=QUIRK.flag.call;
+        this.place(h,m,h,'banner',f.radius,QUIRK.surge.sec,1+(f.attack-1)*m.scale);
+      }
       const again=slow && w.cast==='encore' ? selected ?? this.echoer(h) : undefined;
       if(again) this.later(.12,()=>this.echo(again));
       for(const t of selected ? [selected] : again ? [again] : others.slice(0,w.bannerCall?.count??1)) {
         this.hasten(t,TURN); t.cooldown=0;
-        this.boost(t,1+((w.encoreBuff??w.bannerCall?.attack??1)-1)*m.scale);this.fx(m,t);
+        if(!w.bannerCall || !slow) this.boost(t,1+((w.encoreBuff??w.bannerCall?.attack??1)-1)*m.scale);
+        this.fx(m,t);
       }
     } else if(w.volleyMult) {
       const team=w.familiarBoost;
@@ -531,7 +581,9 @@ export class ValleyPowers extends ValleyEffects {
         }
       }
     } else if(a.heal || a.buff || a.ammoMod) {
-      const r=radiusFor(m);
+      // 軍旗は立てた所に残り、範囲の中にいる間ずっと攻撃が上がる（DECISIONS 770）
+      const flag=slow && !!d.flagBearer && !!a.buff, r=flag ? this.flagSize(m) : radiusFor(m);
+      if(flag) this.place(h,m,to,'banner',r,QUIRK.flag.sec,1+(a.buff!.attack-1)*m.scale);
       const one=this.gift(h,m) ? selected ?? this.receiver(h,to) : undefined;
       // 改造薬は、自分以外の全員が受け取り、最初に攻撃技を出した1人が使う（DECISIONS 734）
       const next=!!a.ammoMod && this.g.energy!==undefined;
@@ -546,7 +598,7 @@ export class ValleyPowers extends ValleyEffects {
         if(a.buff && slow && h.def.id==='olga' && t!==h) t.fx.meal=Math.max(t.fx.meal,QUIRK.lesson);
         if(a.buff) {
           const b=a.buff;
-          this.boost(t,(1+(b.attack-1)*m.scale+(this.bell(h,m) ? QUIRK.bell : 0))*(t.hp<=t.maxHp*.5?d.lowHpBuff??1:1),this.bell(h,m) ? 1 : b.actions);
+          if(!flag) this.boost(t,(1+(b.attack-1)*m.scale+(this.bell(h,m) ? QUIRK.bell : 0))*(t.hp<=t.maxHp*.5?d.lowHpBuff??1:1),this.bell(h,m) ? 1 : b.actions);
           if(this.bell(h,m)) t.fx.toll=true;
           this.hasten(t,(b.haste??0)/100+(b.cdCut??0)*TURN);
           if(b.blast) t.fx.blast=b.blast;
@@ -627,6 +679,8 @@ export class ValleyPowers extends ValleyEffects {
         }
       });
     }
+    // からくりは技を使うたびにも1体増える（DECISIONS 769）
+    if(slow && this.puppeteer(h) && QUIRK.troupe.call.includes(w.id)) this.addPet(h,h.def.kit!.moves[0],h);
     const wake=this.raises(h,m);
     if(wake) {
       // 倒れた仲間を起こす。花は少しして咲き、鐘は全員、アンコールは力を強めて起こす
@@ -661,7 +715,7 @@ export class ValleyPowers extends ValleyEffects {
   private flag(h:Hero,again=false) {
     const r=unit(h)?.flagBearer?.radius;
     if(!r) return;
-    const t=this.live().filter(a=>a!==h && Math.abs(a.x-h.x)<=r && Math.abs(a.depth-h.depth)<=r*.6)
+    const t=this.live().filter(a=>a!==h && Math.hypot(a.x-h.x,(a.depth-h.depth)/.6)<=r)
       .sort((a,b)=>b.cooldown-a.cooldown)[0];
     if(t) this.hasten(t,again?TURN:.65);
   }

@@ -17,6 +17,8 @@ import { meadowProps, NEAR, PERIOD, UNIT, valleyGround, type Prop } from './vall
 
 const { PI, sin, cos, round } = Math;
 const TAU = 2 * PI;
+import { AREA_INK, drawArea, drawFlag } from './areaMarks';
+import { ACTION_SEC } from '../data/valleyKit';
 import { SkillShow, castPose, type Pose } from './skillShow';
 import { ENERGY } from '../data/valleyEnergy';
 import { MID_BOSS, midMove } from '../data/midBosses';
@@ -309,6 +311,7 @@ export class ValleyView extends MeadowView {
   /** 演出・ユニットの z は地表からの距離。投射済みの山なり弾だけは絶対高度で描く。 */
   /** 足元が画面でどれだけ上に出るか（奥行きの縮みと坂を含む。倍率は除く） */
   private riseOf(p:Point) { const d=p.depth??0; return (TILT*d+onSurface(this.terrain,{x:p.x,depth:d,z:0}).z)*scaleAt(d)/ZOOM; }
+  private readonly at = (p: Point) => this.surface(p);
   private surface(p:Point) {
     return project(onSurface(this.terrain,p),this.focus,this.ground);
   }
@@ -612,6 +615,10 @@ export class ValleyView extends MeadowView {
       if ('index' in b && b.hp) {
         const cover=unit(b)?.intercept;
         if(cover && b.walking && g.manual && g.hero===b) this.ring(b,cover,'#42ceff20','#9ae6ff',2);
+        // 仲間をかばった瞬間は、かばえる範囲を見せる。レオナの旗槍で加速する範囲は、いつも薄く見せる（DECISIONS 771）
+        if(cover && b.fx.coverTime>0) drawArea(c,this.at,b,cover,this.clock,{color:'#7fdcff',alpha:b.fx.coverTime/.3});
+        const lead=unit(b)?.flagBearer?.radius;
+        if(lead) drawArea(c,this.at,b,lead,this.clock,{color:AREA_INK.banner,quiet:true,squash:.6});
         if(b.fx.actions) this.ring(b,39,'#ffc65321','#ffd26e',2);
         if(b.fx.barrier>0) this.ring(b,43,'#5eddff19','#8decff',2);
         if (b.shield) this.ring(b,290,'#51ccff1f','#73cfff',3);
@@ -655,15 +662,25 @@ export class ValleyView extends MeadowView {
       }
     }
     for(const z of g.powers.fields) {
-      const color=z.kind==='wall'?'#ffdf90':z.kind==='ice'||z.kind==='frost'?'#93dfff':
-        z.kind==='heal'||z.kind==='sanctuary'?'#73ffac':z.kind==='fire'||z.kind==='keg'?'#ff903b':'#e6adff';
-      if(z.kind!=='gate' && z.kind!=='storm') this.ring(z,z.radius,color+'24',color+'89',2);
+      // 効いている範囲と残り時間。雷雲は使い手について動き、炎の道のように重なる物と画面より広い物は薄く描く（DECISIONS 771）
+      const at=z.kind==='storm' ? {x:z.h.x,depth:z.h.depth} : {x:z.x,depth:z.depth??0};
+      const quiet=z.kind==='storm' || z.kind==='fire' && g.powers.fields.filter(f=>f.h===z.h && f.kind==='fire').length>2;
+      drawArea(c,this.at,at,z.radius,this.clock,{color:AREA_INK[z.kind],left:z.time/z.max,quiet,foe:z.h.foe,alpha:clamp(z.time*3,0,1)});
       if(z.kind==='keg') {
         const p=this.surface(z);
         c.drawImage(this.art.images.keg,p.x-18,p.y-40,36,40);
       }
     }
-    for(const pet of g.powers.pets) {
+    for(const z of g.links.zones) drawArea(c,this.at,{x:z.at.x,depth:z.at.depth??0},z.radius,this.clock,{color:AREA_INK[z.frost ? 'frost' : 'fire'],left:z.left/ACTION_SEC});
+    // 旗は輪の中心の少し奥に立て、布が仲間の頭より上に出るようにする（DECISIONS 770）
+    const flags=g.powers.fields.filter(z=>z.kind==='banner').map(z=>({z,x:z.x-34*(z.h.foe ? -1 : 1),depth:Math.min(VALLEY.back,(z.depth??0)+24)}))
+      .sort((a,b)=>b.depth-a.depth);
+    // 奥の仲間よりは手前に、手前の仲間よりは奥に描く
+    const raise=(front:number)=>{ while(flags[0]?.depth>=front) {
+      const f=flags.shift()!;
+      c.save(); c.globalAlpha=clamp(f.z.time*3,0,1); drawFlag(c,this.surface({...f,z:0}),this.clock,f.z.max-f.z.time,!!f.z.move.w.bannerCall); c.restore();
+    } };
+    for(const pet of [...g.powers.pets].sort((a,b)=>(b.depth??0)-(a.depth??0))) {
       const img=this.art.images['pet:'+pet.kind], spec=this.art.manifest.familiars?.[pet.kind];
       if(!img||!spec||pet.hp<=0) continue;
       const p=this.surface(pet),anim=spec.animations[pet.wait>.6?'shoot':'idle'];
@@ -673,10 +690,6 @@ export class ValleyView extends MeadowView {
       c.save(); c.translate(round(p.x),round(p.y));c.scale(p.k*pet.h.face,p.k);
       c.drawImage(img,frame*w,anim.row*h,w,h,-round(w/4),-round(h/2),round(w/2),round(h/2));
       c.restore();
-    }
-    for(const z of g.links.zones) {
-      const col=z.frost ? '#7beaff' : '#ff6e30';
-      this.ring(z.at,z.radius,col+'38',col+'ac',2);
     }
     const sight = g.sight;
     if (sight) {
@@ -695,6 +708,7 @@ export class ValleyView extends MeadowView {
     const walls = terrain.walls.filter(w => Math.abs(w.x-this.focus) < view);
     const draws: (Body | Wall)[] = [...list, ...walls].sort((a,b) => layer(b)-layer(a));
     for (const b of draws) {
+      raise(b.depth ?? 0);
       if (!('hp' in b)) { drawWall(c,b,P({ x:b.x, depth:b.depth, z:liftAt(terrain,b) }),this.land); continue; }
       const hero = 'index' in b;
       const held = hero ? g.held?.(b).e : b;
@@ -737,6 +751,7 @@ export class ValleyView extends MeadowView {
       if (!hero && (b.mid || b.boss) && b.hp) this.midMark(g, b, p);
       if (!hero && b.boss) this.magic.mouthFlare(this.fx);
     }
+    raise(-Infinity);
   }
 
   /**
