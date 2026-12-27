@@ -261,7 +261,7 @@ export class ScrollBattle {
   marks: Point[] = [];
   perk = -1;
   choosing = 0;
-  /** 攻撃・特殊だけの編成に付く「猛攻」（DECISIONS 760） */
+  /** 攻撃・特殊だけの編成に付く「猛攻」（DECISIONS 763） */
   readonly rush: boolean;
   state: 'play' | 'won' | 'lost' = 'play';
   get hero() { return this.heroes[this.selected]; }

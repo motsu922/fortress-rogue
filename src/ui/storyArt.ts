@@ -4,7 +4,7 @@
  */
 import Phaser from 'phaser';
 import type { StoryArt } from '../data/story';
-import { coverScreen } from './services';
+import { coverScreen, LOGICAL_H } from './services';
 
 /** 章の札はストーリーだけで、地図と枠は遠征でも使う。 */
 export function loadStageFrames(scene: Phaser.Scene, story: boolean) {
@@ -35,7 +35,7 @@ export function loadStoryArt(scene: Phaser.Scene, id: StoryArt | ExtraArt, cb: (
 }
 
 /** 一枚絵を画面いっぱいに（1280×720）。読み込み後にふわっと出る。戻り値の画像は読み込み前は空のコンテナに入る */
-export function storyBackdrop(scene: Phaser.Scene, id: StoryArt, opts: { alpha?: number; depth?: number; parent?: Phaser.GameObjects.Container } = {}): Phaser.GameObjects.Container {
+export function storyBackdrop(scene: Phaser.Scene, id: StoryArt, opts: { alpha?: number; depth?: number; parent?: Phaser.GameObjects.Container; dialogue?: boolean } = {}): Phaser.GameObjects.Container {
   const box = scene.add.container(0, 0);
   if (opts.depth !== undefined) box.setDepth(opts.depth);
   opts.parent?.add(box);
@@ -43,6 +43,16 @@ export function storyBackdrop(scene: Phaser.Scene, id: StoryArt, opts: { alpha?:
     if (!box.active) return;
     const img = scene.add.image(640, 360, key).setAlpha(0);
     coverScreen(scene, img);
+    // 横長の端末で会話中に見切れる分を、絵の構図に合わせて上下に配分する（DECISIONS 760・761）。
+    if (opts.dialogue) {
+      const overflow = Math.max(0, img.displayHeight - Math.max(scene.scale.height, LOGICAL_H));
+      // 空の紋章や高い位置の顔を守る絵は上をそろえ、下寄りの顔や手元を見せる絵は中央を保つ。
+      if (['ev_shatter', 'ch1', 'ch2', 'ch3', 'ev_ending', 'ev_starspring', 'ch6', 'ch8'].includes(id)) {
+        img.y += overflow / 2;
+      } else if (!['ch7', 'ch12', 'ev_ending4'].includes(id)) {
+        img.y += overflow / 4;
+      }
+    }
     box.add(img);
     scene.tweens.add({ targets: img, alpha: opts.alpha ?? 1, duration: 260 });
   });

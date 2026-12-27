@@ -47,7 +47,7 @@ function effect(w:WeaponDef):ValleySkill {
   return 'fan';
 }
 
-/** 見下ろしの戦闘では近接で戦う英雄。飛ばす武器を、手に持って突く技として読み替える（レオナの旗槍 749。盾役なのに後ろから撃っていたバルドの剣・ドラクスの銛 760） */
+/** 見下ろしの戦闘では近接で戦う英雄。飛ばす武器を、手に持って突く技として読み替える（レオナの旗槍 749。盾役なのに後ろから撃っていたバルドの剣・ドラクスの銛 763） */
 const MELEE=new Set(['flag_captain','baldo','drax_hunter']);
 const thrust=(w:WeaponDef):WeaponDef=>({...w,volley:undefined,melee:{damage:w.warhead.damage,reach:40,cooldown:.9}});
 

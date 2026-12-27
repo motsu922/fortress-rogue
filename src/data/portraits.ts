@@ -1,7 +1,7 @@
 import type { TankId } from './tanks';
 
 /**
- * キャラの立ち絵（DECISIONS 613）。public/portraits/<id>.webp は 480×640・透過。
+ * キャラの立ち絵（DECISIONS 613・760・761）。public/portraits/<id>.webp は 480×640・透過。
  * 新しいキャラは絵が届いたらここに足す。無いキャラはドット絵のまま。
  */
 export const PORTRAITS: readonly TankId[] = [

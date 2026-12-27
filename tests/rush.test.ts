@@ -9,7 +9,7 @@ import type { TankId } from '../src/data/tanks';
 const hero = (tankId: TankId) => duelHero({ tankId, level: 20 });
 const battle = (ids: TankId[]) => new ScrollBattle(true, { ...makeValleyStage(newSave(), '4-2', 5), party: ids.map(hero) });
 
-it('攻撃・特殊タイプだけの3人にだけ「猛攻」が付く。対戦では付かない（DECISIONS 760）', () => {
+it('攻撃・特殊タイプだけの3人にだけ「猛攻」が付く。対戦では付かない（DECISIONS 763）', () => {
   expect(hasRush(['storm', 'vulcan', 'star_princess'])).toBe(true);
   expect(hasRush(['storm', 'vulcan', 'guardian'])).toBe(false);
   expect(hasRush(['storm', 'vulcan', 'medic'])).toBe(false);

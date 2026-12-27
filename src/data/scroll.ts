@@ -39,7 +39,7 @@ export interface ValleyStage {
   terrain?: ValleyTerrain;
   /** 貴重なエネルギーと敵の大技を試すステージ（DECISIONS 724）。古い記録には無い */
   tactics?: boolean;
-  /** 一掃ごとに回復する割合。無ければ AREA.rest（DECISIONS 760） */
+  /** 一掃ごとに回復する割合。無ければ AREA.rest（DECISIONS 763） */
   rest?: number;
 }
 /** 円の岩・壁。h は上端の高さ。直進の弾は上端より低いと止まる。 */
@@ -176,7 +176,7 @@ export const AREA = { first: 850, pitch: 900, reach: 640, run: 1.4, view: 250, b
  * cap：予告の無いふつうの攻撃が、1発で最大HPのどれだけまで削れるか
  */
 export const TOUGH = { power: [1, 3.4, 4.8, 4.8, 4.4, 3.4, 3.3, 3, 2.7, 2.4, 2, 1.7], hp: .15, boss: .85, cap: .15,
-  /** 一掃ごとの回復（章ごと）。中盤からは減らし、回復役の出番を作る（DECISIONS 760。仮） */
+  /** 一掃ごとの回復（章ごと）。中盤からは減らし、回復役の出番を作る（DECISIONS 763。仮） */
   rest: [.35, .35, .35, .15, .15, .15, .15, .15, .15, .15, .15, .15] } as const;
 /** 仲間をスワイプしたときの回避。オートの仲間にも出せる分、間をあける（DECISIONS 724。仮） */
 export const SWIPE_COOLDOWN = 2.2;

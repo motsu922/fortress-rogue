@@ -5,7 +5,7 @@
  */
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
-import { PORTRAIT_FOCUS } from '../data/portraitFocus';
+import { PORTRAIT_FOCUS, STORY_FACE_FOCUS } from '../data/portraitFocus';
 import { talkFit, type StoryFace } from '../data/portraits';
 import type { StoryLine } from '../data/story';
 import { TANKS } from '../data/tanks';
@@ -46,7 +46,7 @@ export function playDialogue(scene: Phaser.Scene, lines: readonly StoryLine[], o
       return;
     }
     dim.setFillStyle(0x08060c, 1);
-    storyBackdrop(scene, id, { parent: cgLayer });
+    storyBackdrop(scene, id, { parent: cgLayer, dialogue: true });
     // 前の絵は新しい絵が出てから消す（一瞬暗くならないように）
     scene.time.delayedCall(320, () => old.forEach((o) => o.active && o.destroy()));
   };
@@ -58,7 +58,7 @@ export function playDialogue(scene: Phaser.Scene, lines: readonly StoryLine[], o
   const plate = scene.add.graphics();
   root.add(plate);
   const name = textJP(scene, BOX.x + 40, BOX.y - 2, '', 24, COLORS.yellow).setOrigin(0, 0.5).setStroke('#1a0e06', 6);
-  const body = textJP(scene, BOX.x + 40, BOX.y + 34, '', 26, COLORS.text, { wordWrap: { width: BOX.w - 120, useAdvancedWrap: true }, lineSpacing: 10 }).setName('dialogue-text');
+  const body = textJP(scene, BOX.x + 40, BOX.y + 34, '', 26, COLORS.text, { wordWrap: { width: BOX.w - 236, useAdvancedWrap: true }, lineSpacing: 10 }).setName('dialogue-text');
   const next = textJP(scene, BOX.x + BOX.w - 30, BOX.y + BOX.h - 18, '▼', 22, COLORS.yellow).setOrigin(1, 1);
   scene.tweens.add({ targets: next, y: next.y + 6, duration: 420, yoyo: true, repeat: -1 });
   root.add([name, body, next]);
@@ -80,8 +80,8 @@ export function playDialogue(scene: Phaser.Scene, lines: readonly StoryLine[], o
       load((key) => {
         if (!root.active || side[k].who !== tag) return;
         // 絵ごとの余白の違いをならして、大きさ・頭の高さ・横の位置をそろえる（DECISIONS 430）
-        const id = boss ? undefined : face ?? who;
-        const fit = talkFit(portraitBox(scene, key), k === 'r', id ? PORTRAIT_FOCUS[id]?.[1] : undefined);
+        const focus = face ? STORY_FACE_FOCUS[face] : who ? PORTRAIT_FOCUS[who] : undefined;
+        const fit = talkFit(portraitBox(scene, key), k === 'r', boss ? undefined : focus?.[1]);
         const img = scene.add.image(x, fit.footY, key).setOrigin(fit.originX, fit.originY).setScale(fit.scale).setFlipX(k === 'r');
         stage.add(img);
         side[k].obj = img;
@@ -145,8 +145,8 @@ export function playDialogue(scene: Phaser.Scene, lines: readonly StoryLine[], o
     audio.select();
     show();
   });
-  // 上の帯（ダイヤ・金貨の数）に重ならないよう、帯の下へ（DECISIONS 477）
-  const skip = new NeonButton(scene, 1170, 100, { w: 140, h: 48, label: 'スキップ', size: 18, accent: COLORS.dim, onPress: finish }).setName('dialogue-skip');
+  // 挿絵の顔や紋章を隠さないように、せりふ枠の右側をボタン用に空ける（DECISIONS 760）。
+  const skip = new NeonButton(scene, BOX.x + BOX.w - 96, BOX.y + 48, { w: 140, h: 48, label: 'スキップ', size: 18, accent: COLORS.dim, onPress: finish }).setName('dialogue-skip');
   root.add(skip);
   scene.input.keyboard?.on('keydown-ENTER', () => !done && show());
   if (!lines.length) {
