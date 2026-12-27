@@ -58,7 +58,7 @@ import { loadMenuBg, menuBg } from './menuBg';
 import { services } from './services';
 import type { BattleConfig } from './services';
 import { gearIcon, optIcon, uiGearIcon, UI_GEAR, UI_GEAR_SHEET_KEY } from './gearIcon';
-import { hasRush, RUSH_TEXT } from '../data/rush';
+import { bonusLine, partyBonus, PARTY_BONUS, type PartyBonus } from '../data/partyBonus';
 import { pairHint, partnersOf, partyHints, teamSynergy } from '../meta/synergy';
 import { TEAM_EXAMPLES } from '../data/synergies';
 import { hasPortrait } from '../data/portraits';
@@ -458,7 +458,27 @@ export class SelectScene extends Phaser.Scene {
   private updateSynergy() {
     if (!this.synergyBtn) return;
     const count = partyHints(save.team.map(t => t.tank)).length;
-    this.synergyBtn.label.setText(hasRush(save.team.map(t => t.tank)) ? '【猛攻】と仲間の相性' : count ? '仲間との相性　' + count + '組' : '仲間との相性');
+    const bonus = partyBonus(save.team.map(t => t.tank));
+    this.synergyBtn.label.setText(bonus ? '【' + bonus.name + '】と仲間の相性' : count ? '仲間との相性　' + count + '組' : '仲間との相性');
+  }
+
+  /** 編成ボーナスの一覧。いまの3人に付いているものを金色で示す（DECISIONS 764） */
+  private openBonus() {
+    audio.select();
+    const now = partyBonus(save.team.map(t => t.tank));
+    const { c, x, y } = this.openModal('編成ボーナス');
+    c.add(new NeonButton(this, x + 156, y + 45, { w: 254, h: 52, label: '◀ 仲間との相性', size: 20, accent: COLORS.cyan, onPress: () => this.openSynergy() }).setName('bonus-back'));
+    c.add(textJP(this, x + 48, y + 88, now ? 'いまの編成：' + now.name : 'いまの編成には付いていません', 22, now ? COLORS.yellow : COLORS.dim).setName('bonus-now'));
+    (Object.values(PARTY_BONUS) as PartyBonus[]).forEach((b, i) => {
+      const yy = y + 128 + 84 * i, on = b === now;
+      const g = this.add.graphics();
+      drawCard(g, x + 40, yy, 1120, 74, on ? 'SSR' : 'R');
+      c.add(g);
+      c.add(textJP(this, x + 112, yy + 37, b.name, 28, on ? COLORS.yellow : COLORS.cyan).setOrigin(0.5));
+      c.add(textJP(this, x + 190, yy + 37, b.need, 21, COLORS.text).setOrigin(0, 0.5));
+      c.add(textJP(this, x + 640, yy + 37, b.text, 21, on ? COLORS.yellow : COLORS.text).setOrigin(0, 0.5));
+    });
+    c.add(textJP(this, x + 48, y + 562, '3人のタイプの組み合わせで、どれか1つが付きます。対戦では付きません。', 20, COLORS.dim));
   }
 
   private openSynergy(links = false, page = 0) {
@@ -470,6 +490,8 @@ export class SelectScene extends Phaser.Scene {
       w: 254, h: 52, label: links ? '◀ 仲間との相性' : 'コンボを見る ▶', size: 20,
       accent: COLORS.cyan, onPress: () => this.openSynergy(!links),
     }).setName('synergy-tab'));
+    const bonus = partyBonus(team);
+    c.add(new NeonButton(this, x + 376, y + 45, { w: 164, h: 52, label: '編成ボーナス', size: 19, accent: COLORS.yellow, onPress: () => this.openBonus() }).setName('bonus-tab'));
     if (!links) {
       const current = partyHints(team);
       const focus = team[this.slot];
@@ -515,7 +537,7 @@ export class SelectScene extends Phaser.Scene {
           c.add(zone.setName('show-candidate-' + b));
         }
       };
-      c.add(textJP(this, x + 48, y + 88, hasRush(team) ? RUSH_TEXT : 'いまの編成での技の相性', 22, hasRush(team) ? COLORS.yellow : COLORS.green));
+      c.add(textJP(this, x + 48, y + 88, bonus ? bonusLine(bonus) : 'いまの編成での技の相性', 22, bonus ? COLORS.yellow : COLORS.green));
       current.forEach(({ a, b }, i) => row(a, b, y + 124 + 68 * i, true));
       if (!current.length) c.add(textJP(this, x + 52, y + 139, '札の付いた仲間を選ぶと、ここで連携の使い方を確認できます。', 20, COLORS.text));
       const top = y + 138 + 68 * Math.max(1, current.length);

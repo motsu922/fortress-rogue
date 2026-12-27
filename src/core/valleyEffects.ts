@@ -1,4 +1,3 @@
-import { RUSH } from '../data/rush';
 import { FIXED_DT as DT } from '../data/balance';
 import { TEAM_PLAY } from '../data/synergies';
 import { FIELD_PULSE, SANCTUARY_SAVE } from '../data/weapons';
@@ -136,6 +135,9 @@ export class ValleyEffects {
     const n=Math.min(h.hp-1,Math.round(h.maxHp*rate));
     if(n>0) { h.hp-=n; h.hurt+=n; this.g.damageEvent(h,n,false); }
   }
+  /** 編成ボーナスの回復：立っている全員に、最大HPの割合で（DECISIONS 764） */
+  mendAll(rate:number) { for(const h of this.live()) this.heal(h,h,h.maxHp*rate,true); }
+
   heal(h:Hero,a:Hero,value:number,regen=false) {
     if(!a.hp || a.hp>=a.maxHp) return;
     const d=unit(h);
@@ -179,7 +181,7 @@ export class ValleyEffects {
       const duel=rival && rival!==h ? rival.fx.duel!.others:1;
       const sanctuary=this.fields.find(z=>z.kind==='sanctuary' && gap2(z,h)<=z.radius);
       const n=Math.round(value*duel*(sanctuary ? .75 : 1)*(this.g.energy!==undefined && this.inside(h,'heal') ? QUIRK.ward : 1)*taken*(h.def.armor??1)*STYLES[h.style].take*(h.hp<=h.maxHp*.3?1-(h.def.gear?.lowDef??0):1)*
-        (this.g.perk===2 ? .6:1));
+        (this.g.perk===2 ? .6:1)*(this.g.bonus?.take ?? 1));
       const block=Math.min(n,f.barrier);
       f.barrier-=block; h.prevented+=block;
       if(!covered && f.barrierBy!==h.index) { this.protect(this.g.heroes[f.barrierBy],block); this.g.thank('guard',f.barrierBy,h,block/h.maxHp); }
@@ -260,7 +262,7 @@ export class ValleyEffects {
     return raw;
   }
   slain(e:Enemy,by?:Hero) {
-    if(this.g.rush) for(const h of this.live()) this.heal(h,h,h.maxHp*RUSH.heal,true);
+    if(this.g.bonus?.heal) this.mendAll(this.g.bonus.heal);
     if(by?.hp && by.def.id==='anemone') this.g.quirk(by,QUIRK.kill);
     if(by?.hp && by.def.id==='storm') this.g.quirk(by,QUIRK.kill);
     if(by?.hp && by.def.id==='cat_blades' && e.stats.reach>=300) this.g.quirk(by,QUIRK.prowl);

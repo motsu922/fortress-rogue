@@ -23,9 +23,10 @@ function run(g: ScrollBattle, seconds: number, until = () => false) {
 
 it('エネルギーは時間でたまり、上限で止まる。技はコストを払い、足りなければ予約のまま待つ', () => {
   const g = start();
-  expect(g.energy).toBe(ENERGY.start);
+  const first = ENERGY.start + (g.bonus?.start ?? 0); // 標準の3人には「王道」が付く（DECISIONS 764）
+  expect(g.energy).toBe(first);
   run(g, .5);
-  expect(g.energy!).toBeCloseTo(ENERGY.start + .5 / g.energySec, 1);
+  expect(g.energy!).toBeCloseTo(first + .5 / g.energySec, 1);
   g.energy = 0;
   g.input({ kind: 'order', index: 1, slot: 2 });
   run(g, .5);

@@ -18,7 +18,7 @@ import { TRIAL_FIELD } from '../data/valleySlopes';
 import { EMPTY_TERRAIN, liftAt, lineBlocked, pushOut, steer, wallAt } from './valleyTerrain';
 import { ARMOR, throughArmor } from '../data/foeArmor';
 import { ENERGY, energyOf, QUIRK } from '../data/valleyEnergy';
-import { RUSH, hasRush } from '../data/rush';
+import { partyBonus, type PartyBonus } from '../data/partyBonus';
 import { STYLES, STYLE_FX, type BattleStyle } from '../data/battleStyles';
 import { DUEL, duelRage } from '../data/duel';
 import { BOSS_GAP, BOSS_MOVE, bossRotation, type BossMove } from '../data/bossMoves';
@@ -261,8 +261,8 @@ export class ScrollBattle {
   marks: Point[] = [];
   perk = -1;
   choosing = 0;
-  /** 攻撃・特殊だけの編成に付く「猛攻」（DECISIONS 763） */
-  readonly rush: boolean;
+  /** 3人のタイプで決まる編成ボーナス（DECISIONS 764） */
+  readonly bonus?: PartyBonus;
   state: 'play' | 'won' | 'lost' = 'play';
   get hero() { return this.heroes[this.selected]; }
   get bossName() { return this.stage?.bossName ?? GATES[Math.min(this.gate,1)].name; }
@@ -282,7 +282,7 @@ export class ScrollBattle {
     const party=stage?.party ?? (valley ? PARTY.map(p=>({
       ...makeValleyHero(effectiveTankDef(p.id)),hp:p.hp,color:p.color,
     })) : PARTY);
-    this.rush = !!stage && !stage.rivals && hasRush(party.map(p => p.id));
+    this.bonus = stage && !stage.rivals ? partyBonus(party.map(p => p.id)) : undefined;
     this.heroes = party.map((p, index) => ({
       fx:heroState(),form:false,wait:[],dashTime:0,style:'balance' as BattleStyle,gained:0, saved:0, castSlot:0,
       ...body(386 - 114 * index, 0, p.hp, 1), index, def:p, vz:0, grounded:true, skill:index*1.4,
@@ -465,7 +465,7 @@ export class ScrollBattle {
       case 'style': { const h=this.heroes[action.index]; if (h) h.style = action.style; break; }
       case 'energy':
         if (this.energy !== undefined) break;
-        this.energy = ENERGY.start;
+        this.energy = ENERGY.start + (this.bonus?.start ?? 0);
         if (this.stage?.rivals) this.rival?.input({ kind:'energy' });
         for (const h of this.heroes) {
           h.skill = 0; h.wait.fill(0);
@@ -624,7 +624,7 @@ export class ScrollBattle {
     if (tie) { raw *= tie.mult; by = tie.by; }
     const tuned = move && h.fx.tuned?.move === move && this.time < h.fx.tuned.until ? h.fx.tuned : undefined;
     if (tuned) raw *= tuned.mult;
-    raw *= STYLES[h.style].deal * (this.rush ? RUSH.power : 1);
+    raw *= STYLES[h.style].deal * (this.bonus?.power ?? 1) * (move && move !== normal(h) ? this.bonus?.skill ?? 1 : 1);
     const crit = this.random.next() < .13;
     const gear = h.def.gear;
     const bonus = (by?.length ? gear?.chainDmg ?? 0 : 0) + (e.boss ? gear?.boss ?? 0 : 0) + (h.hp <= h.maxHp*GEAR_LOW_HP ? gear?.lowAtk ?? 0 : 0)
@@ -1664,6 +1664,7 @@ export class ScrollBattle {
         for (const e of this.enemies) if (alive(e) && e.awake && e.stats.armor?.kind === 'shell' && !e.shellHit.some(t => this.time - t < ARMOR.calm)) e.hp = Math.min(e.maxHp, e.hp + 1);
       }
       if (this.energy !== undefined) this.gainEnergy(DT / this.energySec * (this.perk === 1 ? ENERGY.star : 1) * (this.time < this.surge ? QUIRK.surge.mult : 1));
+      if (this.bonus?.regen && Math.floor(this.time) > Math.floor(this.time - DT)) this.powers.mendAll(this.bonus.regen);
       this.powers.tick();
       if(this.choosing || this.state!=='play') return;
       this.links.tick();
