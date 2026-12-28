@@ -99,14 +99,14 @@ describe('成長（個体ごとのレベル・星・スキルポイント）', (
   it('入手時の星はレアリティで決まる（R=★3・SR=★4・SSR=★5）', () => {
     const s = newSave();
     expect(addUnit(s, 'guardian').stars).toBe(3); // R
-    expect(addUnit(s, 'phantom_mirage').stars).toBe(4); // SR
+    expect(addUnit(s, 'vulcan_titan').stars).toBe(4); // SR
     expect(addUnit(s, 'star_princess').stars).toBe(5); // SSR
     expect(starLabel(6)).toBe('★6');
     expect(starLabel(7)).toBe('赤★1');
     expect(starLabel(STAR_MAX)).toBe('赤★6');
   });
 
-  it.each(['guardian', 'phantom_mirage', 'star_princess'] as const)('覚醒に必要な魂は以前の素材の人数と同じ（%s）', tank => {
+  it.each(['guardian', 'vulcan_titan', 'star_princess'] as const)('覚醒に必要な魂は以前の素材の人数と同じ（%s）', tank => {
     const s = newSave();
     const u = s.units.find(x => x.tank === tank) ?? addUnit(s, tank);
     const n = s.units.length;

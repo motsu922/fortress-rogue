@@ -4,24 +4,27 @@ import type { ValleyHero } from '../data/scroll';
 import { PORTRAIT_FOCUS } from '../data/portraitFocus';
 import { PORTRAIT_W } from '../data/portraits';
 import { url } from './assets';
-import type { CampSource } from './campView';
 import type { MeadowArt } from './assets';
 
 export interface StorySession {
   chain:boolean;
-  tab:'party'|'upgrade'|'gear'|'life'|'arena';
+  expanded?:boolean;
+  tab:'journey'|'party'|'upgrade'|'gear'|'arena';
   slot:number;
   part:import('../data/pilots').GearSlot;
   cleared?:string;
 }
-type ApplyLife=(buffs:ValleyHero['life'][],message:string)=>void;
 export interface StoryRoster {
   session:StorySession;
+  journey?:{
+    read:()=>void;
+    resume?:{battle:import('../core/scrollBattle').ScrollBattle;started:boolean};
+    mount:(panel:HTMLElement,leave:(destination:()=>void)=>void)=>()=>void;
+    suspend:(battle:import('../core/scrollBattle').ScrollBattle,started:boolean,destination:()=>void)=>void;
+  };
   stageId:string;
   /** 選択中の枠の操作だけを画面に渡す。戦闘ロジックはセーブに触れない。 */
   camp:(panel:HTMLElement,hero:ValleyHero,refresh:()=>void)=>void;
-  recall:(id:TankId)=>boolean;
-  life:(panel:HTMLElement,active:readonly ValleyHero[],apply:ApplyLife,source?:CampSource)=>void;
   arena:{
     mount(panel:HTMLElement,active:readonly ValleyHero[],art:MeadowArt):()=>void;
     tick(dt:number):void;
@@ -35,11 +38,11 @@ type Options = {
   world:HTMLElement;
   art:MeadowArt;
   roster:StoryRoster;
+  frame:(fraction:number)=>void;
+  leave:(destination:()=>void)=>void;
   active:()=>readonly ValleyHero[];
   request:(index:number,id:TankId)=>void;
   develop:(index:number)=>void;
-  applyLife:ApplyLife;
-  source?:CampSource;
 };
 
 /** 出撃中の3人と控えをタップで組にする。控えから上へ引いて、仲間に重ねてもよい。 */
@@ -51,12 +54,16 @@ export class StoryBench {
   private readonly hint=document.createElement('span');
   private readonly choices=new Map<TankId,HTMLButtonElement>();
   private slots:HTMLButtonElement[]=[];
+  private readonly drawer=document.createElement('aside');
+  private readonly lineup=document.createElement('div');
+  private readonly toggle=document.createElement('button');
+  private portrait=false;
   private from?:number;
   private to?:TankId;
   private pending=false;
   private drag?:{ x:number; y:number; pointer:number; ghost?:HTMLElement };
   private notice='';
-  private leaveArena?:()=>void;
+  private leavePanel?:()=>void;
   private arenaButton?:HTMLButtonElement;
   constructor(private o:Options) {
     this.tray.id='bench';
@@ -67,11 +74,19 @@ export class StoryBench {
     this.hint.setAttribute('aria-live','polite');
     this.camp.className='camp';
     const session=o.roster.session;
-    for(const [key,caption] of [['party','編成'],['upgrade','強化'],['gear','装備'],['life','生活'],['arena','闘技場'],['chain','連戦']] as const) {
+    for(const [key,caption] of [['journey','冒険'],['party','編成'],['upgrade','強化'],['gear','装備'],['arena','闘技場'],['chain','連戦']] as const) {
+      if(key==='journey' ? !o.roster.journey : key==='chain' && o.roster.journey) continue;
       const b=document.createElement('button');
       if(key==='arena') this.arenaButton=b;
       b.dataset.tab=key;
       b.textContent=caption;
+      if(o.roster.journey && key!=='chain'){
+        const image=document.createElement('img');
+        const icons={journey:'ui_compass',party:'menu_party',upgrade:'menu_potion',gear:'menu_shield',arena:'menu_battle'};
+        image.src='sprites/icons/icon_'+icons[key]+'.png';
+        image.alt='';
+        b.prepend(image);
+      }
       b.onclick=()=>{
         if(this.pending) return;
         if(key==='chain') {
@@ -84,15 +99,69 @@ export class StoryBench {
       };
       this.nav.append(b);
     }
-    this.tray.append(label,this.list,this.camp,this.nav);
-    o.world.querySelector('#hud')!.append(this.tray);
+    this.lineup.className='lineup';
+    this.tray.append(this.lineup,label,this.list,this.camp,this.nav);
+    this.drawer.id='adventure-drawer';
+    this.drawer.className='vertical';
+    this.drawer.hidden=true;
+    this.drawer.setAttribute('aria-label','冒険の操作');
+    const close=document.createElement('button');
+    close.className='fold';
+    close.setAttribute('aria-label','戦場に戻る');
+    close.textContent='›';
+    close.onclick=()=>this.close();
+    const backdrop=document.createElement('button');
+    backdrop.className='return-field';
+    backdrop.textContent='戦場に戻る';
+    backdrop.onclick=()=>this.close();
+    this.drawer.append(this.tray,close,backdrop);
+    this.drawer.onclick=e=>{if(e.target===this.drawer) this.close();};
+    this.toggle.id='journey-toggle';
+    this.toggle.innerHTML='<img alt="" src="sprites/icons/icon_ui_compass.png">冒険';
+    this.toggle.setAttribute('aria-controls',this.drawer.id);
+    this.toggle.onclick=()=>{
+      if(!this.drawer.hidden) { this.close(); return; }
+      this.open();
+    };
+    o.world.querySelector('#tools')!.prepend(this.toggle);
+    o.world.append(this.drawer);
+  }
+  private open(){
+    this.drawer.hidden=false;
+    this.o.world.classList.add('browsing');
+    this.o.frame(this.tray.offsetWidth/innerWidth);
+    this.o.roster.session.expanded=true;
+    this.toggle.setAttribute('aria-expanded','true');
+    this.populate();
+  }
+  close(){
+    if(this.portrait || this.drawer.hidden) return;
+    this.drawer.hidden=true;
+    this.o.world.classList.remove('browsing');
+    this.o.frame(0);
+    this.toggle.setAttribute('aria-expanded','false');
+    this.o.roster.session.expanded=false;
+    this.endDrag();
+    this.dispose();
   }
   get busy() { return this.pending; }
   get picking() { return this.to!==undefined; }
-  /** 横持ちのときは控えの画像を読み込まない。 */
-  show(on:boolean) {
+  show(portrait:boolean) {
+    this.portrait=portrait;
+    const wrap=portrait?this.o.world.querySelector('#hud')!:this.drawer;
+    if(this.tray.parentElement!==wrap) wrap.append(this.tray);
+    this.toggle.hidden=portrait;
+    this.drawer.hidden=portrait || !this.o.roster.session.expanded;
+    this.o.world.classList.toggle('browsing',!this.drawer.hidden);
+    this.o.frame(this.drawer.hidden ? 0 : this.tray.offsetWidth/innerWidth);
+    this.toggle.setAttribute('aria-expanded',String(!this.drawer.hidden));
+    this.bind();
+    if(portrait || !this.drawer.hidden) this.populate();
+  }
+  /** 初めて開いた時に控えの絵を読む。 */
+  private populate(){
     this.cancel();
-    if(!on || this.choices.size) return;
+    if(this.choices.size) return;
     if(this.o.roster.members.length<=this.o.active().length) return;
     for(const {id,level} of this.o.roster.members) {
       const el=document.createElement('button'), face=document.createElement('div');
@@ -174,6 +243,8 @@ export class StoryBench {
     for(const s of this.slots) s.parentElement?.classList.remove('drop');
   }
   bind() {
+    this.lineup.replaceChildren();
+    this.o.world.querySelectorAll('#command .relay').forEach(el=>el.remove());
     this.slots=Array.from(this.o.world.querySelectorAll<HTMLElement>('#command .command'),(box,i)=>{
       for(const name of box.querySelectorAll<HTMLElement>('.order small.long')) {
         if(name.textContent?.includes('・')) name.dataset.short=name.textContent.split('・').pop();
@@ -183,7 +254,19 @@ export class StoryBench {
       btn.textContent='交代';
       btn.setAttribute('aria-label',this.o.active()[i].name+'と交代');
       btn.onclick=()=>this.slot(i);
-      box.append(btn);
+      if(this.portrait) box.append(btn);
+      else {
+        const unit=this.o.active()[i], wrapper=document.createElement('div');
+        const avatar=document.createElement('div'), image=document.createElement('img'), name=document.createElement('b');
+        const [x,y]=PORTRAIT_FOCUS[unit.id]??[240,160];
+        image.alt='';image.src=url('portraits/'+unit.id+'.webp');
+        image.style.left=(50-x*170/PORTRAIT_W)+'%';
+        image.style.top='calc(40% - '+(y*170/PORTRAIT_W)+'cqw)';
+        avatar.append(image);
+        name.textContent=unit.name+' Lv.'+(unit.level??1);
+        wrapper.append(avatar,name,btn);
+        this.lineup.append(wrapper);
+      }
       return btn;
     });
     this.refresh();
@@ -191,7 +274,9 @@ export class StoryBench {
   slot(i:number) {
     if(this.pending) return;
     const session=this.o.roster.session;
-    if(session.tab==='life'||session.tab==='arena') session.tab='party';
+    if(session.tab==='journey'||session.tab==='arena') {
+      session.tab=this.o.roster.members.length<=this.slots.length ? 'upgrade' : 'party';
+    }
     if(session.tab!=='party') {
       session.slot=i;
       this.refresh();
@@ -210,8 +295,8 @@ export class StoryBench {
   }
   cancel() { this.finish(''); }
   dispose() {
-    this.leaveArena?.();
-    this.leaveArena=undefined;
+    this.leavePanel?.();
+    this.leavePanel=undefined;
   }
   finish(message:string) {
     this.endDrag();
@@ -219,6 +304,7 @@ export class StoryBench {
     this.refresh();
   }
   private refresh() {
+    if(!this.portrait && this.drawer.hidden) return;
     const active=this.o.active();
     const {tab,slot,chain}=this.o.roster.session;
     for(const el of this.nav.querySelectorAll('button')) {
@@ -226,20 +312,19 @@ export class StoryBench {
       el.setAttribute('aria-pressed',String(toggle?chain:el.dataset.tab===tab));
       if(toggle) el.textContent=chain?'連戦 ON':'連戦 OFF';
     }
+    if(this.tray.dataset.view!==tab) this.camp.scrollTop=0;
     this.tray.dataset.view=tab;
     this.dispose();
     this.camp.replaceChildren();
-    if(tab==='life'||tab==='arena') {
+    if(tab==='journey'||tab==='arena') {
       this.slots.forEach((el,i)=>{
         el.setAttribute('aria-pressed','false');
         el.setAttribute('aria-label',active[i].name+'と交代');
         el.textContent='交代';
         el.classList.remove('waiting');
       });
-      if(this.o.world.classList.contains('vertical')) {
-        if(tab==='arena') this.leaveArena=this.o.roster.arena.mount(this.camp,active,this.o.art);
-        else this.o.roster.life(this.camp,active,this.o.applyLife,this.o.source);
-      }
+      if(tab==='journey') this.leavePanel=this.o.roster.journey?.mount(this.camp,this.o.leave);
+      else this.leavePanel=this.o.roster.arena.mount(this.camp,active,this.o.art);
       return;
     }
     if(tab!=='party') {
@@ -249,8 +334,7 @@ export class StoryBench {
         el.textContent=i===slot?'選択中':tab==='upgrade'?'強化':'装備';
         el.classList.remove('waiting');
       });
-      if(this.o.world.classList.contains('vertical'))
-        this.o.roster.camp(this.camp,active[slot],()=>this.o.develop(slot));
+      this.o.roster.camp(this.camp,active[slot],()=>this.o.develop(slot));
       return;
     }
     let count=0;
@@ -272,9 +356,13 @@ export class StoryBench {
   }
   update(ready:boolean,alive:(i:number)=>boolean) {
     const {tab}=this.o.roster.session;
-    const party=tab==='party'||tab==='life'||tab==='arena';
+    const party=tab==='journey'||tab==='party'||tab==='arena';
     const state=this.o.roster.arena.state;
-    if(this.arenaButton && this.arenaButton.dataset.state!==state) this.arenaButton.dataset.state=state;
+    if(this.arenaButton && this.arenaButton.dataset.state!==state) {
+      this.arenaButton.dataset.state=state;
+      this.toggle.dataset.state=state;
+    }
+    this.toggle.disabled=!ready;
     const empty=this.o.roster.members.length<=this.slots.length;
     this.slots.forEach((btn,i)=>{
       const disabled=this.pending||!ready||(party && (empty||!alive(i)));

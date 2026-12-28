@@ -1,4 +1,3 @@
-import { isArtisan } from '../data/workshop';
 import { GACHA } from '../data/gacha';
 import { TANKS } from '../data/tanks';
 import type { TankId } from '../data/tanks';
@@ -37,8 +36,8 @@ function load(): SaveData {
       const old = JSON.parse(raw) as Partial<SaveData> & { revision?: number; cloud?: CloudLink };
       mailResetPending = (old as { mailResetPending?: boolean })?.mailResetPending === true;
       if (typeof old?.revision === 'number' && Number.isSafeInteger(old.revision)) revision = Math.max(0, old.revision);
-      const loaded = sanitizeSave(old,Date.now());
-      if(loaded.artisans?.length && !old.artisans?.length) needsSave=true;
+      const loaded = sanitizeSave(old);
+      if(old.artisans?.length) needsSave=true;
       // 旧版で同じ英雄を複数育てた場合の振り分けを端末内に一度だけ控える。
       if (Array.isArray(old?.units) && new Set(old.units.map(u => u?.tank)).size < old.units.length) {
         needsSave = true;
@@ -65,7 +64,7 @@ if (GACHA.unlockAllHeroes && unlockAllHeroes(save) > 0) needsSave = true;
 // 公開ページでは URL の ? が中のゲームまで届かないことがあるので、ビルド時の VITE_TRIAL でも指定できる（DECISIONS 368）
 const TRIAL_SRC = (typeof location !== 'undefined' ? new URLSearchParams(location.search).get('trial') : null) ?? (import.meta.env?.VITE_TRIAL as string | undefined) ?? '';
 // 召喚に戻ったキャラも試遊できる（DECISIONS 398）。持っていなければ仮に加え、保存はしない
-const TRIAL = TRIAL_SRC.split(',').filter((id) => { const d = TANKS[id as TankId]; return !!d && !d.monster && !d.retired && !isArtisan(id); });
+const TRIAL = TRIAL_SRC.split(',').filter((id) => { const d = TANKS[id as TankId]; return !!d && !d.monster && !d.retired; });
 /** 試遊の前の編成（保存はこちらを書く） */
 const TEAM_BEFORE_TRIAL = TRIAL.length ? save.team.map((s) => ({ ...s })) : null;
 /** 試遊のために仮に加えたキャラ（保存しない） */
@@ -77,7 +76,7 @@ TRIAL.forEach((id, i) => {
     u = addUnit(save, id as TankId);
     TRIAL_ADDED.add(u.uid);
   }
-  assignHero(save, u.uid, i, Date.now());
+  assignHero(save, u.uid, i);
 });
 
 export function persist(): boolean {

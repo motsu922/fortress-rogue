@@ -1,4 +1,4 @@
-import { PointLight, type Object3D, Vector3 } from 'three';
+import { PointLight, Scene, Vector3 } from 'three';
 import { HAIL } from '../data/weapons';
 import { basicPoint } from '../core/drawnAttack';
 import { clamp, type Point, type ScrollBattle, type ScrollEvent } from '../core/scrollBattle';
@@ -43,7 +43,7 @@ export class BattleParticles {
   private b;
   private batches;
   flash=0;
-  constructor(scene:Object3D,private light:PointLight,private mouth:Mouth) {
+  constructor(scene:Scene,private light:PointLight,private mouth:Mouth) {
     this.b=particleBatches(scene);
     this.batches=Object.values(this.b);
   }

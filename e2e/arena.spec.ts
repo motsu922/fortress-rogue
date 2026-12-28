@@ -1,3 +1,4 @@
+import { visit } from './adventure';
 import { expect, test, type Page } from '@playwright/test';
 import type Phaser from 'phaser';
 import type { SaveData } from '../src/meta/collection';
@@ -45,7 +46,7 @@ test('対戦：編成→VS→見下ろしのおまかせ対戦。あきらめる
   });
   await page.goto('/');
   await page.waitForFunction(()=>(window as GameWindow).__game?.scene.isActive('Title'));
-  await page.evaluate(()=>{ (window as GameWindow).__game.scene.getScene('Title').scene.start('Arena'); });
+  await visit(page,'Arena');
   const fight = async () => {
     await tap(page,'Arena','arena-go-0');
     await tap(page,'Select','sortie');

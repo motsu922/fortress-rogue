@@ -1,6 +1,5 @@
 import Phaser from 'phaser';
 import { registerHeroTypeSymbols } from './heroTypeSymbols';
-import { DESTINATIONS, loadMenuBg } from './menuBg';
 import { MENU_ART_IDS, MENU_ICON_IDS, UI_ICON_IDS, menuIconKey, uiIconKey } from './menuDock';
 import { LINK_LOOK_IDS, linkLookKey } from '../data/links';
 import { loadGearImages } from './gearIcon';
@@ -30,12 +29,7 @@ export class BootScene extends Phaser.Scene {
   preload() {
     // 画像素材の一覧（無くても動く。読み込み失敗は無視）
     this.load.json(MANIFEST_KEY, 'sprites/manifest.json');
-    // タイトルのロゴは先に読む（タイトル画面で読み始めると、遅い回線で文字の代わりのまま残ることがあった）
     this.load.image('training', 'ui/training.webp');
-    this.load.image('title_logo', 'ui/title_logo.webp');
-    // メニュー画面の背景（DECISIONS 276）
-    loadMenuBg(this, 'day');
-    this.load.spritesheet(DESTINATIONS, 'ui/destinations.webp', { frameWidth: 204, frameHeight: 82 });
     // わざ・連鎖のアイコンは1枚の絵にまとめてある（公開先のファイル数の上限のため。DECISIONS 374）。
     // 1枚のテクスチャのまま、create でアイコンごとのコマと icon_{ID} の別名を置く（DECISIONS 682）
     for (const id of ['iai', 'smoke_step', 'smoke_flash', 'night_fireworks', ...FORM_ICONS]) this.load.image(`icon_${id}`, `sprites/icons/icon_${id}.webp`);

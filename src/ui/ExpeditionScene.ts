@@ -119,7 +119,7 @@ export class ExpeditionScene extends Phaser.Scene {
     this.drawParty();
     this.drawMap();
 
-    new NeonButton(this, 112, 676, { w: 196, h: 62, label: 'タイトルへ', sub: '続きはあとで', size: 20, accent: COLORS.dim, onPress: () => this.scene.start('Title') }).setName('exp-title');
+    new NeonButton(this, 112, 676, { w: 196, h: 62, label: '冒険へ', sub: '続きはあとで', size: 20, accent: COLORS.dim, onPress: () => this.scene.start('Title') }).setName('exp-title');
     new NeonButton(this, 322, 676, {
       w: 196,
       h: 62,
@@ -736,7 +736,7 @@ export class ExpeditionScene extends Phaser.Scene {
         },
       }).setName('exp-depart'),
     );
-    c.add(new NeonButton(this, x + 130, y + 590, { w: 200, h: 56, label: 'タイトルへ', size: 20, accent: COLORS.dim, onPress: () => this.scene.start('Title') }));
+    c.add(new NeonButton(this, x + 130, y + 590, { w: 200, h: 56, label: '冒険へ', size: 20, accent: COLORS.dim, onPress: () => this.scene.start('Title') }));
   }
 
   /** 宝箱の中身を1行で（金貨・ダイヤ・素材のアイコンと、装備のレアリティ・数） */

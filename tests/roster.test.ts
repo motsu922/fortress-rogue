@@ -3,10 +3,10 @@ import { HERO_LIST, TANK_LIST, TANKS } from '../src/data/tanks';
 import { poolOf } from '../src/meta/gacha';
 import { newSave, sanitizeSave } from '../src/meta/collection';
 
-describe('戦闘用の職業', () => {
-  it('生活専任のテオを除く基本職が並ぶ', () => {
-    expect(TANK_LIST.filter((t) => !t.limited && !t.base).map((t) => t.id)).toEqual(['guardian', 'storm', 'vulcan', 'phantom_mirage', 'phantom', 'medic']);
-    // 基本職にも個人名と二つ名がある
+describe('7-class roster', () => {
+  it('offers the eight reference classes in order, (the swordsman was merged into the knight)', () => {
+    expect(TANK_LIST.filter((t) => !t.limited && !t.base).map((t) => t.id)).toEqual(['guardian', 'storm', 'vulcan', 'vulcan_titan', 'phantom_mirage', 'phantom', 'medic']);
+    // 職業の7人にも個人名と二つ名がある
     expect(TANKS.guardian.name).toBe('アルト');
     expect(TANKS.vulcan.epithet).toBe('紫紺の魔法使い');
     expect(TANKS.commander.retired).toBe(true);
@@ -79,7 +79,7 @@ it('廃止したネジは召喚にも一覧にも出ず、持っていた分は�
   const save = newSave();
   save.units.push({ uid: 'u900', tank: 'clock_tinker', xp: 777, stars: 3, skills: {} });
   const s = sanitizeSave(JSON.parse(JSON.stringify({ ...save, starRule: 2 })));
-  expect(s.artisans!.find((u) => u.uid === 'u900')).toMatchObject({ tank: 'vulcan_titan', stars: 4 });
-  expect(s.artisans!.find((u) => u.uid === 'u900')!.xp).toBeGreaterThan(0);
+  expect(s.units.find((u) => u.uid === 'u900')).toMatchObject({ tank: 'vulcan_titan', stars: 4 });
+  expect(s.units.find((u) => u.uid === 'u900')!.xp).toBeGreaterThan(0);
   expect(s.units.some((u) => u.tank === 'clock_tinker')).toBe(false);
 });

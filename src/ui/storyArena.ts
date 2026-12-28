@@ -19,7 +19,7 @@ import type { MeadowArt } from '../scroll/assets';
 import { ArenaView } from '../scroll/arenaView';
 import { arenaCards, arenaChallenge, syncArena, type ArenaCard, type ArenaPool } from './arenaMatch';
 import { grantBattle } from './battleRewards';
-import { button, el, face } from './lifeParts';
+import { button, el, face } from './panelParts';
 import { matchOpponent } from './matchStats';
 import { rankImage } from './rankEmblem';
 import { rewardText } from './rewardRow';

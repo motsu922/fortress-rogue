@@ -294,7 +294,7 @@ export class ResultScene extends Phaser.Scene {
     const dLeft = dk ? dailyEventLeft(save) : 0;
     if (dk && dLeft > 0) new NeonButton(this, 330, 650, { w: 260, h: 60, label: '1回使って再挑戦', commitOnUp: true, sub: `残り ${dLeft} 回`, size: 22, subSize: 14, onPress: () => this.retry() }).setName('retry');
     if (modeOpen(save, '召喚')) new NeonButton(this, 640, 650, { w: 260, h: 60, label: '召喚', size: 22, accent: 0xffd84d, onPress: () => this.scene.start('Gacha', { back: { scene: 'Title' } }) }).setName('to-gacha');
-    new NeonButton(this, 950, 650, { w: 260, h: 60, label: 'タイトルへ', size: 22, accent: COLORS.magenta, onPress: () => this.scene.start('Title') });
+    new NeonButton(this, 950, 650, { w: 260, h: 60, label: '冒険へ', size: 22, accent: COLORS.magenta, onPress: () => this.scene.start('Title') });
     audio.playTitleBgm();
     this.input.keyboard?.on('keydown-ENTER', () => !this.comparing && back());
     if (live && win) this.adDoubleButton(reward, mats);

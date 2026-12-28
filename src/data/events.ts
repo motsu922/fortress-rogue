@@ -71,7 +71,7 @@ export const EVENTS: readonly EventDef[] = [
     art: 'ch5',
     tiers: [
       { enemies: [{ id: 'powder_alchemist', level: 8, stars: 4 }, { id: 'smoke_alchemist', level: 8, stars: 4 }] },
-      { enemies: [{ id: 'frost_witch', level: 22, stars: 4 }, { id: 'powder_alchemist', level: 22, stars: 4 }, { id: 'smoke_alchemist', level: 22, stars: 4 }] },
+      { enemies: [{ id: 'vulcan_titan', level: 22, stars: 4 }, { id: 'powder_alchemist', level: 22, stars: 4 }, { id: 'smoke_alchemist', level: 22, stars: 4 }] },
       { enemies: [{ id: 'time_alchemist', level: 38, stars: 5 }, { id: 'gold_alchemist', level: 38, stars: 5 }, { id: 'powder_alchemist', level: 38, stars: 5 }] },
     ],
   },

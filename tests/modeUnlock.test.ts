@@ -7,12 +7,9 @@ describe('ストーリーでの解放順', () => {
     it(stage + 'の星1で解放済みのものだけ開く', () => {
       const s = { story: { stars: { [stage]: 1 } } };
       expect(names.filter(n => modeOpen(s, n))).toEqual(names.slice(0, i));
-      expect(clearMessage(stage)).toBe(['初クリア！','召喚解放！','イベント・生活の新エリア解放！','遠征・生活の新エリア解放！','闘技場解放！'][i]);
+      expect(clearMessage(stage)).toBe(i ? names[i - 1] + '解放！' : '初クリア！');
     });
   }
-  it('6章と9章の結末でも生活エリアを知らせる',()=>{
-    for(const id of ['6-6','9-6']) expect(clearMessage(id)).toBe('生活の新エリア解放！');
-  });
   it('未クリアのセーブでは開かない', () => {
     expect(names.some(n => modeOpen({}, n))).toBe(false);
   });

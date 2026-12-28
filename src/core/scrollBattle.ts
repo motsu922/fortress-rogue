@@ -5,7 +5,6 @@ import { MidBosses, type MidArea, type MidState } from './midBoss';
 import type { MidMove } from '../data/midBosses';
 import type { Aid, Thanks } from './victoryTalk';
 import { FoeOmens } from './foeOmen';
-import { lifeBonus } from '../data/workshop';
 import { BASE_CRIT_RATE, GEAR_HEALTHY_HP, GEAR_LOW_HP } from '../data/gear';
 import { ValleyLinks, type Flight, type Tie } from './valleyLinks';
 import { effectiveTankDef } from '../combat/loadout';
@@ -40,7 +39,6 @@ type ValleyInput =
   | { kind:'style'; index:number; style:BattleStyle }
   | { kind:'order'; index:number; slot:number; at?:Point; target?:SkillTarget }
   | { kind:'skillAuto'; on:boolean }
-  | { kind:'life'; buffs:ValleyHero['life'][] }
   | { kind:'develop'; index:number; hero:ValleyHero }
   | { kind:'relay'; index:number; hero:ValleyHero; style:BattleStyle }
   /** 共有エネルギーの戦闘にする（始まりに1回） */
@@ -523,12 +521,6 @@ export class ScrollBattle {
       case 'skill': this.manualNow = true; this.skill(this.hero,action.at,action.slot); this.manualNow = false; break;
       case 'hold': this.holding = this.valley && this.heroes[action.index]?.hp ? action.index : -1; break;
       case 'style': { const h=this.heroes[action.index]; if (h) h.style = action.style; break; }
-      // 技の途中でも効果だけを変更する。元のステージ定義と発動中の技の参照は保つ。
-      case 'life':
-        if(this.valley && this.stage?.roster && !this.choosing && action.buffs.length===this.heroes.length) {
-          this.heroes.forEach((h,i)=>{ h.def={...h.def,life:action.buffs[i]}; });
-        }
-        break;
       case 'develop': this.develop(action.index,action.hero); break;
       case 'relay': this.relay(action.index,action.hero,action.style); break;
       case 'energy':
@@ -698,9 +690,8 @@ export class ScrollBattle {
     if (tie) { raw *= tie.mult; by = tie.by; }
     const tuned = move && h.fx.tuned?.move === move && this.time < h.fx.tuned.until ? h.fx.tuned : undefined;
     if (tuned) raw *= tuned.mult;
-    raw *= 1+lifeBonus(h.def.life,'damage');
     raw *= STYLES[h.style].deal * (this.bonus?.power ?? 1) * (move && move !== normal(h) ? this.bonus?.skill ?? 1 : 1);
-    const crit = this.random.next() < BASE_CRIT_RATE + (gear?.critRate ?? 0) + lifeBonus(h.def.life,'crit');
+    const crit = this.random.next() < BASE_CRIT_RATE + (gear?.critRate ?? 0);
     // 飛んでいる間に変身が解けても、変身中に撃った通常攻撃には通常攻撃の補正が乗る。
     const basic = move === h.def.kit?.moves[0] || move === h.def.kit?.form;
     const direct = move ? (basic ? gear?.basicDmg : gear?.skillDmg) ?? 0 : 0;
@@ -811,7 +802,7 @@ export class ScrollBattle {
     if (!alive(h) || h.evade > 0 || h.hit > 0 || this.state !== 'play') return;
     if (by) h.lastHit = by;
     const defense = h.hp <= h.maxHp*GEAR_LOW_HP ? 1-(h.def.gear?.lowDef ?? 0) : 1;
-    const incoming = Math.round(value * defense * (1-lifeBonus(h.def.life,'guard')) * (h.def.armor ?? 1) * STYLES[h.style].take * (this.perk === 2 ? .6 : 1));
+    const incoming = Math.round(value * defense * (h.def.armor ?? 1) * STYLES[h.style].take * (this.perk === 2 ? .6 : 1));
     const guard = this.heroes.find(ally => alive(ally) && ally.shield > 0 && distance(ally,h) <= 290);
     const covered = guard ? Math.round(incoming*.55) : 0;
     if (guard) guard.prevented += covered;

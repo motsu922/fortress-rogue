@@ -6,7 +6,7 @@ import { SaveError, summary } from '../meta/cloudSave';
 export const canUseCloud =
   Capacitor.getPlatform() === 'ios' ||
   (import.meta.env.DEV && import.meta.env.VITE_FIREBASE_PROJECT_ID === 'demo-arch');
-export function openCloud(scene: Phaser.Scene) {
+export function openCloud(scene: Phaser.Scene, onClose?: () => void) {
   if (document.getElementById('cloud-save')) return;
   const panel = document.createElement('dialog');
   panel.id = 'cloud-save';
@@ -214,6 +214,7 @@ export function openCloud(scene: Phaser.Scene) {
   panel.onclose = () => {
     scene.events.off('shutdown', remove);
     remove();
+    onClose?.();
   };
   document.body.append(panel);
   panel.showModal();

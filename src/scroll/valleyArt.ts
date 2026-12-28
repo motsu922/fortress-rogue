@@ -190,7 +190,7 @@ function pine(rng: Rng) {
   return c.canvas;
 }
 
-export function stone(rng: Rng) {
+function stone(rng: Rng) {
   const c = surface(46, 36);
   poly(c,'#302f30',1,28,5,12,19,4,34,6,44,20,41,32,13,35);
   poly(c,'#7a7770',3,27,6,12,19,5,33,6,27,16,24,29,12,32);
@@ -203,7 +203,7 @@ export function stone(rng: Rng) {
   return c.canvas;
 }
 
-export function fence() {
+function fence() {
   const c = surface(91, 39);
   for (const y of [11, 24]) {
     c.fillStyle = '#412b21'; c.fillRect(0, y, 91, 6);

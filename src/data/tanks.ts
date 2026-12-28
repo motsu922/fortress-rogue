@@ -1,4 +1,3 @@
-import { isArtisan } from './workshop';
 import { skillText } from './skillText';
 import { heroTypeOf } from './heroTypes';
 import type { WeaponId } from './weapons';
@@ -1862,7 +1861,7 @@ for (const id of Object.keys(TANKS) as TankId[]) {
 }
 
 /** 仲間にできる冒険者（ガチャ・編成） */
-export const TANK_LIST: TankDef[] = Object.values(TANKS).filter((t) => !t.monster && !t.retired && !isArtisan(t.id));
+export const TANK_LIST: TankDef[] = Object.values(TANKS).filter((t) => !t.monster && !t.retired);
 /** 手に入る英雄（敵専用・練り直し中を除く。召喚・遠征の仲間・図鑑・お試しの全解放。DECISIONS 328・359） */
 export const HERO_LIST: TankDef[] = TANK_LIST.filter((t) => !t.enemyOnly && !t.shelved);
 

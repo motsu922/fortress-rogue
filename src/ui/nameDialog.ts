@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { playerName, pvpOf, validName } from '../meta/pvp';
 import { persist, save } from '../meta/store';
 
-export function nameDialog(scene: Phaser.Scene, changed?: () => void) {
+export function nameDialog(scene: Phaser.Scene, changed?: () => void, required = !changed) {
   if (document.getElementById('player-name')) return;
   const root = document.createElement('div');
   root.id = 'player-name';
@@ -33,7 +33,7 @@ export function nameDialog(scene: Phaser.Scene, changed?: () => void) {
   scene.events.once('shutdown', close);
   root.addEventListener('keydown', e => e.stopPropagation());
   const cancel = root.querySelector('button')!;
-  if (!changed) cancel.hidden = true;
+  if (required) cancel.hidden = true;
   cancel.onclick = close;
   root.querySelector('form')!.onsubmit = e => {
     e.preventDefault();

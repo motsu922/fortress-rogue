@@ -1,9 +1,6 @@
 import { passiveOf } from '../data/passives';
 import { migrateLegacyXp, sanitizeSkills, skillPointsLeft, skillPointsSpent, soulValue } from './progression';
-import { isArtisan } from '../data/workshop';
-import { WORKS } from '../data/life';
-import { endOldWork, recallWorker, sanitizeLife, type LifeState } from './life';
-import { finishArtisanTraining, sanitizeTraining, traineeOf } from './training';
+import { sanitizeTraining, traineeOf } from './training';
 import type { TrainingState } from './training';
 import { gearSetBonuses, enhanceRefund, enhanceSpent, gearScore, gearSetMods, gearSlot, rollGear, sanitizeGear, sellPrice } from './gear';
 import { GEAR_MAIN, isUniqueKey } from '../data/gear';
@@ -173,9 +170,6 @@ export const STARTER_TEAM: TankId[] = ['storm', 'guardian', 'medic'];
 
 /** プレイヤーの所持状況（シリアライズ可能なプレーンオブジェクト） */
 export interface SaveData {
-  life?: LifeState;
-  /** 生活専任の2人。以前の育成値を保持し、以後は生活の腕前に使う。 */
-  artisans?: HeroUnit[];
   /** 3台チームの編成 */
   team: TeamSlot[];
   version: 1;
@@ -187,6 +181,10 @@ export interface SaveData {
   tanks: Partial<Record<TankId, number>>;
   /** 所持キャラ（個体）の一覧 */
   units: HeroUnit[];
+  /** 旧生活セーブの保管分。開封・進行・戦闘への適用はしない。 */
+  life?: Record<string, unknown>;
+  /** 旧版を読み込むときだけ使用し、復帰後は units に一本化する。 */
+  artisans?: HeroUnit[];
   training?: TrainingState;
   /** 英雄別の覚醒素材。所持数が0なら省略する。 */
   souls?: Partial<Record<TankId, number>>;
@@ -284,7 +282,7 @@ export function newSave(): SaveData {
 }
 
 /** 壊れた/古いデータでも安全に読み込む */
-export function sanitizeSave(raw: unknown, now = 0): SaveData {
+export function sanitizeSave(raw: unknown): SaveData {
   const base = newSave();
   if (!raw || typeof raw !== 'object') return base;
   const r = raw as Partial<SaveData>;
@@ -315,7 +313,7 @@ export function sanitizeSave(raw: unknown, now = 0): SaveData {
   const shelvedUnits: HeroUnit[] = [];
   if (Array.isArray(r.units)) {
     // 練り直し中のキャラは手持ちから外して取っておく。取っておいた分のうち、戻ったキャラは手持ちへ（DECISIONS 359）
-    const former=Array.isArray(r.artisans)?r.artisans.filter(u=>u && isArtisan(u.tank)):[];
+    const former=Array.isArray(r.artisans) ? r.artisans.filter(u=>u && (u.tank==='porter'||u.tank==='vulcan_titan')) : [];
     for (const v of [...(r.units as unknown[]), ...former, ...(Array.isArray(r.shelvedUnits) ? (r.shelvedUnits as unknown[]) : [])]) {
       if (!v || typeof v !== 'object') continue;
       const u = v as Partial<HeroUnit>;
@@ -375,8 +373,6 @@ export function sanitizeSave(raw: unknown, now = 0): SaveData {
       units.push({ ...keep, stars: best.stars, xp: group.reduce((xp, u) => Math.max(xp, u.xp), 0), skills });
     } else units.push(best);
   }
-  const artisans=units.filter(u=>isArtisan(u.tank));
-  for(const u of artisans) units.splice(units.indexOf(u),1);
   // 旧版に1種類しかいなくても、同じキャラを複製せずに3枠を埋める。
   for (const id of STARTER_TEAM) {
     if (id !== 'storm' && units.length >= TEAM_SIZE) break;
@@ -432,14 +428,11 @@ export function sanitizeSave(raw: unknown, now = 0): SaveData {
     return units.find(u => u.uid === uid) ?? units.find(u => u.tank === tank);
   });
   const usedUnits = new Set<string>();
-  // 専任への移行で空く枠は、採集中の仲間を避けて埋める。
-  const assigned=new Set(WORKS.map(k=>r.life?.[k]?.uid));
-  const recruits=units.filter(u=>!wanted.includes(u)).sort((a,b)=>Number(assigned.has(a.uid))-Number(assigned.has(b.uid)));
   for (let i = 0; i < TEAM_SIZE; i++) {
     const s = requested[i] ?? {};
     const desired = wanted[i];
     const u = desired && !usedUnits.has(desired.uid) ? desired
-      : recruits.find(other=>!usedUnits.has(other.uid))!;
+      : units.find(other => !usedUnits.has(other.uid) && !wanted.includes(other))!;
     usedUnits.add(u.uid);
     // 装備：個体ID。古いデータは種類から、まだ使っていないその種類の個体を当てる。部位の違う物は付けない
     // リセットしたときは、1人目にはじめの装備3つを付ける
@@ -460,28 +453,9 @@ export function sanitizeSave(raw: unknown, now = 0): SaveData {
   }
   const run = sanitizeRun(r.run);
   const story = sanitizeStory(r.story);
-  const owned=artisans.length?[...units,...artisans]:units;
-  const training = sanitizeTraining(r.training, owned, story);
-  // 控えが足りず採集中の人を自動編成した場合も、変更前の担当で最後の収穫を確定する。
-  const life = sanitizeLife(r.life, { units:owned, story, team:team.filter(t=>wanted.some(u=>u?.uid===t.unit)) });
-  if(life) for(const member of team) if(member.unit) endOldWork(life,member.unit,now);
-  for(const u of artisans) {
-    if(life) endOldWork(life,u.uid,now);
-    if(!training) continue;
-    const t=training.heroes.find(h=>h.uid===u.uid);
-    if(t && training.slots.includes(u.uid)) finishArtisanTraining(u,t,now);
-    training.slots=training.slots.map(id=>id===u.uid?null:id);
-    // 閃きは腕前の加点用に記録し、確認待ちの通知は外す。
-    if(t) { delete t.fresh; delete t.pending; }
-  }
-  const expedition=run?.party??[];
-  for (const member of expedition) {
+  const training = sanitizeTraining(r.training, units, story);
+  for (const member of run?.party ?? []) {
     if (member.unitUid) member.unitUid = aliases.get(member.unitUid) ?? member.unitUid;
-    if(isArtisan(member.tankId) || artisans.some(u=>u.uid===member.unitUid)) {
-      // 遠征の途中でも、マス、残HPの割合、秘宝と装備をそのまま引き継ぐ。
-      const sub=units.find(u=>!expedition.some(m=>m.tankId===u.tank));
-      if(sub) { member.unitUid=sub.uid; member.tankId=sub.tank; }
-    }
   }
   // 決まりの変更でスキルポイントが足りなくなった個体は、振り直し（ポイントを全部戻す）
   for (const u of units) {
@@ -497,7 +471,7 @@ export function sanitizeSave(raw: unknown, now = 0): SaveData {
     tanks: ownedCounts(units),
     units,
     ...(Object.keys(souls).length ? { souls } : {}),
-    ...(artisans.length ? { artisans } : {}),
+    ...(r.life && typeof r.life==='object' && !Array.isArray(r.life) ? {life:r.life} : {}),
     ...(shelvedUnits.length ? { shelvedUnits } : {}),
     starRule: 2,
     xpRule: 2,
@@ -520,7 +494,6 @@ export function sanitizeSave(raw: unknown, now = 0): SaveData {
     gearRule: GEAR_RULE,
     story,
     ...(training && { training }),
-    ...(life && { life }),
     arena: sanitizeArena(r.arena),
     pvp: sanitizePvp(r.pvp),
     shop: sanitizeShop(r.shop),
@@ -643,8 +616,7 @@ export function soulCount(save: SaveData, tank: TankId): number {
 
 /** 初回だけ仲間入り。2回目以降は魂を1つ加え、本人を返す。 */
 export function addUnit(save: SaveData, tank: TankId): HeroUnit {
-  const roster=isArtisan(tank)?(save.artisans??=[]):save.units;
-  const hero = roster.find(u => u.tank === tank);
+  const hero = save.units.find(u => u.tank === tank);
   if (hero) {
     save.souls ??= {};
     save.souls[tank] = soulCount(save, tank) + 1;
@@ -652,8 +624,8 @@ export function addUnit(save: SaveData, tank: TankId): HeroUnit {
   }
   // nextUid は読み込み時に既存の番号より大きくしてあるので重ならない
   const u: HeroUnit = { isNew: true, uid: `u${save.nextUid++}`, tank, xp: 0, stars: initialStars(tank), skills: {} };
-  roster.push(u);
-  if(!isArtisan(tank)) save.tanks[tank] = 1;
+  save.units.push(u);
+  save.tanks[tank] = 1;
   return u;
 }
 
@@ -683,11 +655,10 @@ export function inTeam(save: SaveData, uid: string): number {
 }
 
 /** 装備は枠に残し、編成済みの個体なら元の枠と交換する。手動・オートは個体ごとの設定。 */
-export function assignHero(save: SaveData, uid: string, index: number, now = 0): boolean {
+export function assignHero(save: SaveData, uid: string, index: number): boolean {
   const unit = unitById(save, uid);
   const prev = save.team[index];
-  if (!unit || isArtisan(unit.tank) || !prev || prev.unit === uid) return false;
-  recallWorker(save, uid, now);
+  if (!unit || !prev || prev.unit === uid) return false;
   const from = inTeam(save, uid);
   if (from >= 0) save.team[from] = { ...save.team[from], unit: prev.unit, tank: prev.tank };
   save.team[index] = { ...prev, unit: uid, tank: unit.tank };

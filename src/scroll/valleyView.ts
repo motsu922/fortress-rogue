@@ -93,7 +93,6 @@ export class ValleyView extends MeadowView {
   private readonly terrain;
   protected override readonly enemyOutline = new EnemyOutline();
   private readonly field?:ThreeField;
-  readonly camp:import('./campView').CampSource;
   private readonly magic: ValleyMagic;
   private readonly groundArt;
   private readonly village;
@@ -249,10 +248,8 @@ export class ValleyView extends MeadowView {
     this.village = meadowProps(land,this.theme,arena);
     this.middleBank=makeBank(land,false);
     this.nearBank=makeBank(land,true);
-    const scenery={terrain:this.terrain,sky:art.images.panorama, ground:this.groundArt, middle:this.middleBank,
-      front:this.nearBank, village:this.village, land,end:this.end,focalY:this.focalY};
-    this.field=ThreeField.create(scenery,mouth);
-    this.camp={scenery,field:this.field,tint:stage?.tint};
+    this.field=ThreeField.create({terrain:this.terrain,sky:art.images.panorama, ground:this.groundArt, middle:this.middleBank,
+      front:this.nearBank, village:this.village, land,end:this.end,focalY:this.focalY},mouth);
     const front=document.createElement('canvas');
     front.width=1280;front.height=192;
     this.front=front.getContext('2d')!;
@@ -1078,7 +1075,9 @@ export class ValleyView extends MeadowView {
       this.fit += (fitZoom(arena - Math.min(...xs, ...foes), Math.max(...xs, ...foes) - arena + 40) - this.fit) * (1 - Math.exp(-dt * 1.6));
     } else if (xs.length) this.fit += (fitZoom(lead - Math.min(...xs, ...(must && must.x > lead - 700 ? [must.x - 40] : [])), must ? must.x - lead + (must.boss ? 60 : 0) : 0) - this.fit) * (1 - Math.exp(-dt * 2.4));
     const still = this.fit * (1 + .16 * swell);
-    setZoom(still + (Math.max(still, look?.zoom ?? 0) - still) * (look?.k ?? 0));
+    this.panelShift += (this.panelFraction-this.panelShift)*(1-Math.exp(-realDt*17));
+    if(Math.abs(this.panelShift-this.panelFraction)<.001) this.panelShift=this.panelFraction;
+    setZoom((still + (Math.max(still, look?.zoom ?? 0) - still) * (look?.k ?? 0)) * (1-this.panelShift*.64));
     this.shakeTime = Math.max(0, this.shakeTime - realDt);
     c.save();
     if (this.shakeTime > 0) {
@@ -1097,6 +1096,9 @@ export class ValleyView extends MeadowView {
 
   /** 次の地点へ進む合図。走り出してから、次の敵と戦い始めるまで出す（DECISIONS 742） */
   private goTime = 0;
+  /** 右パネルの占有率。戦闘座標はそのまま、絵の中心だけを空いている側に寄せる。 */
+  panelFraction=0;
+  private panelShift=0;
   private drawGo(g: ScrollBattle, dt: number) {
     this.goTime = g.going && g.site > 0 ? this.goTime + dt : 0;
     if (!this.goTime) return;
@@ -1134,6 +1136,7 @@ export class ValleyView extends MeadowView {
       // 見せたい所を、下の札より上の画面中央へ。
       this.ground=round(this.ground+((look.feet ? high*look.feet+look.up*ZOOM : Math.max(midLine(high,look.up,look.low),high*.34+look.up*ZOOM))-this.ground)*look.k);
     }
+    this.focus += 640*this.panelShift/ZOOM;
     this.camera = this.focus-640;
     c.imageSmoothingEnabled = false;
     const rendered=this.field?.draw(c,g,this.fx,this.focus,this.ground,this.clock);

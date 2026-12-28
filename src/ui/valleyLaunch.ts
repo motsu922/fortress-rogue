@@ -1,11 +1,8 @@
+import { journeyPanel, takeAdventure } from './adventure';
 import type Phaser from 'phaser';
-import { storyRotation } from '../platform/battleOrientation';
 import { clearMessage } from '../meta/modeUnlock';
 import { chapterOf } from '../data/story';
 import { grantBattle } from './battleRewards';
-import { mountWorkPanel, type WorkMenu } from './lifePanel';
-import { finishMealBattle, lifeBuff } from '../meta/workshop';
-import { recallWorker } from '../meta/life';
 import { storyCamp } from './storyCamp';
 import type { StoryArena } from './storyArena';
 import { HERO_LIST, TANKS } from '../data/tanks';
@@ -57,21 +54,25 @@ export async function launchValley(scene: Phaser.Scene, config: BattleConfig) {
   scene.input.enabled = false;
   if (scene.input.keyboard) scene.input.keyboard.enabled = false;
   audio.stopBgm();
-  const auto = new URLSearchParams(location.search).get('auto') === '1';
+  const auto = scene.scene.key!=='Title' && new URLSearchParams(location.search).get('auto') === '1';
+  const adventure=!!config.story && !auto;
+  let resume=adventure ? takeAdventure() : undefined;
+  if(scene.scene.key!=='Title') resume=undefined;
+  if(resume) config=resume.config;
   const session:StorySession|undefined = config.story && !auto ?
-    {chain:true, tab:'party', slot:0, part:'weapon'} : undefined;
-  const menu:WorkMenu={};
+    {chain:true, tab:'journey', slot:0, part:'weapon'} : undefined;
   let arena: StoryArena | undefined;
   let finished = false;
   try {
     const { playValley } = await import('../scroll/trial');
     if(session) arena = new (await import('./storyArena')).StoryArena();
-    if(session) storyRotation(true);
     for (;;) {
-      const seed = crypto.getRandomValues(new Uint32Array(1))[0];
-      const stage = stageFor(config, seed);
-      const dropMultiplier = liveOps().drop;
-      const back = session?.cleared ? 'マップに戻る' : scene.scene.key === 'Result' ? '結果に戻る' : '編成に戻る';
+      const seed = resume?.battle.stage?.seed ?? crypto.getRandomValues(new Uint32Array(1))[0];
+      const stage = resume?.battle.stage ?? stageFor(config, seed);
+      const dropMultiplier = resume?.config.dropMultiplier ?? liveOps().drop;
+      const route=adventure && session ? journeyPanel(scene,{...config,dropMultiplier},session,resume) : undefined;
+      resume=undefined;
+      const back = scene.scene.key==='Title' ? '冒険マップへ' : session?.cleared ? 'マップに戻る' : scene.scene.key === 'Result' ? '結果に戻る' : '編成に戻る';
       const tier = config.event?.tier ?? config.dailyEvent?.tier ?? 0;
       const ctx = config.arena ? { difficulty: config.difficulty } : config.story ? { difficulty: config.difficulty, story: { stageId: config.story.stageId } } : { difficulty: config.difficulty, event: { tier } };
       let roster:StoryRoster|undefined;
@@ -79,17 +80,8 @@ export async function launchValley(scene: Phaser.Scene, config: BattleConfig) {
         const units=save.units.filter(u=>HERO_LIST.some(d=>d.id===u.tank));
         stage.roster=units.map(u=>u.tank);
         roster={
-          session,arena,stageId:config.story.stageId,
+          session,arena,journey:route?.journey,stageId:config.story.stageId,
           camp:(panel,hero,refresh)=>storyCamp(panel,session,hero,refresh),
-          life:(panel,active,apply,source)=>mountWorkPanel(panel,active.map(h=>h.id),message=>{
-            apply(active.map(h=>lifeBuff(save,units.find(u=>u.tank===h.id)?.uid)),message);
-          },menu,source),
-          recall:id=>{
-            const u=units.find(t=>t.tank===id);
-            if(!u || !recallWorker(save,u.uid,Date.now())) return false;
-            persist();
-            return true;
-          },
           members:units.map(u=>({id:u.tank,level:unitLevel(u)})),
           build:(id,index)=>{
             const u=units.find(t=>t.tank===id);
@@ -100,16 +92,16 @@ export async function launchValley(scene: Phaser.Scene, config: BattleConfig) {
       }
       const game = await playValley(stage, back, auto || config.arena ? undefined : (e) => valleyDropOf(stage, e, ctx, dropMultiplier),roster);
       if (!game) {
-        if(session?.cleared && config.story) scene.scene.start('Story',{chapter:chapterOf(config.story.stageId)?.id});
+        if(route?.open()) return;
+        if((scene.scene.key==='Title' || session?.cleared) && config.story) scene.scene.start('Story',{chapter:chapterOf(config.story.stageId)?.id});
         return;
       }
-      if(!auto && !config.arena) finishMealBattle(save);
       const battle = valleyResult(game);
       // 戦闘を最後まで遊んだ時だけ編成に反映。途中離脱では退避前のセーブを守る。
       if(roster) {
         for(const h of game.heroes) {
           const u=save.units.find(unit=>unit.tank===h.def.id);
-          if(u) assignHero(save,u.uid,h.index,Date.now());
+          if(u) assignHero(save,u.uid,h.index);
         }
         config={...config,team:save.team.map(s=>({tankId:s.tank,pilotId:s.pilot,unitUid:s.unit,gearMods:slotGearMods(save,s)}))};
       }
@@ -121,7 +113,7 @@ export async function launchValley(scene: Phaser.Scene, config: BattleConfig) {
           stats: { damageDealt: 0, damageTaken: 0, links: 0, kills: 0 } });
       }
       const report = {config:{ ...config, seed, dropMultiplier }, battle, durationMs:game.time*1000, drops};
-      const next = roster && session?.chain && window.innerHeight>window.innerWidth && battle.result==='victory'
+      const next = roster && session?.chain && battle.result==='victory'
         ? following(roster.stageId) : undefined;
       if(next && session && roster) {
         const {reward,gems,items,story,storyRec,xpOf}=grantBattle(report);
@@ -143,10 +135,10 @@ export async function launchValley(scene: Phaser.Scene, config: BattleConfig) {
     }
   } catch (error) {
     console.error(error);
-    openModal(scene, '見下ろし戦闘を開けませんでした', { w:650, h:210 });
+    if(scene.scene.key==='Title' && config.story) scene.scene.start('Story',{});
+    else openModal(scene, '見下ろし戦闘を開けませんでした', { w:650, h:210 });
   } finally {
     arena?.close();
-    if(session) storyRotation(false);
     scene.input.enabled = true;
     if (scene.input.keyboard) scene.input.keyboard.enabled = true;
     scene.game.resume();

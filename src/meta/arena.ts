@@ -97,7 +97,7 @@ export const ARENA = {
     null,
     { name: '鉄壁の守り手', line: 'この盾を越えてみせろ', heroes: ['guardian', 'shadow_guard', 'medic'] },
     { name: '森の狩人', line: '狙った獲物は逃さない', heroes: ['elf_archer', 'shadow_hunter', 'frost_witch'] },
-    { name: '錬金術師の工房', line: '新しい薬を試させてもらうよ', heroes: ['frost_witch', 'powder_alchemist', 'smoke_alchemist'] },
+    { name: '錬金術師の工房', line: '新しい薬を試させてもらうよ', heroes: ['vulcan_titan', 'powder_alchemist', 'smoke_alchemist'] },
     { name: '竜血の誓い', line: '竜の血にかけて、ここは通さん', heroes: ['crimson_sword', 'dragonblood', 'drax'] },
     { name: '冥府の門', line: '深淵の底まで、ついて来られるか', heroes: ['abyss_knight', 'abyss_summoner', 'marionetta'] },
   ] as ({ name: string; line: string; heroes: TankId[] } | null)[],

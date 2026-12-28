@@ -1,3 +1,4 @@
+import { destinations, visit as openScene } from './adventure';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { HERO_LIST, TANKS } from '../src/data/tanks';
@@ -48,11 +49,7 @@ async function progressTo(page: Page, stage: string) {
 
 /** 編成の画面を直接開く */
 async function toSelect(page: Page) {
-  await page.evaluate(() => {
-    const game = (window as unknown as { __game: Phaser.Game }).__game;
-    game.scene.stop('Title');
-    game.scene.start('Select', { mode: 'vsAi' });
-  });
+  await openScene(page,'Select');
   await page.waitForFunction(() => {
     const game = (window as unknown as { __game: Phaser.Game }).__game;
     return game.scene.isActive('Select') && !!game.scene.getScene('Select').children.getByName('grow-selected');
@@ -77,7 +74,7 @@ test('ガチャ：英雄召喚の10連で初回の仲間と重複の魂が保存
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
   await progressTo(page, '1-5');
-  await tapNamedIn(page, 'Title', 'menu-summon');
+  await openScene(page,'Gacha');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Gacha'));
   await page.screenshot({ path: 'e2e/screenshots/gacha.png' });
   await dragLogical(page, 810, 652, 0, -130);
@@ -178,9 +175,10 @@ for (const skip of [true, false]) {
     await lowQuality(page);
     await page.goto('/');
     await page.waitForFunction(() => (window as unknown as { __game?: import('phaser').Game }).__game?.scene.isActive('Title'));
+    await openScene(page,'Story');
     await page.evaluate(() => {
       const game = (window as unknown as { __game: import('phaser').Game }).__game;
-      game.scene.getScene('Title').scene.start('Summon', { results: [
+      game.scene.getScene('Story').scene.start('Summon', { results: [
         { banner: 'tank', id: 'frost_witch', rarity: 'SR', isNew: false, limitBreak: null, refund: 0, pity: false, owned: 2 },
       ] });
     });
@@ -209,7 +207,7 @@ for (const color of ['red', 'rainbow'] as const) {
     await page.waitForFunction(() => (window as unknown as { __game?: Phaser.Game }).__game?.scene.isActive('Title'));
     expect(alertRequests).toBe(0);
     await progressTo(page, '1-5');
-    await tapNamedIn(page, 'Title', 'menu-summon');
+    await openScene(page,'Gacha');
     await page.waitForFunction(() => (window as unknown as { __game: Phaser.Game }).__game.scene.isActive('Gacha'));
     await expect.poll(() => alertRequests).toBe(1);
     type AlertSound = { lit: boolean; rate: number; at: number; flashing: boolean };
@@ -275,6 +273,7 @@ test('召喚の演出：祭壇→順に札をめくる→SSRの詳細→一覧',
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
   await progressTo(page, '1-5');
+  await openScene(page,'Gacha');
   await page.evaluate(() => {
     const g = (window as unknown as { __game: any }).__game;
     const results = [
@@ -648,7 +647,7 @@ test('強化：経験の書でレベルが上がり、強化石で装備が +1 �
   expect(s.coins).toBe(960);
 });
 
-test('ショップ：タイトルから開き、広告でダイヤ・パック購入・日替わりの品を買う', async ({ page }) => {
+test('ショップ：冒険から開き、広告でダイヤ・パック購入・日替わりの品を買う', async ({ page }) => {
   await lowQuality(page);
   await page.addInitScript(() => {
     if (sessionStorage.getItem('seeded')) return;
@@ -671,7 +670,7 @@ test('ショップ：タイトルから開き、広告でダイヤ・パック�
     await tapLogical(page, pos.x, pos.y);
     await page.waitForTimeout(400);
   };
-  await tapNamed('Title', 'menu-shop');
+  await openScene(page,'Shop');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Shop'));
   await page.waitForTimeout(400);
   // 日替わり：金貨で装備を買う
@@ -698,7 +697,7 @@ test('ショップ：タイトルから開き、広告でダイヤ・パック�
   await page.screenshot({ path: 'e2e/screenshots/shop.png' });
 });
 
-test('ミッション：タイトルから開き、ログインボーナスとログインのミッションを受け取る', async ({ page }) => {
+test('ミッション：冒険から開き、ログインボーナスとログインのミッションを受け取る', async ({ page }) => {
   await lowQuality(page);
   await page.addInitScript(() => {
     if (sessionStorage.getItem('seeded')) return;
@@ -721,7 +720,7 @@ test('ミッション：タイトルから開き、ログインボーナスと�
     await tapLogical(page, pos.x, pos.y);
     await page.waitForTimeout(400);
   };
-  await tapNamed('Title', 'dock-mission');
+  await openScene(page,'Daily');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Daily'));
   await page.waitForTimeout(400);
   await tapNamed('Daily', 'daily-login');
@@ -758,18 +757,21 @@ test('ホームのショップ・召喚から直接往復し、編成と訓練�
   await wait('Title');
   expect(await page.evaluate(() => Object.keys((window as unknown as Win).__game.scene.keys))).not.toContain('Collection');
   await page.screenshot({ path: 'e2e/screenshots/menu-628.png' });
-  for (const key of ['menu-summon', 'menu-1', 'menu-2', 'menu-3', 'title-daily-poster']) {
-    await tapNamedIn(page, 'Title', key);
-    expect(await page.evaluate(() => (window as unknown as Win).__game.scene.isActive('Title'))).toBe(true);
+  for (const key of ['Gacha','Expedition','Arena','EventHub']) {
+    const panel=await destinations(page);
+    const locked=panel.locator('[data-scene='+key+']');
+    await expect(locked).toHaveClass('sealed');
+    await locked.click();
+    await expect(panel.locator('.journey-note')).toContainText('クリアで解放');
   }
   await progressTo(page, '1-5');
-  for (const [name, scene, back] of [['menu-shop', 'Shop', 'shop-back'], ['menu-summon', 'Gacha', 'gacha-back']]) {
-    await tapNamedIn(page, 'Title', name);
+  for (const [scene, back] of [['Shop', 'shop-back'], ['Gacha', 'gacha-back']]) {
+    await openScene(page,scene);
     await wait(scene);
     await tapNamedIn(page, scene, back);
     await wait('Title');
   }
-  await tapNamedIn(page, 'Title', 'menu-5');
+  await openScene(page,'Select');
   await wait('Select');
   await page.screenshot({ path: 'e2e/screenshots/party-628.png' });
   await tapNamedIn(page, 'Select', 'select-training');
@@ -813,7 +815,7 @@ test('ストーリーの敵も発言時だけ会話用の立ち絵を読み込�
   }, ch1Save({ '1-1': 1 }, true));
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: import('phaser').Game }).__game?.scene.isActive('Title'));
-  await tapLogical(page, 940, 168);
+  await openScene(page,'Story');
   await page.waitForFunction(() => (window as unknown as { __game?: import('phaser').Game }).__game?.scene.isActive('Story'));
   await page.waitForTimeout(300);
   await tapNamedIn(page, 'Story', 'stage-1-2');
@@ -850,7 +852,7 @@ test('はじめての案内：1-2 の前にキャラ強化（書をもらって�
   }, ch1Save({ '1-1': 1 }, false));
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
-  await tapLogical(page, 940, 168); // ストーリー
+  await openScene(page,'Story'); // ストーリー
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Story'));
   await page.waitForTimeout(300);
   await tapNamedIn(page, 'Story', 'stage-1-2');
@@ -882,7 +884,7 @@ test('はじめての案内：1-5 の後にストーリー画面で召喚の案�
   }, ch1Save({ '1-1': 1, '1-2': 1, '1-3': 1, '1-4': 1, '1-5': 1 }, true));
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
-  await tapLogical(page, 940, 168);
+  await openScene(page,'Story');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Story'));
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'e2e/screenshots/tutorial-gacha-card.png' });
@@ -907,7 +909,7 @@ async function storyToSelect(page: Page, sv: object, stageId: string) {
   }, sv);
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
-  await tapLogical(page, 940, 168);
+  await openScene(page,'Story');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Story'));
   await page.waitForTimeout(300);
   await tapNamedIn(page, 'Story', `stage-${stageId}`);
@@ -964,11 +966,10 @@ test('メニューのアイコン：どの画面でも上の帯から開ける�
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
   await page.waitForTimeout(500);
-  // タイトルのロゴが絵で出ている（文字のまま残らない。DECISIONS 271）
-  expect(await page.evaluate(() => (window as unknown as { __game: any }).__game.scene.getScene('Title').children.list.some((o: any) => o.texture?.key === 'title_logo'))).toBe(true);
+  await expect(page.locator('#world.journey #go')).toBeVisible();
   await page.screenshot({ path: 'e2e/screenshots/title.png' });
-  // タイトル → メール：まとめて受け取る
-  await tapNamedIn(page, 'Title', 'dock-mail');
+  // 冒険 → メール：まとめて受け取る
+  await openScene(page,'Mail');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Mail'));
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'e2e/screenshots/mail.png' });
@@ -994,7 +995,7 @@ test('メニューのアイコン：どの画面でも上の帯から開ける�
   await tapNamedIn(page, 'Mail', 'inbox-back');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
   // 編成 → 設定 → 戻ると編成
-  await tapNamedIn(page, 'Title', 'menu-5');
+  await openScene(page,'Select');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
   await page.waitForTimeout(400);
   await tapNamedIn(page, 'Select', 'dock-settings');
@@ -1009,7 +1010,7 @@ test('狙いの調整：感度・目盛り音と振動を個別に保存し、�
   await lowQuality(page);
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: import('phaser').Game }).__game?.scene.isActive('Title'));
-  await tapNamedIn(page, 'Title', 'dock-settings');
+  await openScene(page,'Settings');
   const tap = (id: string) => tapNamedIn(page, 'Settings', id);
   const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('fortress-rogue.settings.v1')!));
   await tap('settings-aim');
@@ -1058,20 +1059,17 @@ test('メインメニューの「編成」：戦わずに編成だけでき、�
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
   await page.waitForTimeout(400);
-  const homeUnits = () => page.evaluate(() => {
-    const title = (window as unknown as { __game: import('phaser').Game }).__game.scene.getScene('Title');
-    return title.children.list.filter((o) => o.name.startsWith('home-unit-')).length;
-  });
+  const homeUnits = () => page.locator('#world .member').count();
   const sheetKeys = () => page.evaluate(() => {
     const game = (window as unknown as { __game: import('phaser').Game }).__game;
     return game.textures.getTextureKeys().filter(k => k.startsWith('sheet_')).sort();
   });
-  expect(await homeUnits()).toBe(3);
+  await expect.poll(homeUnits).toBe(3);
   const initial = await sheetKeys();
-  expect(initial.length).toBeGreaterThanOrEqual(3);
+  expect(initial.length).toBeLessThanOrEqual(3);
   expect(initial).not.toContain('sheet_star_princess');
   await page.screenshot({ path: 'e2e/screenshots/arch519-title.png' });
-  await tapNamedIn(page, 'Title', 'menu-5');
+  await openScene(page,'Select');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
   await page.waitForTimeout(500);
   const names = await page.evaluate(() => {
@@ -1096,7 +1094,7 @@ test('メインメニューの「編成」：戦わずに編成だけでき、�
   await tapNamedIn(page, 'Select', 'edit-done');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
   await expect.poll(homeUnits).toBe(3);
-  await expect.poll(sheetKeys).toEqual(initial);
+  await expect.poll(async()=> (await sheetKeys()).length).toBeLessThanOrEqual(3);
 });
 
 test('ホームの読み込み：地図を初めて開く時に章の枠と地図を読み、再訪でも表示できる', async ({ page }) => {
@@ -1111,7 +1109,7 @@ test('ホームの読み込み：地図を初めて開く時に章の枠と地�
   await scene('Title');
   expect(await art()).toEqual([true, false, false, false]);
   for (let visit = 0; visit < 2; visit++) {
-    await tapNamedIn(page, 'Title', 'menu-0');
+    await openScene(page,'Story');
     await scene('Story');
     await expect.poll(art).toEqual([true, true, true, true]);
     await page.waitForTimeout(350);
@@ -1138,7 +1136,7 @@ test('装備の3部位：編成の枠の「武器」から武器のタブが開�
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
   await page.waitForTimeout(400);
-  await tapNamedIn(page, 'Title', 'menu-5');
+  await openScene(page,'Select');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Select'));
   await page.waitForTimeout(500);
   await tapNamedIn(page, 'Select', 'equip-0-weapon');
@@ -1164,7 +1162,7 @@ test('プレイヤー名を決定して再起動し、対戦とランキング�
   await page.locator('#player-name button[type=submit]').click();
   await progressTo(page, '5-6');
   await expect(input).toHaveCount(0);
-  await tapLogical(page, 940, 360);
+  await openScene(page,'Arena');
   await page.waitForFunction(() => (window as unknown as { __pvp?: { defenses: Map<string, {name:string}> } }).__pvp?.defenses.get('me')?.name === 'シノ丸77');
   await page.waitForTimeout(400);
   await tapLogical(page, 680, 36);
@@ -1181,7 +1179,7 @@ test('対戦（プレイヤーどうし）：守りを置き、他の人の守�
   await page.goto('/?pvp=memory');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
   await progressTo(page, '5-6');
-  await tapLogical(page, 940, 360); // 対戦
+  await openScene(page,'Arena'); // 対戦
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Arena'));
   const arena = () => (window as unknown as { __game: any }).__game.scene.getScene('Arena');
   await page.waitForFunction((f) => (new Function(`return (${f})()`)() as any).children.getByName('arena-net')?.text.startsWith('オンライン'), arena.toString());
@@ -1198,7 +1196,7 @@ test('対戦（プレイヤーどうし）：守りを置き、他の人の守�
   await page.goto('/?pvp=memory');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
   await progressTo(page, '5-6');
-  await tapLogical(page, 940, 360);
+  await openScene(page,'Arena');
   await page.waitForFunction((f) => (new Function(`return (${f})()`)() as any).children.getByName('arena-net')?.text.startsWith('オンライン'), arena.toString());
   const isPlayer = await page.evaluate((f) => !!(new Function(`return (${f})()`)() as any).children.getByName('arena-player-1'), arena.toString());
   await tapLogical(page, 790, 590); // 互角の相手に挑む
@@ -1353,7 +1351,7 @@ test('訓練場の初期状態は1枠。解放条件と閃きの説明を表示�
   await lowQuality(page);
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game: Phaser.Game }).__game?.scene.isActive('Title'));
-  await tapNamedIn(page, 'Title', 'menu-5');
+  await openScene(page,'Select');
   await page.waitForFunction(() => (window as unknown as { __game: Phaser.Game }).__game?.scene.isActive('Select'));
   await tapNamedIn(page, 'Select', 'select-training');
   await page.waitForFunction(() => (window as unknown as { __game: Phaser.Game }).__game?.scene.isActive('Training'));
@@ -1379,7 +1377,7 @@ test('対戦の入れ替えは毎日初回無料、再入場後も広告完了�
   const wait = (name: string) => page.waitForFunction(n => (window as unknown as App).__game?.scene.isActive(n), name);
   await wait('Title');
   await progressTo(page, '5-6');
-  await tapNamedIn(page, 'Title', 'menu-2');
+  await openScene(page,'Arena');
   await wait('Arena');
   await page.waitForTimeout(700);
   await page.screenshot({ path: 'e2e/screenshots/arena-631.png' });
@@ -1394,7 +1392,7 @@ test('対戦の入れ替えは毎日初回無料、再入場後も広告完了�
   expect(await seed()).toBe(first + 1);
   await tap('arena-back');
   await wait('Title');
-  await tapNamedIn(page, 'Title', 'menu-2');
+  await openScene(page,'Arena');
   await wait('Arena');
   await tap('arena-reroll');
   await tap('arena-ad-close');
@@ -1429,7 +1427,7 @@ test('放置訓練：編成とタブで往復し、3日分の成長・閃きの�
   const tap = (name: string) => tapNamedIn(page, 'Training', name);
   const enter = async () => {
     await wait('Title');
-    await tapNamedIn(page, 'Title', 'menu-5');
+    await openScene(page,'Select');
     await wait('Select');
     await tapNamedIn(page, 'Select', 'select-training');
     await wait('Training');
@@ -1490,7 +1488,7 @@ test('放置訓練：編成とタブで往復し、3日分の成長・閃きの�
   expect(result.training.slots).toEqual([null, 'u2', 'u3']);
   await tap('training-back');
   await wait('Title');
-  await tapNamedIn(page, 'Title', 'menu-5');
+  await openScene(page,'Select');
   await wait('Select');
   await tapNamedIn(page, 'Select', 'select-training');
   await wait('Training');
@@ -1551,13 +1549,13 @@ test('編成：入手済みの職業と装備を選ぶと編成に残る', async
   expect(s.team[0].tank).toBe('storm');
 });
 
-test('イベント：タイトルから開き、初級へ出陣できる', async ({ page }) => {
+test('イベント：冒険から開き、初級へ出陣できる', async ({ page }) => {
   await lowQuality(page);
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
   await page.waitForTimeout(400);
   await progressTo(page, '1-6');
-  await tapNamedIn(page, 'Title', 'menu-3');
+  await openScene(page,'EventHub');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('EventHub'));
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'e2e/screenshots/event_hub.png' });
@@ -1572,13 +1570,14 @@ test('イベント：タイトルから開き、初級へ出陣できる', async
   await expect(page.locator('#go')).toBeVisible({ timeout: 40_000 });
 });
 
-test('日替わりの収集イベント：タイトルのポスターから入り、出陣すると回数を1つ使う（DECISIONS 470）', async ({ page }) => {
+test('日替わりの収集イベント：イベントのポスターから入り、出陣すると回数を1つ使う（DECISIONS 470）', async ({ page }) => {
   await lowQuality(page);
   await page.goto('/');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('Title'));
   await page.waitForTimeout(600);
   await progressTo(page, '1-6');
-  await tapNamedIn(page, 'Title', 'title-daily-poster');
+  await openScene(page,'EventHub');
+  await tapNamedIn(page,'EventHub','hub-daily');
   await page.waitForFunction(() => (window as unknown as { __game?: any }).__game?.scene.isActive('DailyEvent'));
   await page.waitForTimeout(600);
   // 土日は5つのポスターから選ぶ

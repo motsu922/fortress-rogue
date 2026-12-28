@@ -89,6 +89,7 @@ function drawLock(g: Phaser.GameObjects.Graphics, x: number, y: number) {
 
 export class StoryScene extends Phaser.Scene {
   private chapter = 1;
+  private readStage?: string;
   private modal: Modal | null = null;
   private after: { stageId: string; win: boolean; first?: boolean } | null = null;
 
@@ -96,8 +97,9 @@ export class StoryScene extends Phaser.Scene {
     super('Story');
   }
 
-  init(data: { chapter?: number; after?: { stageId: string; win: boolean; first?: boolean } }) {
+  init(data: { read?:string; chapter?: number; after?: { stageId: string; win: boolean; first?: boolean } }) {
     // 戦闘の後の会話は、そのステージをクリアしているときだけ（リセット前の古いデータで流さない。DECISIONS 498）
+    this.readStage=data.read;
     this.after = data.after && (!data.after.win || storyStars(save, data.after.stageId) > 0) ? data.after : null;
     const focus = this.after?.stageId ?? nextStoryStage(save);
     // まだ解放されていない章は開かない（リセット後に前の章のまま動けなくなっていた。DECISIONS 498）
@@ -144,7 +146,11 @@ export class StoryScene extends Phaser.Scene {
     // 戦闘から戻った：勝ったら戦闘の後の会話
     const after = this.after;
     this.after = null;
-    if (after?.win && !(settings.skipRepeat && after.first === false)) {
+    const read=this.readStage && storyUnlocked(save,this.readStage) ? storyStage(this.readStage) : undefined;
+    if(read) {
+      const lines=storyStars(save,read.id) ? [...read.before,...read.after] : read.before;
+      playDialogue(this,lines,()=>this.scene.start('Title',{}),read.id);
+    } else if (after?.win && !(settings.skipRepeat && after.first === false)) {
       const st = storyStage(after.stageId);
       if (st) playDialogue(this, st.after, () => this.scene.restart({ chapter: this.chapter }), st.id);
     } else this.gachaTutorial();

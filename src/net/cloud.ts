@@ -90,7 +90,7 @@ export async function inspect() {
     !(savedAt instanceof Timestamp)
   )
     throw new SaveError('このセーブを読み込めません。アプリを更新してください。');
-  return { stamp, uid, payload, data: decodeBackup(payload,Date.now()), date: savedAt.toDate().toLocaleString('ja-JP') };
+  return { stamp, uid, payload, data: decodeBackup(payload), date: savedAt.toDate().toLocaleString('ja-JP') };
 }
 type Remote = NonNullable<Awaited<ReturnType<typeof inspect>>>;
 let queue = Promise.resolve();
@@ -129,7 +129,7 @@ export function upload(first = false, automatic = false) {
     if (!automatic && !persist()) throw new SaveError(localError);
     const payload = encodeBackup(storedGame());
     if (automatic && lastPayload === payload && !warning) return;
-    decodeBackup(payload,Date.now());
+    decodeBackup(payload);
     if (!(await flushNativeStorage())) throw new SaveError(localError);
     if (prior !== cloudLink) throw new SaveError(conflict);
     const link = await commit(uid, prior?.stamp ?? null, payload).catch((e) => {
@@ -155,7 +155,7 @@ export function transfer(remote: Remote) {
     // 復元でも世代を更新し、旧端末からの遅延した保存を拒む。
     const link = await commit(remote.uid, remote.stamp, remote.payload);
     if (before !== cloudLink) throw new SaveError(conflict);
-    const data = prepareTransfer(save, decodeBackup(remote.payload,Date.now()));
+    const data = prepareTransfer(save, decodeBackup(remote.payload));
     if (!changeCloud(link, data) || !(await flushNativeStorage())) throw new SaveError(localError);
     lastPayload = encodeBackup(storedGame());
     warn('');

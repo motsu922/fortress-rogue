@@ -1,4 +1,3 @@
-import { effectText, RECIPES } from '../data/workshop';
 import { bonusLine } from '../data/partyBonus';
 import { MID_BOSS, MID_MOVE, type MidId } from '../data/midBosses';
 import { PORTRAIT_FOCUS } from '../data/portraitFocus';
@@ -62,7 +61,8 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
   const field = byId('field') as HTMLCanvasElement;
   const panel = byId('panel');
   const context = field.getContext('2d', { alpha: false })!;
-  const party:ValleyHero[] = [...(stage?.party ?? PARTY)];
+  const resume=roster?.journey?.resume;
+  const party:ValleyHero[] = resume ? resume.battle.heroes.map(h=>h.def) : [...(stage?.party ?? PARTY)];
   if(roster && stage) {
     byId('turn').hidden=true;
     byId('loading').textContent=stage.name+'　読み込み中…';
@@ -72,7 +72,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
       byId('loading').append(receipt);
     }
   }
-  const art = await loadMeadow(stage,valley);
+  const art = await loadMeadow(resume && stage ? {...stage,party} : stage,valley);
   if (signal.aborted) return;
   await document.fonts.load('40px "Mochiy Pop One"', '0123456789+').catch(() => undefined);
   const icons: { ids: string[]; size: number; cols: number } = await (await fetch(url('sprites/icons/skill_icons.json'), { signal })).json();
@@ -84,7 +84,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
     await document.fonts.load('20px "DotGothic16"', 'あ').catch(() => undefined);
   }
   if(signal.aborted) return;
-  let battle = new ScrollBattle(valley,stage);
+  let battle = resume?.battle ?? new ScrollBattle(valley,stage);
   const view = valley ? new ValleyView(context, art, stage?.land, stage) : new MeadowView(context, art);
   if (loot && view instanceof ValleyView) view.loot = new LootShow(loot, (tier, legend) => {
     sound.loot?.(tier);
@@ -115,6 +115,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
   let swiped = false, vertical=false;
   let requestId=0, prepared:{index:number; hero:ValleyHero}|undefined;
   const world=byId('world');
+  world.classList.toggle('journey',!!roster?.journey);
   let receipt:HTMLElement|undefined;
   if(roster?.session.cleared) {
     receipt=document.createElement('div');
@@ -125,16 +126,12 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
   }
   const developments=new Set<number>();
   const bench=roster && stage?.roster && !duel ? new StoryBench({
-    world, roster, art, active:()=>party,source:view instanceof ValleyView?view.camp:undefined,
-    applyLife:(buffs,message)=>{
-      if(!playing()) return;
-      battle.input({kind:'life',buffs});
-      battle.heroes.forEach((h,i)=>{
-        party[i]=h.def;
-        markLife(members[i],h.def);
-      });
-      announce(message,2.4);
-      sound.sound('select'); haptic('light');
+    world, roster, art, active:()=>party,
+    frame:fraction=>{if(view instanceof ValleyView) view.panelFraction=fraction;},
+    leave:destination=>{
+      if(!roster.journey || !home || !playing() || signal.aborted) return;
+      roster.journey.suspend(battle,started,destination);
+      home();
     },
     develop:index=>{
       developments.add(index);
@@ -143,7 +140,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
     },
     request:(index,id)=>{
       const next=roster.build(id,index);
-      if(!started || !vertical || !playing() || !next || !battle.heroes[index]?.hp) {
+      if(!playing() || !next || !battle.heroes[index]?.hp) {
         bench?.finish('出撃中の仲間を選んでください');
         return;
       }
@@ -155,11 +152,22 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
   }) : undefined;
   if(bench && roster) {
     world.dataset.stage=roster.stageId;
+    if(roster.journey) {
+      const startRow=document.createElement('section'), read=document.createElement('button');
+      startRow.className='start-row';
+      read.textContent='物語を読む';
+      const go=button('go');
+      go.textContent='出撃 ▶';
+      byId('start').append(startRow);
+      startRow.append(read,go);
+      read.onclick=()=>{
+        if(!roster.journey || !home || signal.aborted || started) return;
+        roster.journey.suspend(battle,false,roster.journey.read);
+        home();
+      };
+    }
     byId('stage').dataset.number=roster.stageId;
-    const tip=document.createElement('small');
-    tip.className='tilt-hint';
-    tip.textContent='縦持ちで編成・強化・装備・生活・闘技場';
-    byId('start').insertBefore(tip,byId('go'));
+    if(stage) byId('stage').dataset.title=stage.name;
   }
   function cancelRelay() {
     ++requestId; prepared=undefined;
@@ -198,38 +206,19 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
     battle.input({kind:'relay', index, hero, style:orders.styles[hero.id]??'balance'});
     if(battle.heroes[index]===outgoing) { bench.finish('今は交代できません'); return; }
     touch=undefined; bar?.cancel();
-    const recalled=roster?.recall(hero.id);
     party[index]=hero;
     members[index]=card(hero,index);
     setupBar();
-    bench.finish(outgoing.def.name+' → '+hero.name+'　'+(recalled?'仕事から帰還':battle.bonus?.name??''));
+    bench.finish(outgoing.def.name+' → '+hero.name+'　'+(battle.bonus?.name??''));
     sound.sound('select'); haptic('medium');
   }
   // 技の予約や操作はそのままに、顔の横の効果印だけを更新。
-  function markLife(el:HTMLElement,p:ValleyHero) {
-    el.querySelector('.life-marks')?.remove();
-    const meal=p.life?.dish,gem=p.life?.jewel;
-    if(!meal && !gem) return;
-    const marks=document.createElement('span');
-    marks.className='life-marks';
-    for(const id of [meal,gem]) if(id) {
-      const mark=document.createElement('span');
-      mark.className=id===gem?'jewel':'meal';
-      mark.dataset.buff=id;
-      mark.title=RECIPES[id].name+'　'+effectText(id);
-      mark.setAttribute('aria-label',mark.title);
-      mark.style.color=RECIPES[id].color;
-      marks.append(mark);
-    }
-    el.append(marks);
-  }
   const card = (p: ValleyHero, i: number, rival = false) => {
     const el = document.createElement('button');
     el.className = 'member';
     el.dataset.hero = p.id;
     el.setAttribute('aria-label', p.name + (valley ? duel ? '' : 'の作戦を選ぶ' : 'を操作'));
     el.innerHTML = '<span class="crop"></span><span class="hp"><i></i></span><b>' + p.name + '</b>';
-    markLife(el,p);
     if (p.level) { const level=document.createElement('small'); level.textContent='Lv.'+p.level; el.append(level); }
     const portrait = art.images['face' + p.id].cloneNode() as HTMLImageElement;
     const [x,y] = PORTRAIT_FOCUS[p.id] ?? [240,160];
@@ -243,6 +232,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
     byId(rival ? 'rivals' : 'party').append(el);
     if (!duel) el.onclick = () => {
       if (swiped) { swiped = false; return; }
+      if(vertical && !started && roster?.journey) { bench?.slot(i); return; }
       if(vertical && bench?.picking) { bench.slot(i); return; }
       if (bar) { start(); bar.open(i); } else select(i);
     };
@@ -344,6 +334,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
     world.classList.add('started');
     if (home) byId('trial-back').hidden = true;
     sound.play(true);
+    if (resume?.started && battle === resume.battle) return;
     if (duel) announce(DUEL.limit + '秒で決着しなければ、残りHPの多い方の勝ち', 3.4);
     else if (battle.bonus) announce(bonusLine(battle.bonus), 3.4);
     else announce(valley ? '敵や仲間をタップしてから、使いたい技を選ぼう！' : '顔をタップして操作を切り替えよう', 3.4);
@@ -419,6 +410,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
     screen = next;
     byId('overlay').hidden = next === 'play';
     if (next === 'play') return;
+    bench?.close();
     const buttons: [string, () => void][] = [];
     if (next === 'paused') {
       panel.innerHTML = '<h1>ひとやすみ</h1>' + (duel ? '<p>闘技場はおまかせで進みます。編成・装備・技の育て方で勝負しよう</p><p>途中でやめると負けになります</p>' : valley
@@ -430,7 +422,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
         : '<p>左上の仲間をタップで交代。「手動」を押すと全員オート</p><p>攻撃は長押し。技は狙って離すか、タップで発動</p><p>下矢印で足場から降りる。回避中は無敵</p>') +
         (home || duel ? '' : valley ? '<p>1〜6 技の指示　Esc 一時停止</p>'
           : '<p>1〜3 交代　0 オート　← → 移動　↑ ジャンプ</p><p>Z 攻撃　X 大技　C 回避　Esc 一時停止</p>');
-      if(vertical) {
+      if(bench) {
         const guide=document.createElement('p');
         guide.textContent='連戦中は会話を飛ばして章の最後まで進みます。会話はマップで読めます。交代は決着時、強化・装備は操作時に保存します。装備は枠ごとに引き継ぎます。';
         panel.append(guide);
@@ -440,18 +432,6 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
         line.className = 'kit';
         line.textContent = h.def.name + '　' + h.def.kit.passive + (h.def.kit.unit.landShock ? '　回避の終わりに周囲へ衝撃波' : '');
         panel.append(line);
-      }
-      if(valley && !duel) {
-        const dish=g.heroes[0]?.def.life?.dish;
-        const lines=dish?['全員　'+RECIPES[dish].name+'　'+effectText(dish)]:[];
-        for(const h of g.heroes) {
-          const gem=h.def.life?.jewel;
-          if(gem) lines.push(h.def.name+'　'+RECIPES[gem].name+'　'+effectText(gem));
-        }
-        for(const text of lines) {
-          const line=document.createElement('p');
-          line.className='kit'; line.textContent=text; panel.append(line);
-        }
       }
       if(roster?.arena.state==='fighting') {
         const line=document.createElement('p');
@@ -522,7 +502,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
     byId('meter').hidden = !started;
     byId('pad').hidden = byId('actions').hidden = !g.manual;
     byId('command').hidden = !bar || (!started && !vertical);
-    if(vertical) bench?.update(started && playing(),i=>battle.heroes[i].hp>0);
+    bench?.update(playing(),i=>battle.heroes[i].hp>0);
     if(receipt && g.time>=4) { receipt.remove(); receipt=undefined; }
     if (bannerUntil && performance.now() > bannerUntil && g.state === 'play') { byId('banner').hidden = true; bannerUntil = 0; }
     if (cutinUntil && performance.now() > cutinUntil) { byId('cutin').hidden = true; cutinUntil = 0; }
@@ -815,14 +795,15 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
     }
   }
   function tick(now: number) {
-    const limit = started ? fps?.() : 24;
+    const limit = started || roster?.arena.state==='fighting' ? fps?.() : 20;
     if (limit && now - previous < 1000 / limit - 1) return;
     const dt = Math.min(.075, (now - previous) / 1000);
     previous = now;
-    if(started && !paused) roster?.arena.tick(dt);
+    if(!paused) roster?.arena.tick(dt);
     if (started && !paused && view instanceof ValleyView) view.pace(dt, 1 / (limit || 60));
     // 手動の大技はフレーム間の指離しで決着することもある。
     if (battle.state !== 'play') {
+      bench?.close();
       // 決着の演出をはさんでから結果へ（DECISIONS 717）。勝ちは最後の一撃に寄って決めポーズ、負けはやられた理由を出す。
       if (valley && view instanceof ValleyView && !skip && finale < (battle.state === 'won' ? VICTORY.end : 2.8)) {
         if (!finale) {
@@ -857,9 +838,11 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
       // 作戦や技の狙いを選ぶ間だけスロー。技の発動では遅くしない（DECISIONS 742）。当たった瞬間はごく短く止める。
       let scale = aim ? .24 : bar && (bar.picking !== undefined || bar.holding) ? PACE.aimSlow : 1;
       if (stopFor > 0) { stopFor = Math.max(0, stopFor - dt); scale = 0; }
-      if (started) {
+      if (started || roster?.journey) {
         applyDevelopment();
         enterRelay();
+      }
+      if (started) {
         rest += dt * scale;
         while (rest >= FIXED_DT && battle.state === 'play') { step(); rest -= FIXED_DT; }
       }
@@ -873,7 +856,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
     }
   }
   // 札は技の費用を表示するので、エネルギー制にしてから作る。
-  applyOrders();
+  if(!resume) applyOrders();
   function setupBar() {
     wireMembers();
     for(const el of members) el.querySelector('em')?.remove();
@@ -912,7 +895,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
   world.hidden = false;
   size(); soundIcon(); hud();
   // 対戦はVSの幕のあと、そのまま始める
-  if (duel || roster?.session.cleared) start();
+  if (duel || roster?.session.cleared || resume?.started) start();
   frame = requestAnimationFrame(draw);
   signal.addEventListener('abort', () => {
     cancelAnimationFrame(frame);

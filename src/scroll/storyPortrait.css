@@ -1,14 +1,15 @@
 @import './storyArena.css';
+@import './adventure.css';
 /* ストーリー縦画面。戦場だけを1280基準で縮め、指示と控えは端末の幅に合わせる。 */
 #bench,.relay,#stage-clear {display:none}
 .vertical #stage-clear {display:block;position:absolute;bottom:calc(100% - var(--deck) + 4px);left:50%;transform:translateX(-50%);width:max-content;max-width:96%;padding:5px 10px;border:1px solid #efbc7e;border-radius:5px;background:#21172cee;box-shadow:0 2px 5px #100a1f7a;font-size:12px;line-height:1.45;text-align:center;color:#ffe4a4;pointer-events:none}
 #loading p {padding:8px 12px;font-size:14px;color:#ffdb95;line-height:1.7}
-#world.vertical:not(.started) #bench nav {visibility:hidden}
+#world.vertical:not(.started):not(.journey) #bench nav {visibility:hidden}
 #world.vertical:not(.started) ~ #trial-back {bottom:max(7px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);min-height:37px;white-space:nowrap}
-#world.vertical:not(.started) #bench header span {display:none}
-#world.vertical:not(.started) #bench header::after {content:'連戦中の会話は、あとでマップから読めます';font-size:11px;color:#ffe5b8}
+#world.vertical:not(.started):not(.journey) #bench header span {display:none}
+#world.vertical:not(.started):not(.journey) #bench header::after {content:'連戦中の会話は、あとでマップから読めます';font-size:11px;color:#ffe5b8}
 .vertical #stage::before {content:attr(data-number);color:#f1d29a;letter-spacing:.3px;font-size:13px;margin-right:6px}
-.vertical #bench nav {display:grid;grid-template-columns:repeat(4,1fr) 1.2fr 1.5fr;gap:4px;padding:4px 7px;height:48px;flex:none}
+.vertical #bench nav {display:grid;grid-template-columns:repeat(3,1fr) 1.2fr 1.5fr;gap:4px;padding:4px 7px;height:48px;flex:none}
 .vertical #bench nav button,.vertical .camp button {
   color:#ffebce;border:1px solid #8b715e;border-radius:5px;
   background:linear-gradient(#48334b,#2c213b);font-size:14px;box-shadow:inset 0 0 0 1px #21162b
@@ -120,7 +121,7 @@
 .vertical [data-type=guard] em {color:#92dcff}
 .vertical [data-type=support] em {color:#9efbcc}
 .vertical [data-type=special] em {color:#e2bdff}
-.vertical #bench.locked button,.vertical:not(.started) .command,.vertical:not(.started) .command button,.vertical:not(.started) .all {pointer-events:none;filter:brightness(.7)}
+.vertical #bench.locked button,.vertical:not(.started):not(.journey) .command,.vertical:not(.started):not(.journey) .command button,.vertical:not(.started) .all {pointer-events:none;filter:brightness(.7)}
 #relay-ghost {position:fixed;left:0;top:0;width:84px;height:auto;pointer-events:none;z-index:10;filter:drop-shadow(0 0 4px #ffdc78)}
 .vertical :is(#detail,#picker) {position:fixed;z-index:5;bottom:auto;top:var(--head);max-width:97%;padding:8px;background:#211831fa;border:2px solid #b48d5b;border-radius:8px;gap:5px}
 .vertical #detail :is(p,small,em),.vertical #picker .choice small {font-size:12px;line-height:1.4}
@@ -148,16 +149,9 @@
   .vertical .command .member .crop {top:-15px;transform:translateX(-50%) scale(.56)}
 }
 
-/* 料理と宝石は顔札の内側に小さく表示。タップ対象は増やさない。 */
-.command .member .life-marks {position:absolute;display:flex;gap:5px;left:4px;top:28px;pointer-events:none;filter:drop-shadow(0 1px 1px #140c2b)}
-.command .member .life-marks span {display:block;width:13px;height:13px;background:currentColor;box-shadow:inset 2px 2px 0 #fff8,inset -2px -2px #29063670}
-.command .member .life-marks .jewel {transform:rotate(45deg) scale(.8);border-radius:2px}
-.command .member .life-marks .meal {border-radius:3px 3px 12px 12px;height:10px;margin-top:2px;border-top:2px solid #ffeabe}
-.vertical .command .member .life-marks {top:29px;left:3px;gap:3px;transform:scale(.86);transform-origin:top left}
-
-/* 生活と闘技場でも戦場の広さを維持。仲間の顔と交代を技の上で横に並べる。 */
-#world.vertical.started:has(#bench:is([data-view=life],[data-view=arena])) {--cards:120px}
-.vertical.started:has(#bench:is([data-view=life],[data-view=arena])) .command {
+/* 冒険と闘技場でも戦場の広さを維持。仲間の顔と交代を技の上で横に並べる。 */
+#world.vertical:has(#bench:is([data-view=arena],[data-view=journey])) {--cards:120px}
+.vertical:has(#bench:is([data-view=arena],[data-view=journey])) .command {
   padding-bottom:18px;
   & .order {max-width:45px}
   & .order small {min-width:57px}
@@ -166,6 +160,5 @@
   & .member small {display:none}
   & .member em {font-size:9px;top:1px;padding:0 1px}
   & .member b {font-size:11px;text-align:right;bottom:13px}
-  & .member .life-marks {top:23px;left:0}
   & .relay {inset:5px 3px auto auto;width:34px;height:40px;padding:0;font-size:12px}
 }

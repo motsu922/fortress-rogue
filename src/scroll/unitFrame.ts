@@ -1,6 +1,6 @@
 import type { SheetDef } from '../rendering/spriteSheets';
 
-/** 見下ろし戦場と生活の共通描画。足元を原点に、同じ切り出し位置と影を使う。 */
+/** 見下ろし戦場と闘技場の共通描画。足元を原点に、同じ切り出し位置と影を使う。 */
 export function drawUnitFrame(c:CanvasRenderingContext2D,image:HTMLImageElement,d:SheetDef,frame:number) {
   const w=d.frameWidth,h=d.frameHeight,cols=image.width/w;
   c.drawImage(image,frame%cols*w,Math.floor(frame/cols)*h,w,h,-w/2,-Math.round(h*(d.anchorY??1)),w,h);

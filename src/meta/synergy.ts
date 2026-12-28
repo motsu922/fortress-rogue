@@ -79,6 +79,9 @@ export function partnersOf(id: TankId) {
 /** 技や特性から使い方を案内するだけ。戦闘中の発動条件や効果は増やさない。 */
 function roleHint(support: TankDef, partner: TankDef): PartyHint | undefined {
   const weapons = partner.weapons;
+  if (support.weapons.includes('ally_throw') && (partner.catLanding || weapons.some(id=>WEAPONS[id].leap?.damage))) {
+    return { title: '接近', text: '仲間投げで間合いを詰めて、着地した仲間の近接攻撃を狙う' };
+  }
   const gun = weapons.includes('bullet') || weapons.includes('bullet_pierce') || weapons.includes('rail');
   if (gun) {
     if (support.intercept) return { title: '護衛', text: support.name + 'に攻撃を肩代わりしてもらい、近くから銃で頭を狙う' };
@@ -125,6 +128,10 @@ export function pairHint(first: TankId, second: TankId): PartyHint | undefined {
     return { title: '集敵', text: '大磁石で敵を集めてまとめて爆破。磁力の印で威力アップ' };
   }
   if (has('magnet_tinker') && has('anemone')) return { title: '集敵', text: '大磁石で敵を使い魔の射程に集め、撃ち続ける' };
+  if (has('vulcan_titan') && shooterFactor(TANKS[other('vulcan_titan')]) >= 0.7) {
+    return { title: '改造', text: '改造薬で味方の次の一発に分裂や追尾を付ける' };
+  }
+  if (has('porter') && (has('crimson_sword') || has('seraph_knight'))) return { title: '突撃', text: '仲間投げで前線へ送り、近接攻撃を狙う' };
   if (has('magnet_tinker') && has('glen')) return { title: '集敵', text: '大磁石で敵を集め、火竜の咆哮の扇に収める' };
   if (has('magnet_tinker') && has('vulcan')) return { title: '集敵', text: '大磁石で敵を集め、流星をまとめて当てる' };
   if (has('shadow_hunter') && has('anemone')) return { title: '足止め', text: '影縫いで人形の射程から逃がさず、集中攻撃する' };

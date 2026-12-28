@@ -173,7 +173,7 @@ function runDelete(scene: Phaser.Scene) {
         : '';
       msg.setText('アカウントを削除しました。はじめから遊べます。' + manual).setColor(css(COLORS.text));
       buttons.push(
-        new NeonButton(scene, 640, m.y + m.h - 50, { w: 260, h: 54, label: 'タイトルへ', size: 22, accent: COLORS.cyan, onPress: () => scene.scene.start('Title') }).setName('account-delete-done'),
+        new NeonButton(scene, 640, m.y + m.h - 50, { w: 260, h: 54, label: '冒険へ', size: 22, accent: COLORS.cyan, onPress: () => scene.scene.start('Title') }).setName('account-delete-done'),
       );
     } else {
       msg.setText('消せなかったものがあります。電波のよい所でもう一度試してください。\nこのスマホのデータは、すべて消せるまで残します。').setColor(css(COLORS.red));

@@ -21,7 +21,7 @@ export function encodeBackup(data: SaveData) {
     throw new SaveError('セーブの容量が大きいため送れません。端末のデータを残してお問い合わせください。');
   return payload;
 }
-export function decodeBackup(payload: string,now=0): SaveData {
+export function decodeBackup(payload: string): SaveData {
   try {
     const raw = JSON.parse(payload) as SaveData;
     if (
@@ -39,9 +39,9 @@ export function decodeBackup(payload: string,now=0): SaveData {
       !raw.pity
     )
       throw Error();
-    const data = sanitizeSave(raw,now);
+    const data = sanitizeSave(raw);
     if (
-      data.units.length+(data.artisans?.length??0) !== raw.units.length+(raw.artisans?.length??0) ||
+      data.units.length !== raw.units.length + (raw.artisans?.length ?? 0) ||
       data.gear.length !== raw.gear.length ||
       data.gems !== raw.gems ||
       data.coins !== raw.coins ||

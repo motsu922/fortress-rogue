@@ -1,3 +1,4 @@
+import { destinations, visit } from './adventure';
 import { test, expect, type Page } from '@playwright/test';
 import type Phaser from 'phaser';
 
@@ -7,10 +8,14 @@ test.use({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true
 async function home(page: Page) {
   await page.goto('/');
   await page.waitForFunction(() => (window as GameWindow).__game?.scene.isActive('Title'));
-  await expect(page.locator('#valley-trial')).toHaveCount(0);
+  await expect(page.locator('#journey-toggle')).toBeVisible();
 }
 
-const launch = (page: Page) => page.touchscreen.tap(266, 255);
+const launch = async (page: Page) => {
+  const panel=await destinations(page);
+  await panel.getByText('風車の丘',{exact:true}).tap();
+  await expect(page.locator('#trial-back')).toBeVisible();
+};
 const save = (page: Page) => page.evaluate(() => localStorage.getItem('fortress-rogue.save.v1'));
 
 test('戦いはオート。作戦と技を札で指示でき、一時停止・次の戦闘でも作戦を覚えている', async ({ page }) => {
@@ -51,7 +56,7 @@ test('戦いはオート。作戦と技を札で指示でき、一時停止・�
   await page.locator('#mode').tap();
   await expect(page.locator('#mode')).toHaveText('技 おまかせ');
   await page.locator('#pause').tap();
-  await page.getByRole('button',{ name:'ホームへ' }).tap();
+  await page.getByRole('button',{ name:'冒険へ' }).tap();
   await launch(page);
   await page.locator('#go').tap();
   await expect(page.locator('.command .member em')).toHaveText(['遠くから','遠くから','遠くから']);
@@ -67,7 +72,7 @@ test('ホームから見下ろし版を試遊し、作戦の一覧・再開・�
   await expect(page.locator('#world.valley #go')).toBeVisible();
   expect(await page.evaluate(() => (window as GameWindow).__game?.isPaused)).toBe(true);
   await page.locator('#trial-back').tap();
-  await expect(page.locator('#valley-trial')).toHaveCount(0);
+  await expect(page.locator('#journey-toggle')).toBeVisible();
   await launch(page);
   await page.locator('#go').tap();
   await page.locator('.member').first().tap();
@@ -76,10 +81,10 @@ test('ホームから見下ろし版を試遊し、作戦の一覧・再開・�
   await expect(page.locator('#picker')).toBeHidden();
   await page.getByRole('button', { name: '続ける' }).tap();
   await page.locator('#pause').tap();
-  await page.getByRole('button', { name: 'ホームへ' }).tap();
-  await expect(page.locator('#valley-trial')).toHaveCount(0);
+  await page.getByRole('button', { name: '冒険へ' }).tap();
+  await expect(page.locator('#journey-toggle')).toBeVisible();
   expect(await save(page)).toEqual(before);
-  await page.touchscreen.tap(585, 87);
+  await visit(page,'Story');
   await page.waitForFunction(() => (window as GameWindow).__game?.scene.isActive('Story'));
   expect(errors).toEqual([]);
 });
@@ -90,7 +95,7 @@ test('試遊の素材が読めなくてもホームに戻り、再挑戦でき�
   await launch(page);
   await expect(page.locator('#valley-trial #loading')).toContainText('読み込めませんでした');
   await page.locator('#trial-back').tap();
-  await expect(page.locator('#valley-trial')).toHaveCount(0);
+  await expect(page.locator('#journey-toggle')).toBeVisible();
   await launch(page);
   await expect(page.locator('#go')).toBeVisible();
   await page.locator('#trial-back').tap();

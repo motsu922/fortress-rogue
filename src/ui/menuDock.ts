@@ -54,7 +54,7 @@ export function uiIconOr(scene: Phaser.Scene, id: string, x: number, y: number, 
 export const DOCK = { right: 1036, y: 25, step: 64, size: 42 };
 
 /** 赤い丸の印に出す数（0 なら出さない。-1 は「！」） */
-function badgeOf(id: MenuId): number {
+export function badgeOf(id: MenuId): number {
   switch (id) {
     case 'summon':
       return save.totalPulls === 0 && save.battlesWon > 0 ? -1 : 0;
