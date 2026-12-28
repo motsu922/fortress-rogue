@@ -75,7 +75,7 @@ TRIAL.forEach((id, i) => {
     u = addUnit(save, id as TankId);
     TRIAL_ADDED.add(u.uid);
   }
-  assignHero(save, u.uid, i);
+  assignHero(save, u.uid, i, Date.now());
 });
 
 export function persist(): boolean {

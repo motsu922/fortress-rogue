@@ -78,15 +78,20 @@ test('ストーリーの会話→編成→途中離脱→見下ろしで勝利�
   expect(errors).toEqual([]);
 });
 
-async function startWithReserves(page:Page) {
-  await page.addInitScript(()=>{
+async function loadReserves(page:Page, working=false) {
+  await page.addInitScript((working)=>{
     const ids=['storm','guardian','medic','shino','vulcan','glen','setsuna','firework_maker','phantom','dragonblood','olga','marionetta','star_princess'];
     const units=ids.map((tank,i)=>({tank,uid:'u'+(i+1),xp:0,stars:3,skills:{}}));
     localStorage.setItem('fortress-rogue.save.v1',JSON.stringify({version:1,units,team:units.slice(0,3).map(u=>({unit:u.uid,tank:u.tank,pilot:null})),xpRule:2,
-      gearRule:2,gear:[{id:'w_sword',uid:'g1',lv:1,q:1,opts:[]}],materials:{book_l:2}}));
-  });
+      gearRule:2,gear:[{id:'w_sword',uid:'g1',lv:1,q:1,opts:[]}],materials:{book_l:2},
+      ...(working?{life:{fishing:{uid:'u4',stamp:Date.now()-65*60_000},mining:{uid:'u5',stamp:Date.now()-32*60_000}}}:{})}));
+  },working);
   await page.goto('/');
   await page.waitForFunction(()=>(window as GameWindow).__game?.scene.isActive('Title'));
+}
+
+async function startWithReserves(page:Page,working=false) {
+  await loadReserves(page,working);
   await page.evaluate(()=>(window as GameWindow).__game.scene.getScene('Title').scene.start('Story',{chapter:1}) && true);
   await tap(page,'Story','stage-1-1');
   await tap(page,'Story','story-go');
@@ -212,4 +217,56 @@ test('縦の連戦で育成と装備をその場で反映し、次の戦場へ�
   expect(done!.coins).toBeGreaterThan(first!.coins);
   expect(done?.team[1].weapon).toBe('g1');
   expect(errors).toEqual([]);
+});
+
+test('控えの仕事を編成から任せて、交代・呼び戻しができる',async({page})=>{
+  await loadReserves(page);
+  await page.evaluate(()=>(window as GameWindow).__game.scene.getScene('Title').scene.start('Select',{edit:true}) && true);
+  await tap(page,'Select','party-life');
+  await page.locator('[data-assign=fishing]').tap();
+  await expect(page.locator('[data-worker=u1]')).toHaveCount(0);
+  await page.locator('[data-worker=u4]').tap();
+  await page.locator('[data-assign=mining]').tap();
+  await expect(page.locator('[data-worker=u4]')).toBeDisabled();
+  await page.locator('[data-worker=u5]').tap();
+  await expect(page.locator('.fishing')).toContainText('シノ');
+  await expect(page.locator('[data-collect=fishing]')).toBeDisabled();
+  await page.waitForTimeout(400);
+  await page.screenshot({path:'e2e/screenshots/life-wide.png'});
+  await page.locator('[data-assign=mining]').tap();
+  await page.getByRole('button',{name:'呼び戻す'}).tap();
+  await page.getByRole('button',{name:'閉じる'}).tap();
+  await expect(page.locator('#party-life')).toHaveCount(0);
+  expect((await read(page))?.life?.mining.uid).toBeNull();
+  await tap(page,'Select','select-training');
+  await tap(page,'Training','party-life');
+  await expect(page.locator('.fishing')).toContainText('シノ');
+});
+
+test('控えの仕事は縦の戦闘で収穫でき、戦列へ加わると自動で止まる',async({page})=>{
+  await startWithReserves(page,true);
+  await page.setViewportSize({width:390,height:844});
+  await page.locator('#go').tap();
+  await page.locator('[data-tab=life]').tap();
+  await expect(page.locator('.fishing')).toContainText('魚 2/12');
+  await expect(page.locator('.mining')).toContainText('鉱石 1/12');
+  await page.waitForTimeout(400);
+  await page.screenshot({path:'e2e/screenshots/portrait-life.png'});
+  await page.locator('[data-collect=fishing]').tap();
+  await expect(page.locator('[data-collect=fishing]')).toBeDisabled();
+  expect((await read(page))?.materials.book_s).toBe(2);
+  await page.locator('.relay').first().tap();
+  await page.locator('#bench [data-unit=vulcan]').tap();
+  await expect(page.locator('#bench header')).toContainText('仕事から帰還');
+  await page.locator('[data-tab=life]').tap();
+  await page.locator('[data-assign=mining]').tap();
+  await expect(page.locator('[data-worker=u5]')).toHaveCount(0);
+  await page.locator('[data-worker=u6]').tap();
+  await page.locator('[data-collect=mining]').tap();
+  const s=await read(page);
+  expect(s?.materials.stone).toBe(1);
+  expect(s?.life?.mining.uid).toBe('u6');
+  expect(s?.life?.mining.progress).toBeGreaterThan(0);
+  await page.locator('[data-tab=upgrade]').tap();
+  await expect(page.locator('.camp')).toContainText('見習いの書 ×2');
 });

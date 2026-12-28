@@ -685,7 +685,7 @@ export class SelectScene extends Phaser.Scene {
         if (this.modal || this.vsShowing) return true;
         const { y, target } = position(p);
         if (target === null) return from !== null || y < CARD.y || y > CARD.y + CARD.h * 2 + CARD.gapY;
-        if (assignHero(save, u.uid, target)) {
+        if (assignHero(save, u.uid, target, Date.now())) {
           this.slot = target;
           persist();
           this.refresh();
@@ -946,7 +946,7 @@ export class SelectScene extends Phaser.Scene {
       c.add(new NeonButton(this, cx, y + 443, {
         w: 302, h: 70, label: equip ? '交代して装備へ' : `${name}と交代`, size: 22, accent: COLORS.cyan, commitOnUp: true,
         onPress: () => {
-          if (!assignHero(save, uid, i)) return;
+          if (!assignHero(save, uid, i, Date.now())) return;
           persist();
           this.slot = i;
           if (equip) this.gearForHero(uid);
@@ -1065,7 +1065,7 @@ export class SelectScene extends Phaser.Scene {
       accent: COLORS.cyan,
       onPress: () => {
         if (here) return;
-        if (!assignHero(save, uid, this.slot)) return;
+        if (!assignHero(save, uid, this.slot, Date.now())) return;
         persist();
         this.closeModal();
         this.refresh();

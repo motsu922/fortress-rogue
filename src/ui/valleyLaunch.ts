@@ -2,6 +2,8 @@ import type Phaser from 'phaser';
 import { storyRotation } from '../platform/battleOrientation';
 import { chapterOf } from '../data/story';
 import { grantBattle } from './battleRewards';
+import { mountWorkPanel } from './lifePanel';
+import { recallWorker } from '../meta/life';
 import { storyCamp } from './storyCamp';
 import { HERO_LIST, TANKS } from '../data/tanks';
 import { assignHero, slotGearMods } from '../meta/collection';
@@ -73,6 +75,13 @@ export async function launchValley(scene: Phaser.Scene, config: BattleConfig) {
         roster={
           session,stageId:config.story.stageId,
           camp:(panel,hero,refresh)=>storyCamp(panel,session,hero,refresh),
+          life:(panel,active)=>mountWorkPanel(panel,active.map(h=>h.id)),
+          recall:id=>{
+            const u=units.find(t=>t.tank===id);
+            if(!u || !recallWorker(save,u.uid,Date.now())) return false;
+            persist();
+            return true;
+          },
           members:units.map(u=>({id:u.tank,level:unitLevel(u)})),
           build:(id,index)=>{
             const u=units.find(t=>t.tank===id);
@@ -91,7 +100,7 @@ export async function launchValley(scene: Phaser.Scene, config: BattleConfig) {
       if(roster) {
         for(const h of game.heroes) {
           const u=save.units.find(unit=>unit.tank===h.def.id);
-          if(u) assignHero(save,u.uid,h.index);
+          if(u) assignHero(save,u.uid,h.index,Date.now());
         }
         config={...config,team:save.team.map(s=>({tankId:s.tank,pilotId:s.pilot,unitUid:s.unit,gearMods:slotGearMods(save,s)}))};
       }

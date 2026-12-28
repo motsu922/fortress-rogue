@@ -7,7 +7,7 @@
 #world.vertical:not(.started) #bench header span {display:none}
 #world.vertical:not(.started) #bench header::after {content:'連戦中の会話は、あとでマップから読めます';font-size:11px;color:#ffe5b8}
 .vertical #stage::before {content:attr(data-number);color:#f1d29a;letter-spacing:.3px;font-size:13px;margin-right:6px}
-.vertical #bench nav {display:grid;grid-template-columns:repeat(3,1fr) 1.2fr;gap:5px;padding:4px 9px;height:48px;flex:none}
+.vertical #bench nav {display:grid;grid-template-columns:repeat(4,1fr) 1.32fr;gap:5px;padding:4px 9px;height:48px;flex:none}
 .vertical #bench nav button,.vertical .camp button {
   color:#ffebce;border:1px solid #8b715e;border-radius:5px;
   background:linear-gradient(#48334b,#2c213b);font-size:14px;box-shadow:inset 0 0 0 1px #21162b
@@ -16,7 +16,7 @@
   border-color:#f3ca86;background:linear-gradient(#f7d697,#c68c52);color:#30182b;text-shadow:0 1px #ffdba2;font-weight:bold
 }
 .vertical #bench nav [data-tab=chain][aria-pressed=true] {color:#a9ffdf;border-color:#52b9ae;background:linear-gradient(#21454c,#16333d);text-shadow:none}
-.vertical #bench:is([data-view=upgrade],[data-view=gear]) :is(header,.reserves),.vertical #bench[data-view=party] .camp {display:none}
+.vertical #bench:is([data-view=upgrade],[data-view=gear],[data-view=life]) :is(header,.reserves),.vertical #bench[data-view=party] .camp {display:none}
 .vertical #bench,.vertical .camp,.vertical .camp * {touch-action:pan-y}
 .vertical .camp {flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 9px;scrollbar-width:none}
 .vertical .camp strong {display:block;color:#ffe6bb;font-size:13px;line-height:23px;margin:0 3px 4px}

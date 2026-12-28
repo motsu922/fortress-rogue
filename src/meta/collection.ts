@@ -1,5 +1,6 @@
 import { passiveOf } from '../data/passives';
 import { migrateLegacyXp, sanitizeSkills, skillPointsLeft, skillPointsSpent, soulValue } from './progression';
+import { recallWorker, sanitizeLife, type LifeState } from './life';
 import { sanitizeTraining, traineeOf } from './training';
 import type { TrainingState } from './training';
 import { gearSetBonuses, enhanceRefund, enhanceSpent, gearScore, gearSetMods, gearSlot, rollGear, sanitizeGear, sellPrice } from './gear';
@@ -170,6 +171,7 @@ export const STARTER_TEAM: TankId[] = ['storm', 'guardian', 'medic'];
 
 /** プレイヤーの所持状況（シリアライズ可能なプレーンオブジェクト） */
 export interface SaveData {
+  life?: LifeState;
   /** 3台チームの編成 */
   team: TeamSlot[];
   version: 1;
@@ -449,6 +451,7 @@ export function sanitizeSave(raw: unknown): SaveData {
   const run = sanitizeRun(r.run);
   const story = sanitizeStory(r.story);
   const training = sanitizeTraining(r.training, units, story);
+  const life = sanitizeLife(r.life, { units, team });
   for (const member of run?.party ?? []) {
     if (member.unitUid) member.unitUid = aliases.get(member.unitUid) ?? member.unitUid;
   }
@@ -488,6 +491,7 @@ export function sanitizeSave(raw: unknown): SaveData {
     gearRule: GEAR_RULE,
     story,
     ...(training && { training }),
+    ...(life && { life }),
     arena: sanitizeArena(r.arena),
     pvp: sanitizePvp(r.pvp),
     shop: sanitizeShop(r.shop),
@@ -649,10 +653,11 @@ export function inTeam(save: SaveData, uid: string): number {
 }
 
 /** 装備は枠に残し、編成済みの個体なら元の枠と交換する。手動・オートは個体ごとの設定。 */
-export function assignHero(save: SaveData, uid: string, index: number): boolean {
+export function assignHero(save: SaveData, uid: string, index: number, now = 0): boolean {
   const unit = unitById(save, uid);
   const prev = save.team[index];
   if (!unit || !prev || prev.unit === uid) return false;
+  recallWorker(save, uid, now);
   const from = inTeam(save, uid);
   if (from >= 0) save.team[from] = { ...save.team[from], unit: prev.unit, tank: prev.tank };
   save.team[index] = { ...prev, unit: uid, tank: unit.tank };

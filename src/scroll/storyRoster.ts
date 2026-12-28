@@ -7,7 +7,7 @@ import { url } from './assets';
 
 export interface StorySession {
   chain:boolean;
-  tab:'party'|'upgrade'|'gear';
+  tab:'party'|'upgrade'|'gear'|'life';
   slot:number;
   part:import('../data/pilots').GearSlot;
   cleared?:string;
@@ -17,6 +17,8 @@ export interface StoryRoster {
   stageId:string;
   /** 選択中の枠の操作だけを画面に渡す。戦闘ロジックはセーブに触れない。 */
   camp:(panel:HTMLElement,hero:ValleyHero,refresh:()=>void)=>void;
+  recall:(id:TankId)=>boolean;
+  life:(panel:HTMLElement,active:readonly ValleyHero[])=>void;
   members: { id:TankId; level:number }[];
   build:(id:TankId,index:number)=>ValleyHero|undefined;
 }
@@ -52,7 +54,7 @@ export class StoryBench {
     this.hint.setAttribute('aria-live','polite');
     this.camp.className='camp';
     const session=o.roster.session;
-    for(const [key,caption] of [['party','編成'],['upgrade','強化'],['gear','装備'],['chain','連戦']] as const) {
+    for(const [key,caption] of [['party','編成'],['upgrade','強化'],['gear','装備'],['life','生活'],['chain','連戦']] as const) {
       const b=document.createElement('button');
       b.dataset.tab=key;
       b.textContent=caption;
@@ -175,6 +177,7 @@ export class StoryBench {
   slot(i:number) {
     if(this.pending) return;
     const session=this.o.roster.session;
+    if(session.tab==='life') session.tab='party';
     if(session.tab!=='party') {
       session.slot=i;
       this.refresh();
@@ -207,6 +210,16 @@ export class StoryBench {
     }
     this.tray.dataset.view=tab;
     this.camp.replaceChildren();
+    if(tab==='life') {
+      this.slots.forEach((el,i)=>{
+        el.setAttribute('aria-pressed','false');
+        el.setAttribute('aria-label',active[i].name+'と交代');
+        el.textContent='交代';
+        el.classList.remove('waiting');
+      });
+      if(this.o.world.classList.contains('vertical')) this.o.roster.life(this.camp,active);
+      return;
+    }
     if(tab!=='party') {
       this.slots.forEach((el,i)=>{
         el.setAttribute('aria-pressed',String(i===slot));
@@ -236,7 +249,8 @@ export class StoryBench {
       this.from!==undefined?active[this.from].name+'と交代する控えを選択':'タップで選択・上の仲間にドラッグでも交代');
   }
   update(ready:boolean,alive:(i:number)=>boolean) {
-    const party=this.o.roster.session.tab==='party';
+    const {tab}=this.o.roster.session;
+    const party=tab==='party'||tab==='life';
     const empty=this.o.roster.members.length<=this.slots.length;
     this.slots.forEach((btn,i)=>{
       const disabled=this.pending||!ready||(party && (empty||!alive(i)));

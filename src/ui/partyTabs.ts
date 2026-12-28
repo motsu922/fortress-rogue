@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { openLife } from './lifePanel';
 import { COLORS, NeonButton, headerBar, textJP } from './widgets';
 
 /** 編成と訓練は同じ位置で切り替える。出陣準備では表示しない。 */
@@ -16,6 +17,8 @@ export function partyTabs(scene: Phaser.Scene, active: 'Select' | 'Training', ch
         .setName(training ? 'training-select' : 'select-training');
     }
   }
-  textJP(scene, 316, 28, training ? 'アプリを閉じても成長　Lv1から3日でLv30' : 'ドラッグで交代・左右に払って並べ替え',
+  new NeonButton(scene, 374, 28, { w: 134, h: 46, label: '生活', size: 23, accent: COLORS.green, onPress: () => openLife(scene) })
+    .setName('party-life');
+  textJP(scene, 460, 28, training ? 'アプリを閉じても成長　Lv1から3日でLv30' : 'ドラッグで交代・左右で並べ替え',
     17, COLORS.text).setOrigin(0, .5);
 }

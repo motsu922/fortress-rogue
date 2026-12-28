@@ -187,10 +187,11 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
     battle.input({kind:'relay', index, hero, style:orders.styles[hero.id]??'balance'});
     if(battle.heroes[index]===outgoing) { bench.finish('今は交代できません'); return; }
     touch=undefined; bar?.cancel();
+    const recalled=roster?.recall(hero.id);
     party[index]=hero;
     members[index]=card(hero,index);
     setupBar();
-    bench.finish(outgoing.def.name+' → '+hero.name+'　'+(battle.bonus?.name??''));
+    bench.finish(outgoing.def.name+' → '+hero.name+'　'+(recalled?'仕事から帰還':battle.bonus?.name??''));
     sound.sound('select'); haptic('medium');
   }
   const card = (p: ValleyHero, i: number, rival = false) => {
