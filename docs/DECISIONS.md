@@ -6136,3 +6136,11 @@ Windowsで `tools/balance/valleyStory.ts` をRolldownでまとめ、`valleyStory
 ## 775. 縦横切り替えのiOSビルドを修正（2026-12-28）
 
 有輝さん「まとめて送ってTestFlightにビルドして」。ビルド151は署名付きアーカイブの作成時に SceneDelegate.swift の BattleOrientationPlugin が CAPBridgedPlugin に適合せずに停止。Swift の型推論では pluginMethods が [CAPPluginMethod?] になったため、同じファイルの AppleAccountPlugin と同じく [CAPPluginMethod] を明示した。仮の数値や動作の変更はない。直前のローカル検査は npm test と npm run build が成功。Xcode は再度 GitHub Actions で確認する。
+
+## 776. AssetStudioで技の軌跡を計算して着弾に同期（2026-12-28）
+
+有輝さん「AssetStudioによるをすすめて演出強化」。飛行中に別の技が出ると着弾の色が最後の技の色になり、強い一撃も同じ円が出ていた。tools/art/assetstudio_impacts.py で自作した曲線・放電・粒子の定義を [AssetStudioのVFXコンパイラ](https://github.com/ling-kong-ran/AssetStudio/tree/d8ac3b4156aa1acfc694970660915b3126ee3cf1/core_daemon/vfx) で計算。座標と幅をミリメートルに丸め、リボン7種と粒子4種を src/scroll/impactTrails.json に出力（11,867バイト）。コンパイラ本体の組み込みや有料生成はない。
+
+- core/scrollBattle.ts は命中した技の種類・色・IDを最初のダメージに添える。能力値、判定、発生時刻、乱数は変更しない。scroll/skillShow.ts と studioImpacts.ts で実際の命中点と支援技発動地点を地形に合わせて投影。斬撃・扇射・爆発・氷・落雷・開花・花火・隕石・吸収・盾・回復・鼓舞の12種。背景とキャラの間で再生し、警告と数字を手前に保つ。
+- 同種は距離145以内で0.17秒間まとめる。0.8秒で消え、同時に通常5個、低画質2個まで。低画質は粒子も3分の1、視差効果を減らす設定では追加演出を止める。数値は実機確認まで仮。大勢に効いた場合は全員に個別の演出が出るとは限らない。
+- tests/studioImpacts.test.ts で補間、同時数、通常攻撃の除外、命中時の技情報を検査。npm test 855件成功・既存2件スキップ、npm run build 成功。ブラウザで12種の再生、Playwrightで縦画面の実戦と離脱を確認。

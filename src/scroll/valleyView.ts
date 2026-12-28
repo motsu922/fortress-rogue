@@ -266,7 +266,7 @@ export class ValleyView extends MeadowView {
 
   /** 実際のコマの間隔と、目標の間隔（秒）。重い端末では背景を粗くする */
   pace(dt: number, target: number) { this.field?.measure(dt, target); }
-  lighten() { this.field?.lighten(); }
+  lighten() { this.field?.lighten(); this.show.impacts.light=true; }
   /** iPhone は描画面のメモリの合計に上限があり、回収も遅い。戦闘ごとに作った面はすべて幅0にして返す（DECISIONS 768） */
   dispose() {
     this.enemyOutline.dispose(); this.field?.dispose();

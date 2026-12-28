@@ -53,7 +53,8 @@ export interface ValleyRecord {
 }
 
 /** 1発の当たりに付いて回る情報 */
-type Blow = { bright: boolean; head: boolean; skill?: boolean; strong: boolean; by?: number[]; tie?: Tie; tuned?: Hero['fx']['tuned']; tone?: HitTone; bloom: boolean };
+type SkillImpact = { art:ValleySkill; color:string; technique:ValleyMove['w']['id'] };
+type Blow = { impact?:SkillImpact; bright: boolean; head: boolean; skill?: boolean; strong: boolean; by?: number[]; tie?: Tie; tuned?: Hero['fx']['tuned']; tone?: HitTone; bloom: boolean };
 /** 特殊なダメージと回復の種類。数字の色を変える（DECISIONS 755）。ふつうの攻撃には付けない */
 export type HitTone = 'heal' | 'poison' | 'fire' | 'ice' | 'thunder';
 export interface Body extends Point {
@@ -148,7 +149,7 @@ export interface ScrollEvent extends Point {
   skillName?: string;
   linkName?: string; linkCount?: number; helper?: number;
   bossArt?: { pattern: NonNullable<ValleyStage['pattern']>; marks: readonly Point[] };
-  damage?: { target: Hero | Enemy; critical: boolean; skill?: boolean; tone?: HitTone };
+  damage?: { target: Hero | Enemy; critical: boolean; skill?: boolean; tone?: HitTone; impact?:SkillImpact };
   /** 技の効く範囲と、追いかける相手（kind 'launch'） */
   radius?: number; foe?: Enemy;
   /** 技の効果が届く範囲（kind 'launch'。DECISIONS 771） */
@@ -438,7 +439,7 @@ export class ScrollBattle {
       const f = this.enemies[i], lost = before[i] - a.hp;
       if (lost <= 0) return;
       sum += lost; f.hp = a.hp;
-      this.damageEvent(f, lost, o.bright, o.skill, o.tone);
+      this.damageEvent(f, lost, o.bright, o.skill, o.tone, o.impact);
       if (!a.hp) fallen.push(f);
     });
     if (!sum) return;
@@ -667,8 +668,8 @@ export class ScrollBattle {
 
   /** 多段ヒットで、これから入ることが決まっているダメージの累計 */
   booked = 0;
-  damageEvent(target: Hero | Enemy, n: number, critical: boolean, skill?: boolean, tone?: HitTone) {
-    this.events.push({ kind: 'number', n, color: '', ...raised(target, 0), damage: { target, critical, skill, tone } });
+  damageEvent(target: Hero | Enemy, n: number, critical: boolean, skill?: boolean, tone?: HitTone, impact?:SkillImpact) {
+    this.events.push({ kind: 'number', n, color: '', ...raised(target, 0), damage: { target, critical, skill, tone, impact } });
   }
 
   /** 回復した量を緑の数字で出す */
@@ -714,7 +715,9 @@ export class ScrollBattle {
     }
     // 多段ヒット：守りと会心は合計で決め、ダメージだけを分けて入れる（DECISIONS 756）。
     const parts = skill ? splitHits(amount, hitsOf(h.def.id, move.w.id)) : [amount];
-    const o = { bright:crit||head, head, skill:this.energy === undefined ? undefined : skill, strong, by, tie, tuned, tone, bloom:!!move?.w.warhead.bloom };
+    // 技の見た目を着弾に結びつける。飛行中の交代や別の技の割り込みにも影響されない。
+    const impact=skill && move && !basic ? {art:move.art,color:move.color,technique:move.w.id} : undefined;
+    const o = { impact, bright:crit||head, head, skill:this.energy === undefined ? undefined : skill, strong, by, tie, tuned, tone, bloom:!!move?.w.warhead.bloom };
     if (parts.length === 1) { this.deal(e, h, amount, o); return; }
     const before = h.damage, left = Math.max(0, Math.min(e.hp, amount) - parts[0]);
     // 会心の星は、重い最後の1発だけに出す
@@ -722,7 +725,7 @@ export class ScrollBattle {
     parts.slice(1).forEach((n, i) => this.powers.after(MULTI.gap * (i + 1), () => {
       if (!alive(e) || this.state !== 'play' || this.choosing) return;
       this.emit('spark', { x:e.x, depth:e.depth, z:middle(e) }, 60);
-      this.deal(e, h, n, { ...o, bright:o.bright && i === parts.length - 2, tie:undefined, bloom:true });
+      this.deal(e, h, n, { ...o, impact:undefined, bright:o.bright && i === parts.length - 2, tie:undefined, bloom:true });
     }));
     // 吸収など、与えたダメージから決まる効果は、これから入る分も先に数える。対戦は相手の守りを通った割合で見積もる
     this.booked += this.rival ? (h.damage - before) / parts[0] * (amount - parts[0]) : left;
@@ -745,7 +748,7 @@ export class ScrollBattle {
     if (!e.boss && !e.mid) e.knock = h.face * (strong ? 240 : 72);
     this.chain = 2;
     this.best = Math.max(this.best, ++this.combo);
-    this.damageEvent(e, amount, o.bright, o.skill, o.tone);
+    this.damageEvent(e, amount, o.bright, o.skill, o.tone, o.impact);
     if (tie) this.links.touch(tie, h, e, full);
     if (alive(e)) return;
     e.tell = 0;

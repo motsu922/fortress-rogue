@@ -1,5 +1,6 @@
 import type { Enemy, Hero, Point, ScrollBattle, ScrollEvent } from '../core/scrollBattle';
 import type { Area } from '../core/valleyPowers';
+import { StudioImpacts } from './studioImpacts';
 import { ENERGY } from '../data/valleyEnergy';
 import { AREA_INK, drawArea } from './areaMarks';
 
@@ -43,6 +44,7 @@ interface Label { on: Hero | Enemy; text: string; color: string; t: number; row:
 
 /** 技の「溜め→発射→着弾→効果」を、通常攻撃より前に出して見せる（DECISIONS 725）。戦いの結果には触れない。 */
 export class SkillShow {
+  readonly impacts = new StudioImpacts();
   private flights: Flight[] = [];
   private bursts: Burst[] = [];
   private labels: Label[] = [];
@@ -56,9 +58,10 @@ export class SkillShow {
   /** 盾と回復の文字は、技を放った直後だけ（通常攻撃の小さな盾では出さない） */
   private aidUntil = 0;
   constructor(private readonly surface: (p: Point) => Screen) {}
-  reset() { this.flights = []; this.bursts = []; this.labels = []; this.chains = []; this.areas = []; this.seen = new WeakMap(); this.shade = 0; }
+  reset() { this.impacts.reset(); this.flights = []; this.bursts = []; this.labels = []; this.chains = []; this.areas = []; this.seen = new WeakMap(); this.shade = 0; }
 
   receive(events: ScrollEvent[], g?: ScrollBattle) {
+    this.impacts.receive(events);
     for (const e of events) {
       if (e.kind === 'cast' && g?.heroes[e.helper!].charge?.by.length) {
         this.chains = this.chains.filter(c => c.to !== e.helper);
@@ -74,7 +77,7 @@ export class SkillShow {
         else if (['heal', 'shield', 'rally'].includes(e.heroArt ?? '')) this.bursts.push({ at: to, color: this.ink, t: 0, r: e.radius ?? 90, ground: true });
       } else if (e.damage?.skill && e.n) {
         const b = e.damage.target;
-        if (!this.bursts.some(q => q.at === b && q.t < .12)) this.bursts.push({ at: b, color: this.ink, t: 0, r: 'boss' in b && b.boss ? 120 : 74, ground: false });
+        if (!this.bursts.some(q => q.at === b && q.t < .12)) this.bursts.push({ at: b, color: e.damage.impact?.color ?? this.ink, t: 0, r: 'boss' in b && b.boss ? 120 : 74, ground: false });
       }
     }
   }
@@ -135,6 +138,7 @@ export class SkillShow {
       drawArea(c, this.surface, s.area, s.area.r, this.clock, { color: AREA_INK[s.area.tone], alpha: min(1, max(0, (1 - u) / .5)), quiet: s.area.r > 400 });
     }
     this.areas = this.areas.filter(s => s.t < s.wait + AREA_SEC);
+    this.impacts.draw(c,this.surface,dt);
     for (const h of busy) this.aims(c, g, h);
     // 着弾する所を先に見せる
     for (const f of this.flights) {
