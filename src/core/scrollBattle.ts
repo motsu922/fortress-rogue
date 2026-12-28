@@ -39,6 +39,8 @@ type ValleyInput =
   | { kind:'style'; index:number; style:BattleStyle }
   | { kind:'order'; index:number; slot:number; at?:Point; target?:SkillTarget }
   | { kind:'skillAuto'; on:boolean }
+  | { kind:'develop'; index:number; hero:ValleyHero }
+  | { kind:'relay'; index:number; hero:ValleyHero; style:BattleStyle }
   /** 共有エネルギーの戦闘にする（始まりに1回） */
   | { kind:'energy' }
   | { kind:'skill'; at?:Point; slot?:number }
@@ -105,7 +107,7 @@ export interface Enemy extends Body {
   mid?: MidState;
   /** 何番目の地点の敵か。waiting の間は、まだ戦場にいない（DECISIONS 742） */
   area: number; waiting: boolean;
-  id: Foe; killer?: number; boss: boolean; awake: boolean; knock: number; tell: number; aim: Point;
+  id: Foe; killer?: number; killerHero?: ValleyHero['id']; boss: boolean; awake: boolean; knock: number; tell: number; aim: Point;
   /** 空を飛ぶ高さ（飛ばない敵は0） */
   air: number;
   /** 突進の予告と突進中の残り時間、向き、当てた英雄（ビット） */
@@ -120,6 +122,7 @@ export interface Downed { sprite: string; how: 'melee' | 'rush' | 'lob' | 'shot'
 /** 敵の山なりの投げ弾。着弾円を予告し、越えた岩に関係なく落ちる。 */
 export interface Lob { from: Point & { depth: number }; to: Point & { depth: number }; time: number; duration: number; power: number; radius: number; kind: 'stone' | 'bomb'; by: string; source?: Enemy }
 export interface Shot extends Point {
+  releasedBy?: Hero;
   source?:Enemy; bounced?:number; gated?:boolean; limited?: boolean; flight?: Flight;
   vx: number; vz: number; vd: number; depth: number; owner: number; power: number; time: number;
   kind: 'arrow' | 'bolt' | 'wind' | 'stone' | 'bomb' | 'bullet'; hit: Enemy[];
@@ -154,10 +157,16 @@ export interface ScrollEvent extends Point {
   /** 倒れた英雄と原因（kind 'down'） */
   down?: { hero: number; by: Downed };
 }
-interface Impact extends Point { delay: number; owner: number; power: number; radius: number; orb?: DrawnAttack; flight?: Flight; tracking?: { target:Enemy; x:number; depth:number } }
+interface Impact extends Point { releasedBy?: Hero; delay: number; owner: number; power: number; radius: number; orb?: DrawnAttack; flight?: Flight; tracking?: { target:Enemy; x:number; depth:number } }
 export const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const body = (x: number, z: number, hp: number, face: number): Body => ({
   x, z, depth: 0, hp, maxHp: hp, face, walking: false, hit: 0, swing: 0, casting: false, cooldown: .2, dead: 0,
+});
+const fighter = (p:ValleyHero, index:number):Hero => ({
+  fx:heroState(),form:false,wait:[],dashTime:0,style:'balance' as BattleStyle,gained:0, saved:0, castSlot:0,
+  ...body(386 - 114 * index, 0, p.hp, 1), index, def:p, vz:0, grounded:true, skill:index*1.4,
+  damage:0, links:0, chainDamage:0, encore:false, recover:0, mvx:0, mvd:0, hurt:0, kills:0, healed:0, prevented:0, shield:0, buff:0,
+  evade:0, dash:0, skills:0, dashX:0, dashDepth:0,
 });
 const middle = (e: Enemy) => e.z + e.air + e.stats.radius;
 const gap = (a: Point, b: Point) => (a.depth ?? 0) - (b.depth ?? 0);
@@ -272,7 +281,50 @@ export class ScrollBattle {
   perk = -1;
   choosing = 0;
   /** 3人のタイプで決まる編成ボーナス（DECISIONS 764） */
-  readonly bonus?: PartyBonus;
+  bonus?: PartyBonus;
+  /** 交代前に放った弾や設置した場からのダメージは、前の本人の戦績に残す。 */
+  readonly relieved: { hero:Hero; seconds:number; hp:number }[] = [];
+  private readonly joined = [0,0,0];
+  activeTime(h:Hero) { return Math.max(0,this.time-this.joined[h.index]); }
+
+  /** 装備・育成の変更。行動中の状態、戦績、倒れた仲間や消費済みの効果はそのまま。 */
+  private develop(index:number, def:ValleyHero) {
+    const h=this.heroes[index];
+    if(!this.valley || this.rival || !this.stage?.roster?.includes(def.id) || !def.kit || this.state!=='play'
+      || this.choosing || !h || h.def.id!==def.id || h.charge || def.hp<=0) return;
+    if(h.hp>0) h.hp=Math.max(1,Math.floor(h.hp*def.hp/h.maxHp));
+    h.maxHp=def.hp;
+    h.def=def;
+  }
+
+  private relay(index:number, def:ValleyHero, style:BattleStyle) {
+    const old=this.heroes[index];
+    if(!this.valley || this.rival || !this.stage?.roster?.includes(def.id) || !def.kit || this.energy===undefined ||
+       this.state!=='play' || this.choosing || !old?.hp || old.charge || this.heroes.some(h=>h.def.id===def.id)) return;
+    const next=fighter(def,index);
+    next.style=style;
+    next.x=old.x; next.depth=old.depth; next.z=old.z; next.face=old.face;
+    next.hp=Math.max(1,Math.floor(next.maxHp*old.hp/old.maxHp));
+    next.skill=0; next.wait=def.kit.moves.slice(1).map(()=>0);
+    next.cooldown=old.cooldown; next.dash=old.dash; next.recover=old.recover;
+    // 同じ仲間を戻しても1戦1回の復活や踏みとどまりは戻さない。
+    const prev=this.relieved.slice().reverse().find(s=>s.hero.def.id===def.id)?.hero;
+    if(prev) { next.fx.prayed=prev.fx.prayed; next.fx.endured=prev.fx.endured; next.fx.saved=prev.fx.saved; }
+    for(const s of this.shots) if(s.owner===index) s.releasedBy??=old;
+    for(const s of this.impacts) if(s.owner===index) s.releasedBy??=old;
+    this.relieved.push({hero:old,seconds:this.activeTime(old),hp:old.hp});
+    this.joined[index]=this.time;
+    // 予告を見て交代しても、敵の追尾や発動そのものは消えない。
+    if(this.omens.now?.target===old) this.omens.now.target=next;
+    if(this.mids.now?.target===old) this.mids.now.target=next;
+    // 直前の連携や勝利後の会話を、入ってきた別の仲間の手柄にしない。
+    if(this.tied?.by.includes(index)) this.tied=undefined;
+    for(const [key,t] of this.thanks) if(t.from===index || t.to===index) this.thanks.delete(key);
+    old.hp=0;
+    this.heroes[index]=next;
+    this.bonus=partyBonus(this.heroes.map(h=>h.def.id));
+    this.emit('holy',raised(next,34),108,next.def.color,undefined,'heal');
+  }
   state: 'play' | 'won' | 'lost' = 'play';
   get hero() { return this.heroes[this.selected]; }
   get bossName() { return this.stage?.bossName ?? GATES[Math.min(this.gate,1)].name; }
@@ -293,12 +345,7 @@ export class ScrollBattle {
       ...makeValleyHero(effectiveTankDef(p.id)),hp:p.hp,color:p.color,
     })) : PARTY);
     this.bonus = stage && !stage.rivals ? partyBonus(party.map(p => p.id)) : undefined;
-    this.heroes = party.map((p, index) => ({
-      fx:heroState(),form:false,wait:[],dashTime:0,style:'balance' as BattleStyle,gained:0, saved:0, castSlot:0,
-      ...body(386 - 114 * index, 0, p.hp, 1), index, def:p, vz:0, grounded:true, skill:index*1.4,
-      damage:0, links:0, chainDamage:0, encore:false, recover:0, mvx:0, mvd:0, hurt:0, kills:0, healed:0, prevented:0, shield:0, buff:0,
-      evade:0, dash:0, skills:0, dashX:0, dashDepth:0,
-    }));
+    this.heroes = party.map(fighter);
     // 遠征：前の戦闘の残りHPから始める（DECISIONS 716）
     for (const h of this.heroes) if (h.def.startHp !== undefined) h.hp = Math.max(1, Math.round(h.maxHp * h.def.startHp));
     this.route = stage ? { ledges:[], foes:stage.rivals ? stage.rivals.map((h, i) => standIn(h, i)) : stage.foes } : meadowRoute();
@@ -473,6 +520,8 @@ export class ScrollBattle {
       case 'skill': this.manualNow = true; this.skill(this.hero,action.at,action.slot); this.manualNow = false; break;
       case 'hold': this.holding = this.valley && this.heroes[action.index]?.hp ? action.index : -1; break;
       case 'style': { const h=this.heroes[action.index]; if (h) h.style = action.style; break; }
+      case 'develop': this.develop(action.index,action.hero); break;
+      case 'relay': this.relay(action.index,action.hero,action.style); break;
       case 'energy':
         if (this.energy !== undefined) break;
         this.energy = ENERGY.start + (this.bonus?.start ?? 0);
@@ -702,7 +751,7 @@ export class ScrollBattle {
     e.tell = 0;
     this.powers.slain(e,h);
     if (tuned) this.quirk(this.heroes[tuned.by], QUIRK.mod.gain);
-    e.killer = h.index;
+    e.killer = h.index; e.killerHero=h.def.id;
     this.kills++; h.kills++;
     if (this.stage) {
       if (e.boss) { this.warning=0; this.boss=undefined; }
@@ -780,13 +829,14 @@ export class ScrollBattle {
     }
   }
 
-  fire(from: Point, to: Point, owner: number, kind: Shot['kind'], power: number, speed: number, duration?: number, move?:ValleyMove) {
+  fire(from: Point, to: Point, owner: number, kind: Shot['kind'], power: number, speed: number, duration?: number, move?:ValleyMove, shooter?:Hero) {
     const dx = to.x - from.x, dz = to.z - from.z;
     const dd = gap(to, from);
     const f = speed / (Math.hypot(dx, dz, dd) || 1);
     // 連鎖は手動の一撃と手動の技だけ（DECISIONS 717）。オートの弾にも技の効果は付く。
-    const flight=this.valley && owner>=0 ? this.links.flight(this.heroes[owner],from,power,move?.w.warhead.blastRadius??(kind==='bolt'?76:0),move) : undefined;
+    const flight=this.valley && owner>=0 ? this.links.flight(shooter??this.heroes[owner],from,power,move?.w.warhead.blastRadius??(kind==='bolt'?76:0),move) : undefined;
     const shot:Shot={ ...from, flight, depth: from.depth ?? 0, vx: dx * f, vz: dz * f, vd: dd * f, owner, kind, time: duration ?? 1.28, limited: duration !== undefined, power, hit: [] };
+    if(shooter && shooter!==this.heroes[owner]) shot.releasedBy=shooter;
     this.shots.push(shot);
     return shot;
   }
@@ -1641,7 +1691,7 @@ export class ScrollBattle {
         // 直進の弾は空を飛ぶ敵にも届く（高さは地面の敵と同じに見る）。
         const height = this.valley ? e.z + r : middle(e);
         if (distance(e, s) > reach || Math.abs(height - s.z) > reach) continue;
-        const h = this.heroes[s.owner];
+        const h = s.releasedBy ?? this.heroes[s.owner];
         this.wake(e);
         // 直進の弾が来た側（盾持ちの正面判定）。
         if (s.kind !== 'bomb' && s.kind !== 'stone') this.guardFrom = s.x - Math.sign(s.vx || 1) * 12;
@@ -1738,13 +1788,13 @@ export class ScrollBattle {
       this.impacts.splice(i, 1);
       if(s.orb) s.z=0; // 着弾後は地表からの相対座標
       if(s.orb && s.flight && (s.flight.by.length || s.flight.move)) {
-        this.links.landOrb(s.flight,this.heroes[s.owner],s);
+        this.links.landOrb(s.flight,s.releasedBy??this.heroes[s.owner],s);
         if(this.choosing || this.state!=='play') return;
         continue;
       }
       if (s.orb) this.emit('magic',s,s.radius*2);
       else this.emit('meteor', { x: s.x, depth: s.depth, z: Math.max(0, s.z - 60) }, 304);
-      this.area(s, s.radius, this.heroes[s.owner], s.power, !s.orb || (!s.orb.auto && s.orb.strength > .6), undefined, true);
+      this.area(s, s.radius, s.releasedBy??this.heroes[s.owner], s.power, !s.orb || (!s.orb.auto && s.orb.strength > .6), undefined, true);
       if (this.choosing || this.state !== 'play') return;
     }
   }

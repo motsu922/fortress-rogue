@@ -28,11 +28,45 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 }
 
 final class GameViewController: CAPBridgeViewController {
+    var playingStory = false
+    override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
+        playingStory ? .allButUpsideDown : .landscape
+    }
+
     override func capacitorDidLoad() {
         super.capacitorDidLoad()
         bridge?.registerPluginInstance(GameAudioPlugin())
         bridge?.registerPluginInstance(AppleAccountPlugin())
         bridge?.registerPluginInstance(ThermalMonitorPlugin())
+        bridge?.registerPluginInstance(BattleOrientationPlugin())
+    }
+}
+
+// 戦闘中は縦・横どちらでも操作できる。終了・途中離脱時は横のリザルトや編成へ戻す。
+@objc(BattleOrientationPlugin)
+public final class BattleOrientationPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "BattleOrientationPlugin"
+    public let jsName = "BattleOrientation"
+    public let pluginMethods = [CAPPluginMethod(name: "story", returnType: CAPPluginReturnPromise)]
+
+    @objc func story(_ call: CAPPluginCall) {
+        let enabled = call.getBool("enabled") ?? false
+        DispatchQueue.main.async {
+            guard let game = self.bridge?.viewController as? GameViewController else {
+                call.reject("画面を切り替えられません")
+                return
+            }
+            game.playingStory = enabled
+            if #available(iOS 16.0, *) {
+                game.setNeedsUpdateOfSupportedInterfaceOrientations()
+                if !enabled {
+                    game.view.window?.windowScene?.requestGeometryUpdate(.iOS(interfaceOrientations: .landscape))
+                }
+            } else {
+                UIViewController.attemptRotationToDeviceOrientation()
+            }
+            call.resolve()
+        }
     }
 }
 

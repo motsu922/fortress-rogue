@@ -60,6 +60,18 @@ export async function loadMeadow(stage?: ValleyStage, valley = !!stage) {
 }
 export type MeadowArt = Awaited<ReturnType<typeof loadMeadow>>;
 
+/** 交代を選んだ仲間の分だけ追加で読む。背景と共通の素材は読み直さない。 */
+export async function loadRelief(art:MeadowArt,stage:ValleyStage,hero:ValleyStage['party'][number]) {
+  const files=sources(art.manifest,{...stage,party:[hero],foes:[]});
+  const decoded=await Promise.all(Object.entries(files).filter(([key])=>!art.images[key]).map(async ([key,path])=>{
+    const image=new Image();
+    image.src=url(path);
+    await image.decode();
+    return [key,image] as const;
+  }));
+  for(const [key,image] of decoded) art.images[key]=image;
+}
+
 // スマホの同時再生数を制限。同じ音の連打で再生中の音を毎フレーム巻き戻さない。
 export class MeadowSound {
   enabled = true;

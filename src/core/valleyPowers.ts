@@ -796,7 +796,7 @@ export class ValleyPowers extends ValleyEffects {
         const aim={x:from.x+Math.cos(dir)*length,depth:from.depth+Math.sin(dir)*length,z:to.z};
         const s=this.g.fire(from,aim,h.index,kind(h)==='orb'?'bolt':kind(h)==='bullet'?'bullet':'arrow',
           w.split?power*w.split.child.damage/(w.warhead.damage||1):power,
-          duration?length/duration:kind(h)==='orb'?590:790,duration,m);
+          duration?length/duration:kind(h)==='orb'?590:790,duration,m,h);
         if(s.flight && ammo) this.g.links.modify(s.flight,ammo);
         if(j===0) this.g.emit('spark',from,63,m.color,undefined,m.art);
       };
@@ -869,7 +869,9 @@ export class ValleyPowers extends ValleyEffects {
         const flight=this.g.links.flight(h,from,power,draw.radius+w.warhead.blastRadius*.25+(d.id==='storm' ? d.shotHitPad??0 : 0),m);
         if(ammo) this.g.links.modify(flight,ammo);
         const tracking=target && draw.auto && d.homing && flight.homing ? {target,x:orb.to.x,depth:orb.to.depth} : undefined;
-        const launch=()=>this.g.impacts.push({...orb.to,owner:h.index,delay:orb.duration,power,radius:orb.radius,orb,flight,tracking});
+        // 連射の2発目以降は交代後に飛び出すことがある。
+        const launch=()=>this.g.impacts.push({...orb.to,owner:h.index,delay:orb.duration,power,radius:orb.radius,orb,flight,tracking,
+          releasedBy:this.g.heroes[h.index]===h?undefined:h});
         if(j && w.volley?.gap) this.later(j*w.volley.gap,launch); else launch();
       }
     } else this.projectiles(h,m,from,to,power,draw?.duration);

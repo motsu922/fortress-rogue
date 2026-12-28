@@ -1,46 +1,34 @@
+import { grantBattle, type BattleReport } from './battleRewards';
 import { modeOpen, clearMessage } from '../meta/modeUnlock';
-import { syncTraining } from '../platform/trainingClock';
 import { pauseCoveredBackdrop } from './menuBg';
 import { combatantName, matchOpponent, showMatchStats } from './matchStats';
-import { showVictory, victoryOrder } from './victoryShowcase';
-import { battleXp, giveXp, unitLevel, maxLevel, xpForLevel } from '../meta/progression';
-import { equipGear, equippedBy, gearById, slotEquip, unitById } from '../meta/collection';
+import { showVictory } from './victoryShowcase';
 import { GEAR_SLOT_LABEL, PILOTS } from '../data/pilots';
 import { gearPreview, STAT_NAMES } from './gearPreview';
 import type { SelectLaunch } from './SelectScene';
 import { TANKS } from '../data/tanks';
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
-import { PLAYER_TEAM } from '../core/types';
-import type { ResultBattle as Battle } from '../core/battleResult';
 import { launchValley } from './valleyLaunch';
-import { battleReward } from '../meta/rewards';
-import { judgeStars, recordStory } from '../meta/story';
 import { noteDaily } from '../meta/daily';
-import { ARENA, gateReady, rankIndex, rankOf, recordArena, recordGate } from '../meta/arena';
+import { ARENA, gateReady, rankIndex, rankOf } from '../meta/arena';
 import { rankEmblem } from './rankEmblem';
-import { playerName } from '../meta/pvp';
-import { pvpBackend } from '../net/pvpBackend';
 import { rewardText } from './rewardRow';
-import { recordEvent } from '../meta/events';
-import { dailyEventLeft, recordDailyEvent } from '../meta/dailyEvents';
+import { dailyEventLeft } from '../meta/dailyEvents';
 import { DAILY_EVENTS, DAILY_EVENT_TIERS } from '../data/dailyEvents';
 import { EVENT_TIERS } from '../data/events';
 import { CURRENCY_COLOR, currencyIcon } from './currency';
 import { persist, save } from '../meta/store';
-import type { BattleConfig } from './services';
 import { COLORS, NeonButton, drawCard, drawRibbon, openModal, panel, sparkles, textJP, fadeIn } from './widgets';
 import { FX_ATLAS, PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
 import { blend } from '../rendering/blend';
-import { claimDrops, DROP_COLOR } from '../meta/drops';
-import type { GearDrop } from '../meta/drops';
+import { DROP_COLOR } from '../meta/drops';
 import { gearLv, gearRarity, gearSlot, mainText, optText, plusLabel, uniqueInactive } from '../meta/gear';
 import type { GearItem } from '../meta/gear';
 import { GEAR_MAIN } from '../data/gear';
 import { gearKeyActive } from '../combat/loadout';
 import { gearIcon } from './gearIcon';
-import { battleMaterials } from '../meta/enhance';
-import { addMaterials } from '../meta/collection';
+import { equipGear, equippedBy, gearById, slotEquip } from '../meta/collection';
 import { MATERIALS } from '../data/materials';
 import { settings } from './settings';
 import { storyStage } from '../data/story';
@@ -50,11 +38,11 @@ import { monetizeProvider } from '../platform/monetize';
 import { adDoubleLeft, claimAdDouble, todayKey } from '../meta/shop';
 
 export class ResultScene extends Phaser.Scene {
-  private data0!: { config: BattleConfig; battle: Battle; durationMs: number; drops?: GearDrop[] };
+  private data0!: BattleReport;
   constructor() {
     super('Result');
   }
-  init(data: { config: BattleConfig; battle: Battle; durationMs: number; drops?: GearDrop[] }) {
+  init(data: BattleReport) {
     this.data0 = data;
   }
   private lvSound = false;
@@ -63,7 +51,7 @@ export class ResultScene extends Phaser.Scene {
     this.lvSound = false;
     this.comparing = false;
     fadeIn(this);
-    const result = this.grantRewards();
+    const result = grantBattle(this.data0);
     const { battle, config } = this.data0;
     const opponent = matchOpponent(config, battle);
     const statsButton = (intro: boolean) => {
@@ -103,81 +91,7 @@ export class ResultScene extends Phaser.Scene {
   }
 
   // 勝利画面を開いた時点で保存。演出のスキップや装備の比較で二重に受け取らない。
-  private grantRewards() {
-    const { battle, config } = this.data0;
-    const win = battle.result === 'victory';
-    // チーム全体の戦績を合算
-    const team = battle.tanks.filter((t) => t.team === PLAYER_TEAM);
-    const s = team.reduce(
-      (acc, t) => {
-        for (const k of Object.keys(acc) as (keyof typeof acc)[]) acc[k] += t.stats[k];
-        return acc;
-      },
-      { damageDealt: 0, damageTaken: 0, kills: 0, links: 0 },
-    );
-    // 報酬（AI対戦のみ・自動観戦モードは対象外）
-    const auto = typeof location !== 'undefined' && new URLSearchParams(location.search).get('auto') === '1';
-    const live = !auto;
-    // 経験値（自動観戦は除く）。戦闘に出た仲間全員に、勝敗と本人の撃破数で
-    const xpOf = new Map<number, { amount: number; from: number; level: number; progress: number; max: boolean }>();
-    if (live) {
-      syncTraining();
-      // 味方は編成の順に並ぶ：同じ順の個体へ経験値
-      team.forEach((t, i) => {
-        const m = config.team[i];
-        const u = unitById(save, m?.unitUid) ?? save.units.find((x) => x.tank === t.defId);
-        if (!u) return;
-        const amount = battleXp(win, t.stats.kills);
-        const oldXp = u.xp;
-        const from = unitLevel(u);
-        giveXp(u, amount);
-        const level = unitLevel(u);
-        const max = level >= maxLevel(u);
-        const progress = max ? 1 : (u.xp - xpForLevel(level)) / (xpForLevel(level + 1) - xpForLevel(level));
-        xpOf.set(t.id, { amount: u.xp - oldXp, from, level, progress, max });
-      });
-    }
-    const reward = live ? battleReward(win, config.difficulty, config.enemyCount, s) : 0;
-    if (reward > 0) save.coins += reward;
-    // ダイヤ（召喚の通貨）：ストーリーは初めてのクリア・★3、対戦は勝利（ランクで増える）
-    const story = live && config.story ? judgeStars(config.story.stageId, { win, allAlive: team.every((t) => t.alive), valley: battle.valley }) : null;
-    const storyRec = story && config.story ? recordStory(save, config.story.stageId, story.stars) : null;
-    const arenaRec = live && config.arena ? (config.arena.gate !== undefined ? recordGate(save, win) : recordArena(save, config.arena.tier, win)) : null;
-    // プレイヤーの守りに挑んだ結果を、相手の守りの記録に残す（DECISIONS 352）
-    const defUid = config.arena?.uid;
-    if (live && defUid) void pvpBackend()?.reportAttack(defUid, playerName(save), win).catch(() => undefined);
-    const eventRec = live && config.event ? recordEvent(save, config.event.week, config.event.tier, win, undefined, config.event.limited) : null;
-    // 日替わりの収集イベント：勝てば満額、負けても倒した割合だけ（入場の回数を払った戦闘だけ。DECISIONS 470）
-    const daily = live ? config.dailyEvent : undefined;
-    const foes = battle.tanks.filter(t => t.team !== PLAYER_TEAM);
-    const dailyKills = daily ? { killed: foes.filter(t => !t.alive).length, total: foes.length } : null;
-    const dailyRec = daily?.paid && dailyKills ? recordDailyEvent(save, daily.kind, daily.tier, win, dailyKills.killed, dailyKills.total) : null;
-    const gems = storyRec ? storyRec.gems : arenaRec ? arenaRec.gems : eventRec ? (eventRec.reward?.gems ?? 0) + (eventRec.bonus?.gems ?? 0) : 0;
-    // 勝った数（遠征の戦闘も数える。タイトルの道しるべに使う）
-    if (live && win) {
-      save.battlesWon++;
-      noteDaily(save, 'win');
-    }
-    // 強化の素材（書・強化石・輝石）：自動観戦は無し。勝つと多く、強敵・ボスで増える
-    const mats =
-      live
-        ? battleMaterials(config.seed ?? 0, { win, difficulty: config.difficulty, storyId: config.story?.stageId, kills: s.kills, elite: !!config.arena, boss: !!config.boss || !!(config.story && storyStage(config.story.stageId)?.boss) })
-        : {};
-    if (Object.keys(mats).length) addMaterials(save, mats);
-    const drops = this.data0.drops ?? [];
-    const items = drops.length ? claimDrops(save, config.seed ?? 0, drops) : [];
-    if (live || items.length) persist();
-    const performance = battle.contrib.performance(team.map(t => t.id));
-    const displayTeam = win ? victoryOrder(performance).map(id => battle.tanks[id]) : team;
-    (window as unknown as { __result?: unknown }).__result = {
-      result: battle.result, stats: s, performance, reward, gems, materials: mats,
-      story, arena: arenaRec,
-      event: eventRec, dailyEvent: dailyRec, dailyKills, record: battle.record(),
-    };
-    return { win, team, displayTeam, s, xpOf, reward, live, story, storyRec, arenaRec, eventRec, daily, dailyKills, dailyRec, gems, mats, items, performance };
-  }
-
-  private showRewards(result: ReturnType<ResultScene['grantRewards']>) {
+  private showRewards(result: ReturnType<typeof grantBattle>) {
     const { battle, config } = this.data0;
     const { win, displayTeam, s, xpOf, reward, live, story, storyRec, arenaRec, eventRec, daily, dailyKills, dailyRec, gems, mats, items } = result;
     const color = COLORS.red;

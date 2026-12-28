@@ -8,13 +8,13 @@ export interface ResultBattle {
   tanks: ResultUnit[];
   contrib: { performance(ids: number[]): PerformanceRow[] };
   record(): unknown;
-  valley: { seconds: number; goal: number; kills: number; skills: number[] };
+  valley: { seconds: number; goal: number; kills: number; skills: number[]; participation?: number[] };
 }
 
 export function valleyResult(g: ScrollBattle): ResultBattle {
   if (!g.stage || g.state === 'play') throw new Error('未決着の戦闘です');
   const { seed, goal, name } = g.stage;
-  const valley = { seconds:g.time, goal, kills:g.kills, skills:g.heroes.map(h=>h.skills) };
+  const valley:ResultBattle['valley'] = { seconds:g.time, goal, kills:g.kills, skills:g.heroes.map(h=>h.skills) };
   // 対戦なら相手の3人も続けて並べる（番号は配列の順）
   const all = [g,...(g.rival ? [g.rival] : [])].flatMap((side,team)=>side.heroes.map(h=>({ side,h,team,id:team*g.heroes.length+h.index })));
   const tanks = all.map(({ side,h,team,id })=>({
@@ -27,6 +27,26 @@ export function valleyResult(g: ScrollBattle): ResultBattle {
   const rows = all.map(({ h,id })=>({
     id, dealt:h.damage, prevented:h.prevented, chain:h.chainDamage, healed:h.healed, mvp:false,
   }));
+  // 最後の3人を先頭に保つ。交代を往復しても同じ英雄は1行にまとめる。
+  if(g.relieved.length) {
+    const seconds=g.heroes.map(h=>g.activeTime(h));
+    for(const {hero:h,seconds:duration,hp} of g.relieved) {
+      let id=tanks.findIndex(t=>t.defId===h.def.id);
+      if(id<0) {
+        id=tanks.length;
+        tanks.push({id,defId:h.def.id,team:0,alive:true,hp,maxHp:h.maxHp,
+          stats:{damageDealt:0,damageTaken:0,links:0,kills:0}});
+        rows.push({id,dealt:0,prevented:0,chain:0,healed:0,mvp:false});
+        seconds.push(0); valley.skills.push(0);
+      }
+      seconds[id]+=duration; valley.skills[id]+=h.skills;
+      const s=tanks[id].stats, row=rows[id];
+      s.damageDealt+=h.damage; s.damageTaken+=h.hurt; s.links+=h.links;
+      row.dealt+=h.damage; row.prevented+=h.prevented; row.chain+=h.chainDamage; row.healed+=h.healed;
+    }
+    for(const t of tanks) t.stats.kills=g.enemies.filter(e=>e.rewardIndex!==undefined && e.killerHero===t.defId).length;
+    valley.participation=seconds.map(t=>g.time>0?t/g.time:0);
+  }
   const replay = g.record();
   const result: ResultBattle['result'] = g.state==='won' ? 'victory' : 'defeat';
   return {

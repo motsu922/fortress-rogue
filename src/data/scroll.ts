@@ -34,6 +34,8 @@ export interface ValleyStage {
   name: string; party: ValleyHero[]; foes: Spawn[]; seed: number; goal: number; end: number;
   /** 対戦の相手チーム。あれば foes は使わず、両チームが自分の判断で戦う（DECISIONS 751） */
   rivals?: ValleyHero[];
+  /** ストーリーの出陣時に所持している仲間。実効性能は交代時に枠の装備を反映して記録。 */
+  roster?: TankId[];
   bossName?: string; warning?: string; pattern?: (typeof BOSS_ARTS)[string]['pattern']; tint: string;
   /** 連続した地形の断面（DECISIONS 720）。未指定なら平地 */
   terrain?: ValleyTerrain;

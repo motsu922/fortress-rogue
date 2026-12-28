@@ -1,5 +1,7 @@
+import type { StoryRoster } from './storyRoster';
 import html from '../../scroll.html?raw';
 import css from './meadow.css?inline';
+import portraitCss from './storyPortrait.css?inline';
 import type { LootOf } from './lootShow';
 import { audio } from '../audio/audio';
 import { saveSettings, settings } from '../ui/settings';
@@ -23,14 +25,14 @@ function orderMemory(): OrderMemory {
 }
 
 /** 戦闘中だけ別の描画面を載せる。体験版と途中離脱は結果を渡さない。 */
-export function playValley(stage?: ValleyStage, backLabel = 'ホームへ', loot?: LootOf): Promise<ScrollBattle | undefined> {
+export function playValley(stage?: ValleyStage, backLabel = 'ホームへ', loot?: LootOf, roster?: StoryRoster): Promise<ScrollBattle | undefined> {
   const host = document.createElement('div');
   host.id = 'valley-trial';
   const root = host.attachShadow({ mode: 'open' });
   const page = new DOMParser().parseFromString(html, 'text/html');
   page.body.querySelector('script')?.remove();
   const style = document.createElement('style');
-  style.textContent = css;
+  style.textContent = css + (roster ? portraitCss : '');
   const back = document.createElement('button');
   back.id = 'trial-back';
   back.textContent = '‹ '+backLabel;
@@ -50,7 +52,7 @@ export function playValley(stage?: ValleyStage, backLabel = 'ホームへ', loot
     const home = () => close();
     back.onclick = home;
     void mountMeadow({
-      root, home, valley: true, orders: orderMemory(), signal: controller.signal, stage, loot, backLabel, finish: stage ? close : undefined,
+      root, home, valley: true, orders: orderMemory(), signal: controller.signal, stage, loot, roster, backLabel, finish: stage ? close : undefined,
       fps: () => battleDetail().cap || 60, light: settings.quality === 'low',
       // アプリでは既存の音量設定と iPhone の再生経路をそのまま使う。
       sound: {
