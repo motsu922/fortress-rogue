@@ -1,7 +1,7 @@
 import {
   AdditiveBlending, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide,
   DynamicDrawUsage, Euler, Float32BufferAttribute, IcosahedronGeometry, InstancedMesh, Material,
-  MeshBasicMaterial, MeshPhongMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, Scene, Vector3,
+  MeshBasicMaterial, MeshPhongMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, Vector3,
 } from 'three';
 import {Rng} from '../core/rng';
 
@@ -16,7 +16,7 @@ const tint=new Color();
 // 形状ごとに1回だけ送る。上限に達したら余分な火花だけを間引く。
 export class Batch {
   private mesh:InstancedMesh;
-  constructor(scene:Scene,shape:BufferGeometry,material:Material,order:number,private limit:number) {
+  constructor(scene:Object3D,shape:BufferGeometry,material:Material,order:number,private limit:number) {
     const m=this.mesh=new InstancedMesh(shape,material,limit);
     m.frustumCulled=false;m.renderOrder=order;
     m.instanceMatrix.setUsage(DynamicDrawUsage);
@@ -103,7 +103,7 @@ function petal() {
   return shape;
 }
 
-export function particleBatches(scene:Scene) {
+export function particleBatches(scene:Object3D) {
   const glow=new MeshBasicMaterial({transparent:true,blending:AdditiveBlending,depthWrite:false});
   const lit=new MeshStandardMaterial({transparent:true,vertexColors:true,flatShading:true,metalness:.21,roughness:.72});
   const facets=new MeshPhongMaterial({transparent:true,vertexColors:true,flatShading:true,shininess:38,specular:0xd9f5ff});

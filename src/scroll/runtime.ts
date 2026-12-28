@@ -125,7 +125,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
   }
   const developments=new Set<number>();
   const bench=roster && stage?.roster && !duel ? new StoryBench({
-    world, roster, active:()=>party,
+    world, roster, active:()=>party,source:view instanceof ValleyView?view.camp:undefined,
     applyLife:(buffs,message)=>{
       if(!playing()) return;
       battle.input({kind:'life',buffs});

@@ -1,3 +1,4 @@
+import { AREAS } from '../data/life';
 import { STORY_STAGES } from '../data/story';
 import type { SaveData } from './collection';
 
@@ -19,5 +20,7 @@ export function modeHint(name: ModeName) {
 
 export function clearMessage(stage: string) {
   const name = (Object.keys(MODE_STAGE) as ModeName[]).find(k => MODE_STAGE[k] === stage);
-  return name ? name + '解放！' : '初クリア！';
+  const opened:string[]=name?[name]:[];
+  if(stage && AREAS.some(area=>area.stage===stage)) opened.push('生活の新エリア');
+  return opened.length ? opened.join('・')+'解放！' : '初クリア！';
 }

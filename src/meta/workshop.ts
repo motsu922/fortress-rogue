@@ -7,6 +7,7 @@ export interface Workshop {
   trades:Record<Trade,{made:number; bonus:number}>;
   fish:number;
   ore:number;
+  vegetables:number;
   items:Record<Product,number>;
   meal?:{dish:Dish; left:number};
   // 装備中の宝石は items から除く。控えに戻っても本人が装備したまま。
@@ -14,7 +15,7 @@ export interface Workshop {
 }
 export const emptyWorkshop=():Workshop=>({
   trades:{cooking:{made:0,bonus:0},cutting:{made:0,bonus:0}},
-  fish:0,ore:0,items:{grill:0,stew:0,soup:0,ruby:0,sapphire:0,topaz:0},sockets:[]
+  fish:0,ore:0,vegetables:0,items:{grill:0,stew:0,soup:0,ruby:0,sapphire:0,topaz:0},sockets:[]
 });
 const count=(n:unknown)=>typeof n==='number' && Number.isSafeInteger(n) && n>0?n:0;
 export function sanitizeWorkshop(raw:unknown,save:Pick<SaveData,'units'>) {
@@ -25,7 +26,7 @@ export function sanitizeWorkshop(raw:unknown,save:Pick<SaveData,'units'>) {
     const t=r.trades?.[key];
     w.trades[key]={made:count(t?.made),bonus:Math.min(99,count(t?.bonus))};
   }
-  w.fish=count(r.fish); w.ore=count(r.ore);
+  w.fish=count(r.fish); w.ore=count(r.ore); w.vegetables=count(r.vegetables);
   for(const id of [...DISHES,...JEWELS]) w.items[id]=count(r.items?.[id]);
   if(r.meal && DISHES.includes(r.meal.dish) && count(r.meal.left))
     w.meal={dish:r.meal.dish,left:Math.min(r.meal.left,MEAL_BATTLES)};
@@ -51,10 +52,11 @@ export function mastery(save:SaveData,key:Trade) {
   return {level,inherited,next:level===MASTERY.max?0:MASTERY.step-points%MASTERY.step,gain,bonus:trade?.bonus??0};
 }
 
-export function makeProduct(save:SaveData,id:Product) {
-  const w=save.life?.workshop, key=isDish(id)?'fish':'ore';
+export function makeProduct(save:SaveData,id:Product,vegetables=false) {
+  if(vegetables && id!=='soup') return 0;
+  const w=save.life?.workshop, key=vegetables?'vegetables':isDish(id)?'fish':'ore';
   if(!w || !Object.hasOwn(RECIPES,id) || w[key]<RECIPES[id].cost) return 0;
-  const kind=key==='fish'?'cooking':'cutting',trade=w.trades[kind];
+  const kind=isDish(id)?'cooking':'cutting',trade=w.trades[kind];
   const bonus=trade.bonus+mastery(save,kind).gain;
   const n=bonus>=100?2:1;
   if(!Number.isSafeInteger(w.items[id]+n)) return 0;
@@ -65,8 +67,8 @@ export function makeProduct(save:SaveData,id:Product) {
 }
 
 /** 以前の自動交換は手動で選べる。加工に使った素材を重複して受け取れない。 */
-export function exchangeHarvest(save:SaveData,job:Work,n:number) {
-  const w=save.life?.workshop, key=job==='fishing'?'fish':'ore';
+export function exchangeHarvest(save:SaveData,job:Exclude<Work,'farming'>,n:number) {
+  const w=save.life?.workshop, key=LIFE[job].item;
   if(!w || !count(n) || w[key]<n) return false;
   const material=LIFE[job].material;
   w[key]-=n;

@@ -1,3 +1,4 @@
+import { drawUnitFrame, unitShadow } from './unitFrame';
 import { pixelText } from './pixelDigits';
 import { clamp, type Body, type Enemy, type Point, type ScrollBattle, type ScrollEvent } from '../core/scrollBattle';
 import { animDefOf, type AnimName } from '../rendering/spriteSheets';
@@ -117,8 +118,7 @@ export class MeadowView {
     const flying = hero && !(b as ScrollBattle['hero']).grounded;
     c.save();
     if (b.dead > 0) c.globalAlpha = 1 - b.dead / .62;
-    c.fillStyle = '#180c27aa'; c.beginPath();
-    c.ellipse(x, flying ? this.ground : y + 2, boss ? 84 : (b as Enemy).mid ? 54 : hero ? 32 : 26, boss ? 13 : 7, 0, 0, tau); c.fill();
+    unitShadow(c,x,flying?this.ground:y+2,boss,!!(b as Enemy).mid,hero);
     if (selected) {
       c.strokeStyle = '#fff491'; c.lineWidth = 3; c.beginPath(); c.ellipse(x, y + 1, 40, 8, 0, 0, tau); c.stroke();
       const top = y - h - 20 + round(sin(this.clock * 6) * 4);
@@ -137,7 +137,7 @@ export class MeadowView {
     outline?.draw(c, id, frame, image, sx, sy, w, h, dx, dy);
     // 被弾時も輪郭は赤いまま、元の絵だけを明るくする。
     if (b.hit > .055) c.filter = 'brightness(1.9)';
-    if (!outline || b.hit > .055) c.drawImage(image, sx, sy, w, h, dx, dy, w, h);
+    if (!outline || b.hit > .055) drawUnitFrame(c,image,d,frame);
     c.restore();
   }
 

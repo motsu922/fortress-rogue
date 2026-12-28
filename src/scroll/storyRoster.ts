@@ -4,6 +4,7 @@ import type { ValleyHero } from '../data/scroll';
 import { PORTRAIT_FOCUS } from '../data/portraitFocus';
 import { PORTRAIT_W } from '../data/portraits';
 import { url } from './assets';
+import type { CampSource } from './campView';
 
 export interface StorySession {
   chain:boolean;
@@ -19,7 +20,7 @@ export interface StoryRoster {
   /** 選択中の枠の操作だけを画面に渡す。戦闘ロジックはセーブに触れない。 */
   camp:(panel:HTMLElement,hero:ValleyHero,refresh:()=>void)=>void;
   recall:(id:TankId)=>boolean;
-  life:(panel:HTMLElement,active:readonly ValleyHero[],apply:ApplyLife)=>void;
+  life:(panel:HTMLElement,active:readonly ValleyHero[],apply:ApplyLife,source?:CampSource)=>void;
   members: { id:TankId; level:number }[];
   build:(id:TankId,index:number)=>ValleyHero|undefined;
 }
@@ -31,6 +32,7 @@ type Options = {
   request:(index:number,id:TankId)=>void;
   develop:(index:number)=>void;
   applyLife:ApplyLife;
+  source?:CampSource;
 };
 
 /** 出撃中の3人と控えをタップで組にする。控えから上へ引いて、仲間に重ねてもよい。 */
@@ -219,7 +221,7 @@ export class StoryBench {
         el.textContent='交代';
         el.classList.remove('waiting');
       });
-      if(this.o.world.classList.contains('vertical')) this.o.roster.life(this.camp,active,this.o.applyLife);
+      if(this.o.world.classList.contains('vertical')) this.o.roster.life(this.camp,active,this.o.applyLife,this.o.source);
       return;
     }
     if(tab!=='party') {

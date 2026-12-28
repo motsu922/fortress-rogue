@@ -78,14 +78,18 @@ test('ストーリーの会話→編成→途中離脱→見下ろしで勝利�
   expect(errors).toEqual([]);
 });
 
-async function loadReserves(page:Page, working=false) {
-  await page.addInitScript((working)=>{
+async function loadReserves(page:Page, working=false, advanced=false) {
+  await page.addInitScript(({working,advanced})=>{
     const ids=['storm','guardian','medic','shino','vulcan','glen','setsuna','firework_maker','phantom','dragonblood','olga','marionetta','star_princess'];
     const units=ids.map((tank,i)=>({tank,uid:'u'+(i+1),xp:0,stars:3,skills:{}}));
     localStorage.setItem('fortress-rogue.save.v1',JSON.stringify({version:1,units,team:units.slice(0,3).map(u=>({unit:u.uid,tank:u.tank,pilot:null})),xpRule:2,
       gearRule:2,gear:[{id:'w_sword',uid:'g1',lv:1,q:1,opts:[]}],materials:{book_l:2},
-      ...(working?{life:{fishing:{uid:'u4',stamp:Date.now()-65*60_000},mining:{uid:'u5',stamp:Date.now()-32*60_000},workshop:{ore:3}}}:{})}));
-  },working);
+      ...(working?{life:{fishing:{uid:'u4',stamp:Date.now()-65*60_000},mining:{uid:'u5',stamp:Date.now()-32*60_000},workshop:{ore:3}}}:{}),
+      ...(advanced?{story:{stars:{'1-6':1}},life:{
+        fishing:{uid:'u4',stamp:Date.now()-16*60_000,area:1,power:13,seed:9},
+        farming:{uid:'u6',stamp:Date.now()-94*60_000},
+      }}:{})}));
+  },{working,advanced});
   await page.goto('/');
   await page.waitForFunction(()=>(window as GameWindow).__game?.scene.isActive('Title'));
 }
@@ -236,6 +240,7 @@ test('控えの仕事を編成から任せて、交代・呼び戻しができ�
   await page.locator('[data-assign=fishing]').tap();
   await expect(page.locator('[data-worker=u1]')).toHaveCount(0);
   await page.locator('[data-worker=u4]').tap();
+  await page.locator('[data-trade=mining]').tap();
   await page.locator('[data-assign=mining]').tap();
   await expect(page.locator('[data-worker=u4]')).toBeDisabled();
   await page.locator('[data-worker=u5]').tap();
@@ -243,11 +248,12 @@ test('控えの仕事を編成から任せて、交代・呼び戻しができ�
   await expect(page.locator('[data-make=grill]')).toBeDisabled();
   await expect(page.locator('.maker')).toContainText('ゴンザ');
   await page.screenshot({path:'e2e/screenshots/kitchen-wide.png'});
-  await page.locator('[data-trade=gather]').tap();
+  await page.locator('[data-trade=fishing]').tap();
   await expect(page.locator('.fishing')).toContainText('シノ');
   await expect(page.locator('[data-collect=fishing]')).toBeDisabled();
   await page.waitForTimeout(400);
   await page.screenshot({path:'e2e/screenshots/life-wide.png'});
+  await page.locator('[data-trade=mining]').tap();
   await page.locator('[data-assign=mining]').tap();
   await page.getByRole('button',{name:'呼び戻す'}).tap();
   await page.getByRole('button',{name:'閉じる'}).tap();
@@ -264,7 +270,7 @@ test('控えの仕事は縦の戦闘で収穫でき、戦列へ加わると自�
   await page.locator('#go').tap();
   await page.locator('[data-tab=life]').tap();
   await expect(page.locator('.fishing')).toContainText('魚 2/12');
-  await expect(page.locator('.mining')).toContainText('鉱石 1/12');
+  await expect(page.locator('[data-trade=mining]')).toHaveAccessibleName('採掘 未受取1');
   await page.waitForTimeout(400);
   await page.screenshot({path:'e2e/screenshots/portrait-life.png'});
   await page.locator('[data-collect=fishing]').tap();
@@ -278,7 +284,7 @@ test('控えの仕事は縦の戦闘で収穫でき、戦列へ加わると自�
   await page.locator('#bench [data-unit=vulcan]').tap();
   await expect(page.locator('#bench header')).toContainText('仕事から帰還');
   await page.locator('[data-tab=life]').tap();
-  await page.locator('[data-trade=gather]').tap();
+  await page.locator('[data-trade=mining]').tap();
   await page.locator('[data-assign=mining]').tap();
   await expect(page.locator('[data-worker=u5]')).toHaveCount(0);
   await page.locator('[data-worker=u6]').tap();
@@ -341,29 +347,37 @@ test('生活フィールドの仲間から直接交代・製作し、小さい�
   expect(await page.locator('#field').boundingBox()).toEqual(top);
   const field=page.locator('.life-field canvas');
   const station=(key:string)=>page.locator('[data-station='+key+']');
-  await expect(page.locator('.station[data-loaded=true]')).toHaveCount(4);
+  const switchTo=async (key:string)=>{
+    await page.locator('[data-trade='+key+']').tap();
+    await expect(field).toHaveAttribute('data-site',key);
+  };
+  await expect(field).toHaveAttribute('data-renderer','three');
+  await expect(page.locator('.station[data-loaded=true]')).toHaveCount(1);
   await expect(station('fishing')).toHaveAccessibleName('釣り・シノ');
-  await expect(station('mining')).toHaveAccessibleName('採掘・ルミナ');
   const frame=()=>field.evaluate(c=>(c as HTMLCanvasElement).toDataURL());
   const first=await frame();
   await expect.poll(async()=>first!==await frame()).toBe(true);
   await page.screenshot({path:'e2e/screenshots/life-field.png'});
+  await switchTo('mining');
+  await expect(station('mining')).toHaveAccessibleName('採掘・ルミナ');
   await station('mining').tap();
   await page.getByRole('button',{name:'呼び戻す'}).tap();
   await expect(station('mining')).toHaveAttribute('data-state','empty');
-  await expect(page.locator('.station[data-loaded=true]')).toHaveCount(3);
+  await expect(page.locator('.station[data-loaded=true]')).toHaveCount(0);
   await station('mining').tap();
   await page.locator('[data-worker=u6]').tap();
   await expect(station('mining')).toHaveAccessibleName('採掘・グレン');
   await expect(station('mining')).toHaveAttribute('data-loaded','true');
+  await switchTo('fishing');
   await page.locator('[data-collect=fishing]').tap();
-  await station('cooking').tap();
+  await switchTo('cooking');
   await page.locator('[data-make=grill]').tap();
   await expect(station('cooking').locator('.result')).toHaveText('川魚の塩焼き ＋1');
-  await station('cutting').tap();
+  await switchTo('cutting');
   await page.locator('[data-make=ruby]').tap();
   await expect(station('cutting').locator('.result')).toHaveText('ルビー ＋1');
   await page.screenshot({path:'e2e/screenshots/life-work.png'});
+  await switchTo('fishing');
   await page.setViewportSize({width:375,height:667});
   await expect(field).toBeInViewport({ratio:.98});
   await station('fishing').tap();
@@ -371,10 +385,44 @@ test('生活フィールドの仲間から直接交代・製作し、小さい�
   await expect(station('fishing')).toHaveAccessibleName('釣り・セツナ');
   await expect(station('fishing')).toHaveAttribute('data-loaded','true');
   await page.screenshot({path:'e2e/screenshots/life-small.png'});
-  await station('cutting').tap();
+  await switchTo('cutting');
   await page.locator('[data-use=ruby]').tap();
   await expect(page.locator('.member [data-buff=ruby]')).toHaveCount(1);
   await page.locator('[data-tab=party]').tap();
   await expect(field).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('生活の上位で襲撃を受けて退避し、章解放と農園の収穫・料理を確かめる',async({page})=>{
+  const errors:string[]=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await loadReserves(page,false,true);
+  await page.evaluate(()=>(window as GameWindow).__game.scene.getScene('Title').scene.start('Select',{edit:true}) && true);
+  await tap(page,'Select','party-life');
+  const field=page.locator('.life-field canvas');
+  await expect(page.locator('.raid-report')).toContainText('初級に退避');
+  await expect(field).toHaveAttribute('data-renderer','three');
+  await expect(page.locator('.life-field .raid')).toBeVisible();
+  await page.screenshot({path:'e2e/screenshots/life-raid.png'});
+  await page.locator('[data-destinations=fishing]').tap();
+  await expect(page.locator('[data-area="1"]')).toBeEnabled();
+  await expect(page.locator('[data-area="2"]')).toBeDisabled();
+  await expect(page.locator('[data-area="2"]')).toContainText('3-6 クリア');
+  await page.screenshot({path:'e2e/screenshots/life-areas.png'});
+  await page.locator('[data-area="1"]').tap();
+  await expect(field).toHaveAttribute('data-area','1');
+  await expect(page.locator('.destination')).toContainText('夕日の渓流');
+  await page.waitForTimeout(550);
+  await page.screenshot({path:'e2e/screenshots/life-river.png'});
+  await page.locator('[data-trade=farming]').tap();
+  await expect(page.locator('.farming')).toContainText('野菜 3/12');
+  await page.locator('[data-collect=farming]').tap();
+  await page.locator('[data-trade=cooking]').tap();
+  await page.locator('[data-vegetables=soup]').tap();
+  await page.locator('[data-use=soup]').tap();
+  const life=(await read(page))?.life;
+  expect(life?.fishing.area).toBe(1);
+  expect(life?.workshop.vegetables).toBe(0);
+  expect(life?.workshop.meal?.dish).toBe('soup');
   expect(errors).toEqual([]);
 });

@@ -93,6 +93,7 @@ export class ValleyView extends MeadowView {
   private readonly terrain;
   protected override readonly enemyOutline = new EnemyOutline();
   private readonly field?:ThreeField;
+  readonly camp:import('./campView').CampSource;
   private readonly magic: ValleyMagic;
   private readonly groundArt;
   private readonly village;
@@ -248,8 +249,10 @@ export class ValleyView extends MeadowView {
     this.village = meadowProps(land,this.theme,arena);
     this.middleBank=makeBank(land,false);
     this.nearBank=makeBank(land,true);
-    this.field=ThreeField.create({terrain:this.terrain,sky:art.images.panorama, ground:this.groundArt, middle:this.middleBank,
-      front:this.nearBank, village:this.village, land,end:this.end,focalY:this.focalY},mouth);
+    const scenery={terrain:this.terrain,sky:art.images.panorama, ground:this.groundArt, middle:this.middleBank,
+      front:this.nearBank, village:this.village, land,end:this.end,focalY:this.focalY};
+    this.field=ThreeField.create(scenery,mouth);
+    this.camp={scenery,field:this.field,tint:stage?.tint};
     const front=document.createElement('canvas');
     front.width=1280;front.height=192;
     this.front=front.getContext('2d')!;

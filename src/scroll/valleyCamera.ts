@@ -14,29 +14,29 @@ export const fitZoom = (spread: number, ahead = 0) => clamp(Math.min(REAR / (spr
 export let ZOOM = ZOOM_NEAR;
 /** 毎フレーム、視界の切り替えとコンボのズームを合わせた倍率を入れる。 */
 export function setZoom(z: number) { ZOOM = z; }
-export const scaleAt = (d: number) => ZOOM / (1 + d / FOCAL);
-export const depthAt = (dy: number) => dy / (ZOOM * TILT - dy / FOCAL);
-export function project(p: Point, cx: number, ground: number) {
-  const d = p.depth ?? 0, k = scaleAt(d);
+export const scaleAt = (d: number, zoom=ZOOM) => zoom / (1 + d / FOCAL);
+export const depthAt = (dy: number,zoom=ZOOM) => dy / (zoom * TILT - dy / FOCAL);
+export function project(p: Point, cx: number, ground: number, zoom=ZOOM) {
+  const d = p.depth ?? 0, k = scaleAt(d,zoom);
   return { x: 640 + (p.x - cx) * k, y: ground - (TILT * d + p.z) * k, k };
 }
-export function unproject(x: number, y: number, cx: number, ground: number): Point {
-  const depth = depthAt(ground - y);
-  return { x: cx + (x - 640) / scaleAt(depth), z: 0, depth };
+export function unproject(x: number, y: number, cx: number, ground: number, zoom=ZOOM): Point {
+  const depth = depthAt(ground - y,zoom);
+  return { x: cx + (x - 640) / scaleAt(depth,zoom), z: 0, depth };
 }
 
 /** 画面上の同じ横位置を通る視線と、歩ける地面の交点を探す。 */
-export function unprojectTerrain(x:number,y:number,cx:number,ground:number,t:ValleyTerrain):Point {
-  if(!t.slope) return unproject(x,y,cx,ground);
+export function unprojectTerrain(x:number,y:number,cx:number,ground:number,t:ValleyTerrain,zoom=ZOOM):Point {
+  if(!t.slope) return unproject(x,y,cx,ground,zoom);
   let lo=VALLEY.front,hi=VALLEY.back;
   for(let i=0;i<16;i++) {
-    const d=(lo+hi)/2,k=scaleAt(d),wx=cx+(x-640)/k;
+    const d=(lo+hi)/2,k=scaleAt(d,zoom),wx=cx+(x-640)/k;
     const sy=ground-(TILT*d+surfaceHeight(t,wx,d))*k;
     if(sy>y) lo=d;
     else hi=d;
   }
   const depth=(lo+hi)/2;
-  return {x:cx+(x-640)/scaleAt(depth),depth,z:0};
+  return {x:cx+(x-640)/scaleAt(depth,zoom),depth,z:0};
 }
 
 /** 下に並ぶ顔と技に隠れないよう、手前の足元を画面の下からこれだけ離す（DECISIONS 723） */
@@ -77,10 +77,10 @@ export function panoramaFrame(width:number, height:number, band:number, focus:nu
 
 // Three.js は +Y が高さ、+Z が手前。カメラの手前から見た射影を照準と一致させる。
 export const EYE = FOCAL;
-export function projection(height:number, ground:number, out=new Matrix4()) {
-  const b=2*ZOOM/height;
+export function projection(height:number, ground:number, out=new Matrix4(), zoom=ZOOM) {
+  const b=2*zoom/height;
   return out.set(
-    ZOOM/640,0,0,0,
+    zoom/640,0,0,0,
     0,b,-TILT*b-(1-2*ground/height)/FOCAL,-TILT*b*FOCAL,
     0,-.00026,-.00075,-.00075*FOCAL,
     0,0,-1/FOCAL,0,

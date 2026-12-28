@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { storyRotation } from '../platform/battleOrientation';
+import { clearMessage } from '../meta/modeUnlock';
 import { chapterOf } from '../data/story';
 import { grantBattle } from './battleRewards';
 import { mountWorkPanel, type WorkMenu } from './lifePanel';
@@ -77,9 +78,9 @@ export async function launchValley(scene: Phaser.Scene, config: BattleConfig) {
         roster={
           session,stageId:config.story.stageId,
           camp:(panel,hero,refresh)=>storyCamp(panel,session,hero,refresh),
-          life:(panel,active,apply)=>mountWorkPanel(panel,active.map(h=>h.id),message=>{
+          life:(panel,active,apply,source)=>mountWorkPanel(panel,active.map(h=>h.id),message=>{
             apply(active.map(h=>lifeBuff(save,units.find(u=>u.tank===h.id)?.uid)),message);
-          },menu),
+          },menu,source),
           recall:id=>{
             const u=units.find(t=>t.tank===id);
             if(!u || !recallWorker(save,u.uid,Date.now())) return false;
@@ -122,9 +123,10 @@ export async function launchValley(scene: Phaser.Scene, config: BattleConfig) {
       if(next && session && roster) {
         const {reward,gems,items,story,storyRec,xpOf}=grantBattle(report);
         const extra=storyRec?.joined ? TANKS[storyRec.joined].name+'が加入' : storyRec?.soul ? TANKS[storyRec.soul].name+'の魂' : '';
+        const unlocked=storyRec?.firstClear?clearMessage(roster.stageId):'';
         const levels=Array.from(xpOf.values()).filter(x=>x.level>x.from).length;
         session.cleared=[roster.stageId+' '+ '★'.repeat(story?.stars??1),'コイン+'+reward,
-          gems?'ダイヤ+'+gems:'',items.length?'装備'+items.length+'個':'',levels?levels+'人Lv.UP':'',extra].filter(Boolean).join('　');
+          gems?'ダイヤ+'+gems:'',items.length?'装備'+items.length+'個':'',levels?levels+'人Lv.UP':'',extra,unlocked.includes('解放')?unlocked:''].filter(Boolean).join('　');
         config={team:config.team,difficulty:next.difficulty,boss:!!(next.boss && TANKS[next.enemies[0].id]?.boss),
           enemyCount:next.enemies.length,story:{stageId:next.id}};
         continue;

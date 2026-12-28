@@ -1,5 +1,5 @@
 import {
-  BufferGeometry, Camera, CanvasTexture, Color, DirectionalLight, DoubleSide, Float32BufferAttribute,
+  BufferGeometry, Camera, CanvasTexture, Color, DirectionalLight, DoubleSide, Float32BufferAttribute, Group,
   HemisphereLight, InstancedMesh, LinearFilter, Material, Mesh, MeshBasicMaterial, MeshLambertMaterial,
   NearestFilter, Object3D, PlaneGeometry, PointLight, RepeatWrapping, Scene, SRGBColorSpace, Texture,
   WebGLRenderer,
@@ -13,7 +13,7 @@ import { NEAR, PERIOD, UNIT, type Prop } from './valleyArt';
 import { BANK_DEPTH } from './valleyLayers';
 import { BattleParticles, type Mouth } from './battleParticles';
 
-interface Scenery {
+export interface Scenery {
   sky:HTMLImageElement; ground:HTMLCanvasElement; middle:HTMLCanvasElement; front:HTMLCanvasElement;
   village:{props:Prop[];sails:HTMLCanvasElement}; terrain:ValleyTerrain; land:ValleyLand; end:number; focalY:number;
 }
@@ -75,7 +75,8 @@ export class ThreeField {
   private readonly camera=new Camera();
   private readonly renderer:WebGLRenderer;
   private readonly sky:Texture;
-  private readonly fx:BattleParticles;
+  private readonly fx?:BattleParticles;
+  private readonly particles=new Group();
   private readonly sun=new DirectionalLight(0xffeabf,2.1);
   private readonly fill=new HemisphereLight(0xd8eaff,0xac8c99,1.88);
   private readonly flare=new PointLight(0xff9966,0,505,1.65);
@@ -88,6 +89,7 @@ export class ThreeField {
   private readonly shadow:InstancedMesh;
   private readonly temp=new Object3D();
   private lost=false;
+  private sized=false;
   private level=0;
   private pace=0;
   private late=0;
@@ -103,7 +105,7 @@ export class ThreeField {
     this.level++;this.late=this.pace=0;
   }
 
-  static create(art:Scenery,mouth:Mouth) {
+  static create(art:Scenery,mouth?:Mouth) {
     const canvas=document.createElement('canvas');
     const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'low-power',stencil:false});
     if (!gl) return;
@@ -117,7 +119,7 @@ export class ThreeField {
   /** ここで作った絵。片付けるときに返す */
   private readonly made:HTMLCanvasElement[]=[];
 
-  private constructor(private art:Scenery,mouth:Mouth,gl:WebGL2RenderingContext) {
+  private constructor(private art:Scenery,mouth:Mouth|undefined,gl:WebGL2RenderingContext) {
     const canvas=gl.canvas as HTMLCanvasElement;
     this.renderer=new WebGLRenderer({canvas,context:gl,alpha:false,antialias:false});
     canvas.addEventListener('webglcontextlost',()=>{this.lost=true;});
@@ -192,7 +194,10 @@ export class ThreeField {
         this.scene.add(layer);this.props.push({layer,items,front});
       }
     }
-    this.fx=new BattleParticles(this.scene,this.flare,mouth);
+    if(mouth) {
+      this.scene.add(this.particles);
+      this.fx=new BattleParticles(this.particles,this.flare,mouth);
+    }
   }
 
   private paint(image:HTMLCanvasElement) {
@@ -238,22 +243,28 @@ export class ThreeField {
     this.scene.add(batch);return batch;
   }
 
-  draw(c:CanvasRenderingContext2D,g:ScrollBattle,fx:readonly (ScrollEvent & {age:number})[],
-    focus:number,ground:number,clock:number) {
+  /** 生活の拠点は同じ地形を別の視点で一度だけ描く。戦闘のズーム値には書き込まない。 */
+  draw(c:CanvasRenderingContext2D,g:ScrollBattle|undefined,fx:readonly (ScrollEvent & {age:number})[],
+    focus:number,ground:number,clock:number,zoom=ZOOM,panorama?:HTMLImageElement) {
     if (this.lost) return false;
     const height=c.canvas.height,band=ground-95;
     const canvas=this.renderer.domElement;
     const w=Math.round(1280*DETAIL[this.level]),h=Math.round(height*DETAIL[this.level]);
-    if(canvas.width!==w||canvas.height!==h) this.renderer.setSize(w,h,false);
+    // 戦闘と共用するときはバッファの拡縮を避ける。最終転写で拠点の縦横比に戻る。
+    if(g || !this.sized) {
+      if(canvas.width!==w||canvas.height!==h) this.renderer.setSize(w,h,false);
+      this.sized=true;
+    }
     this.camera.position.x=focus;
-    projection(height,ground,this.camera.projectionMatrix);
+    projection(height,ground,this.camera.projectionMatrix,zoom);
     this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert();
-    const {sky,end,focalY}=this.art;
+    const {end,focalY}=this.art;
+    const sky=panorama??this.art.sky, backdrop=panorama?texture(panorama):this.sky;
     const f=panoramaFrame(sky.width,sky.height,band,focus,end,focalY);
-    this.sky.repeat.set(f.w/sky.width,f.h*height/(sky.height*band));
-    this.sky.offset.set(f.x/sky.width,1-f.y/sky.height-this.sky.repeat.y);
+    backdrop.repeat.set(f.w/sky.width,f.h*height/(sky.height*band));
+    backdrop.offset.set(f.x/sky.width,1-f.y/sky.height-backdrop.repeat.y);
     for(const mesh of this.banks) {
-      const d=-mesh.position.z, k=scaleAt(d);
+      const d=-mesh.position.z, k=scaleAt(d,zoom);
       // 視界の広さが変わっても画面の横幅いっぱいを覆う。
       mesh.scale.set(1284/k,(mesh.userData.tall as number)/k,1);
       const base=height;
@@ -268,10 +279,10 @@ export class ThreeField {
     for(const {layer,items,front} of this.props) {
       layer.count=0;
       for(const o of items) {
-        if (abs(o.x-focus)>(front ? 660 : 870)*ZOOM_NEAR/ZOOM) continue;
+        if (abs(o.x-focus)>(front ? 660 : 870)*ZOOM_NEAR/zoom) continue;
         const k=o.scale*(front ? 1 : o.mill ? .48 : .64);
         const w=o.img.width*k,h=o.img.height*k;
-        obj.position.set(o.x,h/2+(front ? (ground+236-height)/scaleAt(o.depth) : surfaceHeight(this.art.terrain,o.x,o.depth)),-o.depth);
+        obj.position.set(o.x,h/2+(front ? (ground+(g?236:132)-height)/scaleAt(o.depth,zoom) : surfaceHeight(this.art.terrain,o.x,o.depth)),-o.depth);
         obj.rotation.set(0,0,0);obj.scale.set(w,h,1);obj.updateMatrix();
         layer.setMatrixAt(layer.count++,obj.matrix);
         if (front||this.shadow.count>=120) continue;
@@ -285,12 +296,18 @@ export class ThreeField {
       if(layer.count) layer.instanceMatrix.needsUpdate=true;
     }
     this.shadow.instanceMatrix.needsUpdate=true;
-    this.fx.draw(g,fx,clock);
-    const weight=this.fx.flash;
+    this.particles.visible=!!g;
+    if(g) this.fx?.draw(g,fx,clock);
+    else this.flare.intensity=0;
+    const weight=g && this.fx?this.fx.flash:0;
     this.sun.intensity=2.1*(1-weight*.66);
     this.fill.intensity=1.88*(1-weight*.55);
     this.scene.backgroundIntensity=1-weight*.62;
-    this.renderer.render(this.scene,this.camera);
+    this.scene.background=backdrop;
+    try { this.renderer.render(this.scene,this.camera); }
+    finally {
+      if(panorama) { this.scene.background=this.sky;backdrop.dispose(); }
+    }
     c.imageSmoothingEnabled=true;
     c.drawImage(canvas,0,0,1280,height);
     c.imageSmoothingEnabled=false;

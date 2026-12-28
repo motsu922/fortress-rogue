@@ -53,19 +53,29 @@ export function drawWorkshop(area:HTMLElement,trade:Trade,message:string,active:
     if(battle) apply?.(msg);
     render(saved ? (apply && battle?'':msg) : '保存できませんでした');
   }
+  function makeOne(id:Product,vegetables=false) {
+    const n=makeProduct(save,id,vegetables);
+    if(n) {
+      commit((n===2?'大成功！ ':'')+RECIPES[id].name+' ×'+n+' 完成');
+      finish(id,n);
+    }
+  }
+  const stock=el('div','','stock');
+  stock.append(el('span',cook?'魚 '+w.fish+'　野菜 '+w.vegetables:'鉱石 '+w.ore));
+  if(cook) {
+    const veg=button('野菜 ×'+RECIPES.soup.cost+' で香草のスープ',()=>makeOne('soup',true));
+    veg.disabled=w.vegetables<RECIPES.soup.cost;
+    veg.dataset.vegetables='soup';
+    stock.append(veg);
+  }
+  area.insertBefore(stock,list);
   for(const id of cook?DISHES:JEWELS) {
     const def=RECIPES[id], selected=id===current;
     const row=el('div','','recipe');
     row.classList.toggle('selected',selected);
     const label=el('div','','recipe-label');
     label.append(el('b',def.name+' ×'+w.items[id]),el('small',effectText(id)));
-    const make=button('',()=>{
-      const n=makeProduct(save,id);
-      if(n) {
-        commit((n===2?'大成功！ ':'')+def.name+' ×'+n+' 完成');
-        finish(id,n);
-      }
-    },'make');
+    const make=button('',()=>makeOne(id),'make');
     make.dataset.make=id;
     make.disabled=amount<def.cost;
     make.append(el('b',cook?'作る':'加工'),el('small',ingredient+' ×'+def.cost));

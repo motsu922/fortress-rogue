@@ -1,6 +1,7 @@
 import { passiveOf } from '../data/passives';
 import { migrateLegacyXp, sanitizeSkills, skillPointsLeft, skillPointsSpent, soulValue } from './progression';
 import { isArtisan } from '../data/workshop';
+import { WORKS } from '../data/life';
 import { endOldWork, recallWorker, sanitizeLife, type LifeState } from './life';
 import { finishArtisanTraining, sanitizeTraining, traineeOf } from './training';
 import type { TrainingState } from './training';
@@ -432,7 +433,7 @@ export function sanitizeSave(raw: unknown, now = 0): SaveData {
   });
   const usedUnits = new Set<string>();
   // 専任への移行で空く枠は、採集中の仲間を避けて埋める。
-  const assigned=new Set([r.life?.fishing?.uid,r.life?.mining?.uid]);
+  const assigned=new Set(WORKS.map(k=>r.life?.[k]?.uid));
   const recruits=units.filter(u=>!wanted.includes(u)).sort((a,b)=>Number(assigned.has(a.uid))-Number(assigned.has(b.uid)));
   for (let i = 0; i < TEAM_SIZE; i++) {
     const s = requested[i] ?? {};
@@ -462,7 +463,7 @@ export function sanitizeSave(raw: unknown, now = 0): SaveData {
   const owned=artisans.length?[...units,...artisans]:units;
   const training = sanitizeTraining(r.training, owned, story);
   // 控えが足りず採集中の人を自動編成した場合も、変更前の担当で最後の収穫を確定する。
-  const life = sanitizeLife(r.life, { units:owned, team:team.filter(t=>wanted.some(u=>u?.uid===t.unit)) });
+  const life = sanitizeLife(r.life, { units:owned, story, team:team.filter(t=>wanted.some(u=>u?.uid===t.unit)) });
   if(life) for(const member of team) if(member.unit) endOldWork(life,member.unit,now);
   for(const u of artisans) {
     if(life) endOldWork(life,u.uid,now);

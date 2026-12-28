@@ -1,17 +1,13 @@
-import { LIFE, type Work } from '../data/life';
+import { AREAS, LIFE, RAID_FOES, type Work } from '../data/life';
 import { TANKS, type TankId } from '../data/tanks';
-import { ARTISANS, RECIPES, type Product, type Trade } from '../data/workshop';
-import type { LifeState } from '../meta/life';
-import { CAMP_H, CAMP_W, campGround, fishing, kitchen, mining, workbench } from '../rendering/lifeScenery';
+import { ARTISANS, RECIPES, type Product } from '../data/workshop';
+import type { LifeState, Raid } from '../meta/life';
+import { drawSite, drawTools } from '../rendering/lifeScenery';
+import { drawUnitFrame, unitShadow } from '../scroll/unitFrame';
+import type { CampSource, Station, drawCamp, homeCamp } from '../scroll/campView';
 import type { SheetDef, SpriteManifest } from '../rendering/spriteSheets';
 import { button, el } from './lifeParts';
 
-type Station=Work|Trade;
-const stations=['fishing','cooking','cutting','mining'] as const;
-const spots={
-  fishing:{x:62,y:113,label:'釣り'}, cooking:{x:123,y:81,label:'料理'},
-  cutting:{x:214,y:81,label:'宝石加工'}, mining:{x:306,y:113,label:'採掘'},
-};
 type Sprite={sheet:SheetDef;image:HTMLImageElement};
 let manifest:Promise<SpriteManifest>|undefined;
 async function readSprite(id:TankId):Promise<Sprite> {
@@ -23,74 +19,114 @@ async function readSprite(id:TankId):Promise<Sprite> {
   return {sheet,image};
 }
 function actor(c:CanvasRenderingContext2D,key:Station,sprite:Sprite,t:number,serve:number) {
-  const {x,y}=spots[key];
-  const {sheet,image}=sprite;
-  const idle=sheet.animations?.idle;
+  const {sheet,image}=sprite, idle=sheet.animations?.idle;
   if(!idle) return;
-  const motion=serve>=0 && serve<1 ? sheet.animations?.skill1:undefined;
-  const anim=motion??idle;
-  const w=sheet.frameWidth,h=sheet.frameHeight,cols=image.width/w;
+  const motion=serve>=0 && serve<1?sprite.sheet.animations?.skill1:undefined;
+  const anim=motion??idle,cols=image.width/sheet.frameWidth;
   const frame=(anim.start??anim.row*cols)+(motion?Math.floor(serve*anim.frames):Math.floor(t*idle.fps)%idle.frames);
   c.save();
-  c.fillStyle='#21162770'; c.beginPath(); c.ellipse(x,y,19,4,0,0,Math.PI*2);c.fill();
-  const reach=(key==='mining'||key==='cutting') && t>0?Math.max(0,1-Math.abs(t%1-.65)*5):0;
-  c.translate(x+Math.round(reach*3),y+Math.round(reach*2));
+  unitShadow(c,0,2);
+  const reach=(key==='mining'||key==='cutting')?Math.max(0,1-Math.abs(t%1-.65)*5):0;
+  c.translate(Math.round(reach*3),Math.round(reach*2));
   if(key==='fishing') c.scale(-1,1);
-  c.drawImage(image,frame%cols*w,Math.floor(frame/cols)*h,w,h,-w/2,-Math.round(h*(sheet.anchorY??1)),w,h);
+  drawUnitFrame(c,image,sheet,frame);
   c.restore();
 }
 
-/** 担当と完成結果だけ受け取る。再生中に収穫や製作は進めない。 */
-export function lifeField(open:(key:Station)=>void) {
+/** 表示中の仕事場だけ描く。戦闘中は同じThreeFieldを借り、拠点側からは破棄しない。 */
+export function lifeField(open:(key:Station)=>void,source?:CampSource) {
   const field=el('div','','life-field'),canvas=el('canvas'),base=el('canvas');
-  canvas.width=base.width=CAMP_W;
-  canvas.height=base.height=CAMP_H;
   canvas.setAttribute('aria-hidden','true');
-  const c=canvas.getContext('2d')!, ground=base.getContext('2d')!;
-  c.imageSmoothingEnabled=false;
-  field.append(canvas);
-  campGround(ground);
-  const scene=new Image();
-  scene.onload=()=>{ if(field.isConnected) campGround(ground,scene); };
-  scene.src='./ui/menu_bg_day.webp';
-  const sprites:Partial<Record<Station,Sprite>>={};
-  const buttons=new Map<Station,HTMLButtonElement>();
-  for(const key of stations) {
-    const b=button('',()=>open(key),'station');
-    b.dataset.station=key;
-    buttons.set(key,b);
-    field.append(b);
+  const c=canvas.getContext('2d')!,ground=base.getContext('2d')!;
+  let key:Station='fishing',area=0,panorama:HTMLImageElement|undefined;
+  const seen=new Map<Work,number>();
+  let encounter:{foe:Sprite;start:number;record:Raid;name:string}|undefined;
+  const alert=el('span','','raid');
+  alert.hidden=true;field.append(alert);
+  const b=button('',()=>open(key),'station');
+  field.append(canvas,b);
+  let home:Awaited<ReturnType<typeof homeCamp>>|undefined;
+  let layout:ReturnType<typeof drawCamp>|undefined;
+  let repaint:(()=>void)|undefined;
+  async function prepare() {
+    const {CAMP_W,CAMP_H,drawCamp,homeCamp}=await import('../scroll/campView');
+    if(!field.isConnected) return;
+    const art=source??(home=await homeCamp());
+    if(!field.isConnected) { home?.release();return; }
+    canvas.width=base.width=CAMP_W;canvas.height=base.height=CAMP_H;
+    c.imageSmoothingEnabled=false;
+    repaint=()=>{
+      ground.save();
+      layout=drawCamp(ground,key,art,area,panorama);
+      ground.translate(layout.x,layout.y);
+      ground.scale(layout.k,layout.k);
+      drawSite(ground,key,area);
+      ground.restore();
+      canvas.dataset.renderer=layout.mode;
+      canvas.dataset.land=layout.land;
+      canvas.dataset.site=key;
+      canvas.dataset.area=String(area);
+      b.style.setProperty('--at',layout.x/CAMP_W*100+'%');
+    };
+    repaint();
   }
-  function place(key:Station,id?:TankId,full=false) {
-    const b=buttons.get(key)!;
-    const state=full?'full':id?'active':'empty';
-    if(b.dataset.actor===(id??'') && b.dataset.state===state) return;
-    b.dataset.state=state;
-    const label=spots[key].label;
+  // 登録元がshadow rootに追加してから読み始める。
+  queueMicrotask(()=>void prepare().catch(()=>{field.classList.add('no-field');}));
+  let worker:Sprite|undefined,served=-10,gem:string=RECIPES.sapphire.color;
+  function update(next:Station,state:LifeState,find:(uid:string|null)=>TankId|undefined) {
+    const job=next==='cooking'||next==='cutting'?undefined:state[next];
+    const id=next==='cooking'||next==='cutting'?ARTISANS[next]:find(state[next].uid);
+    const full=!!job && job.stock>=LIFE.storage;
+    const status=full?'full':id?'active':'empty';
+    if(next!=='cooking' && next!=='cutting' && job?.raid && seen.get(next)!==job.raid.at) {
+      const record=job.raid,foeId=RAID_FOES[next][record.area-1];
+      seen.set(next,record.at);
+      void readSprite(foeId).then(foe=>{
+        if(field.isConnected && key===next && b.dataset.actor===id && seen.get(next)===record.at)
+          encounter={foe,start:performance.now()/1000,record,name:TANKS[foeId].name};
+      }).catch(()=>{ /* 結果の文面は収穫欄でも確認できる */ });
+    }
+    if(!job?.raid && encounter) {encounter=undefined;alert.hidden=true;}
+    const destination=job?.area??0;
+    if(destination===area && b.dataset.station===next && b.dataset.actor===(id??'') && b.dataset.state===status) return;
+    const changed=key!==next;
+    key=next;
+    if(changed || destination!==area) {
+      if(changed) {encounter=undefined;alert.hidden=true;}
+      served=-10;
+      if(destination!==area) {
+        area=destination;panorama=undefined;
+        if(area) {
+          const image=new Image(),location=area;
+          image.src='./backgrounds/valley/'+AREAS[area].sky+'.webp';
+          void image.decode().then(()=>{
+            if(field.isConnected && area===location) {panorama=image;repaint?.();}
+          }).catch(()=>{ /* 切替先の遠景がなくても戦場の背景で続ける */ });
+        }
+      }
+      repaint?.();
+    }
+    const label=next==='cooking'?'料理':next==='cutting'?'宝石加工':LIFE[next].name;
+    b.dataset.state=status;b.dataset.station=next;
     b.setAttribute('aria-label',label+'・'+(id?TANKS[id].name:'担当を選ぶ')+(full?' 満杯':''));
-    b.replaceChildren(el('span',(full?'満杯':id?label:'＋ '+label),'sign'));
-    if(b.dataset.actor===(id??'')) return;
+    b.replaceChildren(el('span',full?'満杯':id?TANKS[id].name:'＋ 仲間を選ぶ','sign'));
+    if(!changed && b.dataset.actor===(id??'')) return;
     b.dataset.actor=id??'';
     delete b.dataset.loaded;
-    delete sprites[key];
+    worker=undefined;
     if(id) void readSprite(id).then(sprite=>{
-      if(!field.isConnected || b.dataset.actor!==id) return;
-      sprites[key]=sprite;
+      if(!field.isConnected || key!==next || b.dataset.actor!==id) return;
+      worker=sprite;
       b.dataset.loaded='true';
-    }).catch(()=>{ if(b.dataset.actor===id) b.querySelector('.sign')!.textContent=TANKS[id].name; });
+    }).catch(()=>{if(b.dataset.actor===id) b.dataset.loaded='false';});
   }
-  place('cooking',ARTISANS.cooking);
-  place('cutting',ARTISANS.cutting);
-  const update=(state:LifeState,find:(uid:string|null)=>TankId|undefined)=>{
-    for(const key of ['fishing','mining'] as const) place(key,find(state[key].uid),state[key].stock>=LIFE.storage);
-  };
-  let served=-10,gem:string=RECIPES.sapphire.color;
-  function finish(key:Station,n:number,product?:Product) {
-    const b=buttons.get(key)!;
+  function finish(station:Station,n:number,product?:Product) {
+    if(station!==key) return;
     if(key==='cooking') served=performance.now()/1000;
     if(key==='cutting' && product) gem=RECIPES[product].color;
     b.querySelector('.result')?.remove();
-    const result=el('span',(product?RECIPES[product].name:key==='fishing'?'魚':'鉱石')+' ＋'+n,'result');
+    const name=product?RECIPES[product].name:key==='cooking'||key==='cutting'?'完成':LIFE[key].product;
+    const result=el('span',name+' ＋'+n,'result');
     if(product) result.style.borderColor=RECIPES[product].color;
     b.append(result);
     setTimeout(()=>result.remove(),1450);
@@ -100,22 +136,61 @@ export function lifeField(open:(key:Station)=>void) {
   const observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;});
   observer.observe(field);
   function draw() {
-    if(!field.isConnected) { observer.disconnect();return; }
+    if(!field.isConnected) {
+      observer.disconnect();home?.release();canvas.width=base.width=0;
+      return;
+    }
     const paused=document.hidden || !visible || !!(field.getRootNode() as ShadowRoot).host.closest('[inert]');
     setTimeout(draw,paused?500:reduced.matches?250:100);
-    if(paused) return;
+    if(paused || !layout) return;
     const time=reduced.matches?0:performance.now()/1000;
     c.drawImage(base,0,0);
-    for(const key of stations) {
-      const worker=sprites[key], working=!!worker && buttons.get(key)!.dataset.state==='active';
-      const t=working?time:0;
-      if(worker) actor(c,key,worker,t,key==='cooking'?t-served:-1);
-      if(key==='cooking') kitchen(c,t);
-      if(key==='cutting') workbench(c,t,gem);
-      if(key==='fishing') fishing(c,time,working);
-      if(key==='mining') mining(c,t,working);
+    c.save();c.translate(layout.x,layout.y);c.scale(layout.k,layout.k);
+    const working=!!worker && b.dataset.state==='active';
+    const age=encounter?performance.now()/1000-encounter.start:Infinity;
+    if(worker && encounter && age<3.5) {
+      const win=encounter.record.power>=encounter.record.enemy;
+      alert.hidden=false;
+      alert.textContent=age<1.8?encounter.name+' が襲撃！':win?'撃退！':'初級へ退避';
+      if(!reduced.matches) clash(c,worker,encounter.foe,age,win);
+      else actor(c,key,worker,0,-1);
+    } else {
+      alert.hidden=true;
+      if(age>=3.5) encounter=undefined;
+      if(worker) actor(c,key,worker,working?time:0,key==='cooking'?time-served:-1);
+      drawTools(c,key,time,working,gem);
     }
+    c.restore();
   }
   setTimeout(draw,0);
   return {field,update,finish};
+}
+
+/** 実際の収穫判定のリプレイ。戦闘の乱数や時刻には触れない。 */
+function clash(c:CanvasRenderingContext2D,hero:Sprite,monster:Sprite,t:number,won:boolean) {
+  const retreat=Math.min(1,Math.max(0,t-1.85)),hit=Math.max(0,1-Math.abs(t-1.4)*3);
+  function pose(sprite:Sprite,x:number,face:number,loss:boolean,moving:boolean) {
+    const {sheet,image}=sprite;
+    const action=t<1.15||t>1.85?moving?'walk':'idle':'attack';
+    const anim=sheet.animations?.[action]??sheet.animations?.idle;
+    if(!anim) return;
+    const frame=(anim.start??anim.row*image.width/sheet.frameWidth)+(action==='attack'?
+      Math.min(anim.frames-1,Math.floor((t-1.15)*anim.frames/.7)):Math.floor(t*anim.fps)%anim.frames);
+    c.save();c.translate(Math.round(x),0);
+    if(loss) c.globalAlpha=1-retreat;
+    const k=Math.min(1,110/sheet.frameHeight);
+    c.scale(face*k,k);unitShadow(c,0,2);
+    if(loss && hit>.75) c.filter='brightness(2)';
+    drawUnitFrame(c,image,sheet,frame);
+    c.restore();
+  }
+  pose(hero,hit*12-(won?0:retreat*75),1,!won,false);
+  pose(monster,63+Math.max(0,1-t)*137-hit*9+(won?retreat*85:0),-1,won,t<1);
+  if(hit>.2) {
+    c.save();c.translate(31,-26);c.strokeStyle='#fff4b2';c.lineWidth=3;c.globalAlpha=hit;
+    for(let i=0;i<8;i++) {
+      c.rotate(Math.PI/4);c.beginPath();c.moveTo(5,0);c.lineTo(12+hit*14,0);c.stroke();
+    }
+    c.restore();
+  }
 }
