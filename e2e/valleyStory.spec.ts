@@ -84,7 +84,7 @@ async function loadReserves(page:Page, working=false) {
     const units=ids.map((tank,i)=>({tank,uid:'u'+(i+1),xp:0,stars:3,skills:{}}));
     localStorage.setItem('fortress-rogue.save.v1',JSON.stringify({version:1,units,team:units.slice(0,3).map(u=>({unit:u.uid,tank:u.tank,pilot:null})),xpRule:2,
       gearRule:2,gear:[{id:'w_sword',uid:'g1',lv:1,q:1,opts:[]}],materials:{book_l:2},
-      ...(working?{life:{fishing:{uid:'u4',stamp:Date.now()-65*60_000},mining:{uid:'u5',stamp:Date.now()-32*60_000}}}:{})}));
+      ...(working?{life:{fishing:{uid:'u4',stamp:Date.now()-65*60_000},mining:{uid:'u5',stamp:Date.now()-32*60_000},workshop:{ore:3}}}:{})}));
   },working);
   await page.goto('/');
   await page.waitForFunction(()=>(window as GameWindow).__game?.scene.isActive('Title'));
@@ -175,7 +175,7 @@ test('ストーリー縦持ちで戦闘を続けながら控えと即時交代�
 test('縦の連戦で育成と装備をその場で反映し、次の戦場へ自動で進む',async({page})=>{
   const errors:string[]=[];
   page.on('pageerror',e=>errors.push(e.message));
-  await startWithReserves(page);
+  await startWithReserves(page,true);
   const first=await read(page);
   await page.setViewportSize({width:390,height:844});
   const el=(s:string)=>page.locator(s);
@@ -205,7 +205,16 @@ test('縦の連戦で育成と装備をその場で反映し、次の戦場へ�
   expect(upgraded?.team[1].weapon).toBe('g1');
   expect(upgraded?.materials.book_l).toBe(1);
   expect(upgraded?.units.find(u=>u.tank==='guardian')?.xp).toBeGreaterThan(0);
+  await el('[data-tab=life]').tap();
+  await el('[data-collect=fishing]').tap();
+  await el('[data-trade=cooking]').tap();
+  await el('[data-make=grill]').tap();
+  await el('[data-use=grill]').tap();
+  await expect(el('.ongoing')).toContainText('残り 3 戦');
   await expect(el('#world.started[data-stage="1-2"]')).toBeVisible({timeout:155000});
+  await expect(el('.ongoing')).toContainText('残り 2 戦');
+  await expect(el('.member [data-buff=grill]')).toHaveCount(3);
+  await el('[data-tab=gear]').tap();
   await expect(el('[data-gear=g1]')).toHaveAttribute('aria-pressed','true');
   await expect(el('#stage-clear')).toContainText('コイン');
   await page.screenshot({path:'e2e/screenshots/portrait-chain.png'});
@@ -215,6 +224,7 @@ test('縦の連戦で育成と装備をその場で反映し、次の戦場へ�
   const done=await read(page);
   expect(done?.battlesWon).toBe((first?.battlesWon??0)+1);
   expect(done!.coins).toBeGreaterThan(first!.coins);
+  expect(done?.life?.workshop.meal?.left).toBe(2);
   expect(done?.team[1].weapon).toBe('g1');
   expect(errors).toEqual([]);
 });
@@ -229,6 +239,11 @@ test('控えの仕事を編成から任せて、交代・呼び戻しができ�
   await page.locator('[data-assign=mining]').tap();
   await expect(page.locator('[data-worker=u4]')).toBeDisabled();
   await page.locator('[data-worker=u5]').tap();
+  await page.locator('[data-trade=cooking]').tap();
+  await expect(page.locator('[data-make=grill]')).toBeDisabled();
+  await expect(page.locator('.maker')).toContainText('ゴンザ');
+  await page.screenshot({path:'e2e/screenshots/kitchen-wide.png'});
+  await page.locator('[data-trade=gather]').tap();
   await expect(page.locator('.fishing')).toContainText('シノ');
   await expect(page.locator('[data-collect=fishing]')).toBeDisabled();
   await page.waitForTimeout(400);
@@ -254,19 +269,63 @@ test('控えの仕事は縦の戦闘で収穫でき、戦列へ加わると自�
   await page.screenshot({path:'e2e/screenshots/portrait-life.png'});
   await page.locator('[data-collect=fishing]').tap();
   await expect(page.locator('[data-collect=fishing]')).toBeDisabled();
+  expect((await read(page))?.life?.workshop.fish).toBe(2);
+  await page.locator('[data-trade=cooking]').tap();
+  await page.locator('[data-exchange=cooking]').tap();
+  await page.locator('[data-exchange=cooking]').tap();
   expect((await read(page))?.materials.book_s).toBe(2);
   await page.locator('.relay').first().tap();
   await page.locator('#bench [data-unit=vulcan]').tap();
   await expect(page.locator('#bench header')).toContainText('仕事から帰還');
   await page.locator('[data-tab=life]').tap();
+  await page.locator('[data-trade=gather]').tap();
   await page.locator('[data-assign=mining]').tap();
   await expect(page.locator('[data-worker=u5]')).toHaveCount(0);
   await page.locator('[data-worker=u6]').tap();
   await page.locator('[data-collect=mining]').tap();
+  await page.locator('[data-trade=cutting]').tap();
+  await page.locator('[data-exchange=cutting]').tap();
   const s=await read(page);
   expect(s?.materials.stone).toBe(1);
   expect(s?.life?.mining.uid).toBe('u6');
   expect(s?.life?.mining.progress).toBeGreaterThan(0);
   await page.locator('[data-tab=upgrade]').tap();
   await expect(page.locator('.camp')).toContainText('見習いの書 ×2');
+});
+
+test('生活の料理・宝石を戦場を止めずに作って使い、効果と対象をその場で確認できる',async({page})=>{
+  const errors:string[]=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await startWithReserves(page,true);
+  await page.setViewportSize({width:390,height:844});
+  await page.locator('#go').tap();
+  await page.locator('[data-tab=life]').tap();
+  await page.locator('[data-collect=fishing]').tap();
+  await page.locator('[data-trade=cooking]').tap();
+  await expect(page.locator('[data-use=grill]')).toBeDisabled();
+  await page.locator('[data-make=grill]').tap();
+  await page.locator('[data-use=grill]').tap();
+  await expect(page.locator('.member [data-buff=grill]')).toHaveCount(3);
+  await expect(page.locator('.ongoing')).toContainText('残り 3 戦');
+  await page.screenshot({path:'e2e/screenshots/kitchen-battle.png'});
+  await page.locator('[data-trade=cutting]').tap();
+  await expect(page.locator('.maker')).toContainText('テオ');
+  await page.locator('[data-make=ruby]').tap();
+  await page.locator('[data-pick-jewel]').tap();
+  await page.locator('[data-wearer=guardian]').tap();
+  await page.locator('[data-use=ruby]').tap();
+  await expect(page.locator('[data-hero=guardian] [data-buff=ruby]')).toHaveCount(1);
+  await expect(page.locator('.member [data-buff=ruby]')).toHaveCount(1);
+  await page.screenshot({path:'e2e/screenshots/jewels-battle.png'});
+  const saved=(await read(page))?.life?.workshop;
+  expect(saved?.sockets).toEqual([{uid:'u2',jewel:'ruby'}]);
+  expect(saved?.meal).toEqual({dish:'grill',left:3});
+  await page.locator('[data-use=ruby]').tap();
+  await expect(page.locator('.member [data-buff=ruby]')).toHaveCount(0);
+  await expect(page.locator('.member [data-buff=grill]')).toHaveCount(3);
+  await page.locator('#pause').tap();
+  await expect(page.getByText('全員　川魚の塩焼き　与ダメージ+8%')).toBeVisible();
+  await page.getByRole('button',{name:'編成に戻る'}).tap();
+  expect((await read(page))?.life?.workshop.meal?.left).toBe(3);
+  expect(errors).toEqual([]);
 });

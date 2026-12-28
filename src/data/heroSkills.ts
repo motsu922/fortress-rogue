@@ -64,9 +64,6 @@ export const HERO_SKILLS: Partial<Record<TankId, Kit>> = {
   vulcan: {play:'重弾で足場を崩し、固まった相手には連鎖雷', counter:'味方と間隔を空け、流星を誘う', skills:{
     normal:shot(135), thunder:lightning(235,165,155), meteor:shot(355,2),
   }},
-  vulcan_titan: {play:'味方が並べば分裂、遠い敵には追尾を渡す', counter:'強化弾を撃つ前に射手を止める', skills:{
-    normal:shot(203), mod_scatter:area(115,1), mod_homing:area(125,0),
-  }},
   phantom_mirage: {play:'決闘で狙う敵を固定し、次の狙撃で倒す', counter:'決闘の相手を守護役でかばう', skills:{
     bullet:shot(258), duel_shot:shot(290,1), rail:shot(370,2),
   }},
@@ -156,9 +153,6 @@ export const HERO_SKILLS: Partial<Record<TankId, Kit>> = {
   }},
   gambler: {play:'サイコロで勝負し、壁際は跳弾、開けた所は狙撃', counter:'壁に背を付けず射線を切る', skills:{
     dice_shot:shot(254), bouncer:shot(241,1), rail:shot(352,2),
-  }},
-  porter: {play:'味方を鼓舞し、接近したい仲間を敵のそばへ運ぶ', counter:'着地先に炎や氷の場を置く', skills:{
-    normal:shot(249), rally:area(115,1), ally_throw:{cd:1,shield:.12},
   }},
   zakar: {play:'開幕から冥府の兵と攻め、竜群で横一列を弱らせる', counter:'天井を使い、同じ場所に留まらない', skills:{
     normal:{}, meteor:{cd:1}, airstrike:raid(171,2,36),

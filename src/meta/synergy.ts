@@ -95,12 +95,7 @@ function roleHint(support: TankDef, partner: TankDef): PartyHint | undefined {
   if (support.flagBearer && weapons.some(id => WEAPONS[id].warhead.turret)) {
     return { title: '増援', text: support.name + 'の近くで追加の手番をもらい、使い魔を置き直す' };
   }
-  if (support.weapons.includes('ally_throw')) {
-    if (partner.catLanding) return { title: '高台', text: '仲間投げで高い足場に乗せて、下の敵へ跳び掛かる' };
-    if (weapons.some(id => WEAPONS[id].leap?.damage)) {
-      return { title: '突撃', text: '仲間投げで間合いを詰め、着地した仲間の突撃を狙う' };
-    }
-  }
+
 }
 
 /** 2人の技の相性。並び順には依存しない。 */
@@ -130,6 +125,12 @@ export function pairHint(first: TankId, second: TankId): PartyHint | undefined {
     return { title: '集敵', text: '大磁石で敵を集めてまとめて爆破。磁力の印で威力アップ' };
   }
   if (has('magnet_tinker') && has('anemone')) return { title: '集敵', text: '大磁石で敵を使い魔の射程に集め、撃ち続ける' };
+  if (has('magnet_tinker') && has('glen')) return { title: '集敵', text: '大磁石で敵を集め、火竜の咆哮の扇に収める' };
+  if (has('magnet_tinker') && has('vulcan')) return { title: '集敵', text: '大磁石で敵を集め、流星をまとめて当てる' };
+  if (has('shadow_hunter') && has('anemone')) return { title: '足止め', text: '影縫いで人形の射程から逃がさず、集中攻撃する' };
+  if (has('shadow_hunter') && has('cat_blades')) return { title: '足止め', text: '影縫いで敵を止め、弧を描く斬撃の着地点を狙いやすくする' };
+  if (has('dragonblood') && has('sakura_miko')) return { title: '逆鱗', text: '前で攻撃を受けたガルドを桜の結界で回復し、逆鱗を狙う' };
+  if (has('harmonia') && has('marionetta')) return { title: '総攻撃', text: '子守歌で敵の動きを止めて騎士をそろえ、号令で一斉攻撃' };
   if (has('life_mage')) {
     if (has('flag_captain')) return { title: '連続', text: '旗でもらった手番なら、命の灯火のHPを払わずにもう1回動ける' };
     if (['seraph_knight', 'medic', 'twilight_priest', 'flower_fairy', 'sakura_miko'].includes(other('life_mage'))) {
@@ -152,14 +153,10 @@ export function pairHint(first: TankId, second: TankId): PartyHint | undefined {
   if (has('shino') && (has('flag_captain') || has('harmonia'))) return { title: '連続', text: '追加の手番で、煙幕の直後に強化された一閃を狙える' };
   if (has('abyss_knight') && NINJAS.includes(other('abyss_knight'))) return { title: '影討ち', text: '魂の刻印がある敵を斬ると、影の兵が1体追撃' };
   if (has('smoke_alchemist') && has('drax_hunter')) return { title: '弱点', text: '薬瓶で弱点の印を付けてから、竜狩りの銛を狙う' };
-  if (has('vulcan_titan') && shooterFactor(TANKS[other('vulcan_titan')]) >= 0.7) {
-    return { title: '改造', text: '改造薬で味方の次の一発に分裂や追尾を付ける' };
-  }
   if (has('dragonblood') && has('medic')) return { title: '逆鱗', text: '受けたダメージをためたまま回復して、逆鱗を解放' };
   if (has('guardian') && (has('storm') || has('vulcan'))) return { title: '守護', text: '後ろからアルトを通して撃つと、コンボで威力が上がる' };
   if (has('elf_archer') && has('storm')) return { title: '追尾', text: 'ミントの矢をリーフェに通して、敵へ曲がる矢に' };
   if (has('sakura_miko') && (has('firework_maker') || has('star_princess'))) return { title: '散弾', text: 'サクヤを通して撃つと桜の加護で弾が分かれる' };
-  if (has('porter') && (has('crimson_sword') || has('seraph_knight'))) return { title: '突撃', text: '仲間投げで敵の近くへ。着地後は近接攻撃を狙おう' };
   if (has('harmonia') && has('gambler')) return { title: '再挑戦', text: 'アンコールでもう一度サイコロを振る' };
   return roleHint(TANKS[first], TANKS[second]) ?? roleHint(TANKS[second], TANKS[first]);
 }

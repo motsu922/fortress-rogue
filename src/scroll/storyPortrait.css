@@ -146,3 +146,10 @@
   .vertical .command .order {max-width:41px}
   .vertical .command .member .crop {top:-15px;transform:translateX(-50%) scale(.56)}
 }
+
+/* 料理と宝石は顔札の内側に小さく表示。タップ対象は増やさない。 */
+.command .member .life-marks {position:absolute;display:flex;gap:5px;left:4px;top:28px;pointer-events:none;filter:drop-shadow(0 1px 1px #140c2b)}
+.command .member .life-marks span {display:block;width:13px;height:13px;background:currentColor;box-shadow:inset 2px 2px 0 #fff8,inset -2px -2px #29063670}
+.command .member .life-marks .jewel {transform:rotate(45deg) scale(.8);border-radius:2px}
+.command .member .life-marks .meal {border-radius:3px 3px 12px 12px;height:10px;margin-top:2px;border-top:2px solid #ffeabe}
+.vertical .command .member .life-marks {top:29px;left:3px;gap:3px;transform:scale(.86);transform-origin:top left}

@@ -1,3 +1,4 @@
+import { effectText, RECIPES } from '../data/workshop';
 import { bonusLine } from '../data/partyBonus';
 import { MID_BOSS, MID_MOVE, type MidId } from '../data/midBosses';
 import { PORTRAIT_FOCUS } from '../data/portraitFocus';
@@ -125,6 +126,16 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
   const developments=new Set<number>();
   const bench=roster && stage?.roster && !duel ? new StoryBench({
     world, roster, active:()=>party,
+    applyLife:(buffs,message)=>{
+      if(!playing()) return;
+      battle.input({kind:'life',buffs});
+      battle.heroes.forEach((h,i)=>{
+        party[i]=h.def;
+        markLife(members[i],h.def);
+      });
+      announce(message,2.4);
+      sound.sound('select'); haptic('light');
+    },
     develop:index=>{
       developments.add(index);
       applyDevelopment();
@@ -147,7 +158,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
     byId('stage').dataset.number=roster.stageId;
     const tip=document.createElement('small');
     tip.className='tilt-hint';
-    tip.textContent='縦持ちで連戦・編成・強化・装備';
+    tip.textContent='縦持ちで連戦・編成・強化・装備・生活';
     byId('start').insertBefore(tip,byId('go'));
   }
   function cancelRelay() {
@@ -194,12 +205,31 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
     bench.finish(outgoing.def.name+' → '+hero.name+'　'+(recalled?'仕事から帰還':battle.bonus?.name??''));
     sound.sound('select'); haptic('medium');
   }
+  // 技の予約や操作はそのままに、顔の横の効果印だけを更新。
+  function markLife(el:HTMLElement,p:ValleyHero) {
+    el.querySelector('.life-marks')?.remove();
+    const meal=p.life?.dish,gem=p.life?.jewel;
+    if(!meal && !gem) return;
+    const marks=document.createElement('span');
+    marks.className='life-marks';
+    for(const id of [meal,gem]) if(id) {
+      const mark=document.createElement('span');
+      mark.className=id===gem?'jewel':'meal';
+      mark.dataset.buff=id;
+      mark.title=RECIPES[id].name+'　'+effectText(id);
+      mark.setAttribute('aria-label',mark.title);
+      mark.style.color=RECIPES[id].color;
+      marks.append(mark);
+    }
+    el.append(marks);
+  }
   const card = (p: ValleyHero, i: number, rival = false) => {
     const el = document.createElement('button');
     el.className = 'member';
     el.dataset.hero = p.id;
     el.setAttribute('aria-label', p.name + (valley ? duel ? '' : 'の作戦を選ぶ' : 'を操作'));
     el.innerHTML = '<span class="crop"></span><span class="hp"><i></i></span><b>' + p.name + '</b>';
+    markLife(el,p);
     if (p.level) { const level=document.createElement('small'); level.textContent='Lv.'+p.level; el.append(level); }
     const portrait = art.images['face' + p.id].cloneNode() as HTMLImageElement;
     const [x,y] = PORTRAIT_FOCUS[p.id] ?? [240,160];
@@ -400,6 +430,18 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
         line.className = 'kit';
         line.textContent = h.def.name + '　' + h.def.kit.passive + (h.def.kit.unit.landShock ? '　回避の終わりに周囲へ衝撃波' : '');
         panel.append(line);
+      }
+      if(valley && !duel) {
+        const dish=g.heroes[0]?.def.life?.dish;
+        const lines=dish?['全員　'+RECIPES[dish].name+'　'+effectText(dish)]:[];
+        for(const h of g.heroes) {
+          const gem=h.def.life?.jewel;
+          if(gem) lines.push(h.def.name+'　'+RECIPES[gem].name+'　'+effectText(gem));
+        }
+        for(const text of lines) {
+          const line=document.createElement('p');
+          line.className='kit'; line.textContent=text; panel.append(line);
+        }
       }
       // 対戦はやり直せない
       if (!duel) buttons.push(['最初から', restart]);

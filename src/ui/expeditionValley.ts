@@ -22,6 +22,7 @@ import {
 } from '../meta/expedition';
 import { battleXp, giveXp } from '../meta/progression';
 import { persist, save } from '../meta/store';
+import { finishMealBattle } from '../meta/workshop';
 import { expeditionValleyStage } from '../meta/valleyModes';
 import { valleyDropOf, valleyDrops } from '../meta/valleyStory';
 import { liveOps } from '../net/ops';
@@ -156,6 +157,7 @@ class Route {
   private grant(game: ScrollBattle, run: RunState, nodeId: number, difficulty: Difficulty, members: number[], rate: number): string {
     if (new URLSearchParams(location.search).get('auto') === '1') return '';
     const win = game.state === 'won';
+    finishMealBattle(save);
     const battle = valleyResult(game);
     syncTraining();
     let xp = 0;

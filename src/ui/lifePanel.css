@@ -68,3 +68,73 @@ section {position:relative;display:grid;align-items:center;grid-template-columns
   .wide .scene {height:48px}
   .panel {padding:8px}
 }
+
+/* 採集、料理、宝石加工は同じ下段で切り替える。 */
+.work-tabs {display:grid;grid-template-columns: .76fr 1fr 1.26fr;gap:5px;margin-bottom:6px}
+.work-tabs button {display:flex;align-items:center;justify-content:center;gap:6px;padding:0 4px}
+.work-tabs small {font-size:11px;line-height:1.65;background:#170e24a3;color:#fff0c8;padding:0 5px;border-radius:4px}
+.work-tabs [aria-pressed=true],.list [aria-pressed=true] {background:linear-gradient(#225856,#15333f);color:#a1ffe4;border-color:#79d5c5}
+.maker {display:flex;align-items:center;gap:8px;position:relative;overflow:hidden;border-radius:7px;background:linear-gradient(105deg,#653929,#352138 63%);padding:4px 8px 4px 0;border:1px solid #a47658}
+.maker.cut {background:linear-gradient(105deg,#224864,#302242 65%);border-color:#567aa0}
+.maker>.face {width:60px;align-self:center;margin-block:-13px;flex-shrink:0;overflow:visible;isolation:isolate}
+.maker>.face img {z-index:-1}
+.maker>div {position:relative;text-shadow:0 1px 2px #190d22,0 0 4px #190d22}
+.maker small,.recipe small {display:block;font-size:12px;font-weight:500;color:#f6d9b7;line-height:1.35}
+.maker.cut small {color:#bbeeff}
+.ongoing,.wearer {margin-left:auto;text-align:right}
+.wearer {display:flex;align-items:center;gap:6px;padding:1px 8px 1px 4px;white-space:nowrap;background:#211d32;border:1px solid #9b90c0}
+.wearer .face {width:34px;border-radius:4px}
+.recipes {display:grid;gap:5px;margin-top:5px}
+.recipe {display:grid;grid-template-columns:38px 1fr 106px 106px;align-items:center;gap:9px;border:1px solid #635060;background:linear-gradient(100deg,#392b43,#261e31);padding:3px 5px;border-radius:6px}
+.recipe.selected {border-color:#5bc0ae;background:linear-gradient(105deg,#1d454b,#241b33)}
+.recipe-icon {display:grid;place-items:center;background:#140f25a6;border-radius:50%;aspect-ratio:1}
+.recipe-icon svg {width:84%}
+.recipe button {font-size:13px;line-height:1.2;min-height:38px}
+.recipe .make {display:flex;justify-content:center;align-items:center;gap:6px}
+.recipe small {color:#ded3e2}
+.recipe button small {color:inherit;font-size:11px}
+.recipe .worn {color:#9aefd9;border-color:#448d86;background:#193339}
+.feedback {color:#a3fee0;margin:4px 0}
+.feedback:empty {display:none}
+.exchange,.replace-meal {display:flex;gap:8px;align-items:center;justify-content:center;white-space:normal;font-size:13px}
+.replace-meal {min-height:86px;padding:7px}
+.exchange {color:#cbb8ce;margin-top:7px}
+.exchange img {width:24px;height:24px;image-rendering:pixelated}
+.wide header {margin-bottom:6px;font-size:17px}
+.wide .maker {min-height:46px}
+.panel[data-making] {padding-block:6px;position:relative}
+.wide:has(.recipes) .work-tabs {padding-right:85px}
+.panel[data-making] header {display:block;position:absolute;right:14px;top:6px}
+.panel[data-making] header strong {display:none}
+.compact .work-tabs {position:sticky;top:-4px;z-index:3;background:#211932;padding-block:2px;margin:0 0 3px}
+.compact .work-tabs button {min-height:34px;gap:4px;font-size:12px}
+.compact .recipe {grid-template-columns:30px minmax(0,1fr) 64px 56px;gap:5px;padding:1px 4px}
+.compact .recipe button {min-height:35px;padding:1px 2px;font-size:12px}
+.compact .recipe .make {display:block}
+.compact .recipe small,.compact .maker small {font-size:11px}
+.compact .maker {padding:0 4px 0 0;gap:4px;min-height:38px}
+.compact .maker>.face {width:46px}
+.compact .maker .wearer {padding:0 4px;font-size:12px}
+.compact .recipes {gap:3px;margin-top:3px}
+.compact .feedback {margin:2px 0}
+.compact:has(.recipes) .work-tabs {padding-block:0;margin-bottom:2px}
+.compact .maker small,.compact .recipe small {line-height:1.14}
+.compact .recipes+.feedback:not(:empty) {font-size:11px}
+@media (min-height:820px) {
+  .compact .recipes {gap:2px}
+  .compact .recipe {padding-block:0}
+  .compact .recipe button {min-height:37px}
+}
+.compact .exchange {font-size:12px}
+@media(max-width:365px) {
+  .compact .recipe {grid-template-columns:22px 1fr 48px 48px;font-size:12px}
+  .compact .wearer .face {display:none}
+  .compact .maker {font-size:12px}
+  .compact .work-tabs small {padding:0 2px;font-size:10px}
+}
+@media(max-height:395px) {
+  .wide .scene {height:60px}
+  .wide .recipe {padding-block:1px}
+  .wide .exchange {margin-top:4px}
+  .wide p {margin-top:4px}
+}

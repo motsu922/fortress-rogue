@@ -38,7 +38,8 @@ describe('控えの仕事',()=>{
     expect(collectWork(resumed,'mining',after(75))).toBe(1);
     const next=sanitizeSave(resumed);
     expect(collectWork(next,'fishing',after(75))).toBe(0);
-    expect(next.materials).toMatchObject({book_s:2,stone:1});
+    expect(next.life?.workshop).toMatchObject({fish:2,ore:1});
+    expect(next.materials).toEqual({});
     expect(collectWork(next,'fishing',after(90))).toBe(1);
   });
   it('担当と仕事ごとに上達し、8個目の直後から次の所要時間を短縮する',()=>{

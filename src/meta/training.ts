@@ -97,6 +97,11 @@ function settle(u: HeroUnit, h: Trainee, now: number, xp: number, chance: number
   if (!h.pending) h.waitMs -= ms;
 }
 
+/** 専任に移る時点までの訓練を、控えから外す前に精算。 */
+export function finishArtisanTraining(u:HeroUnit,h:Trainee,now:number) {
+  if(Number.isSafeInteger(now) && now>h.updatedAt) settle(u,h,now,1,1);
+}
+
 export function advanceTraining(save: SaveData, now: number, ops: readonly Campaign[] = []): boolean {
   if (!save.training || !Number.isSafeInteger(now) || now < 0) return false;
   let changed = false;

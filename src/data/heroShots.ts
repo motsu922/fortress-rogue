@@ -89,7 +89,6 @@ export const HERO_SHOTS: Partial<Record<TankId, HeroShot>> = {
   quick_gunner: { thing: '細い光の弾', fx: 'gunfire', len: 18, ghost: true, colors: [0xff5ab0, 0xffffff] },
   // 毒の泡
   smoke_alchemist: { thing: 'どくろの小瓶', fx: 'poison', len: 13, spin: 'slow', colors: [0x7aff5a, 0x2a8a3a] },
-  vulcan_titan: { thing: '青く光る薬瓶', fx: 'poison', len: 14, spin: 'slow', colors: [0x5ac8ff, 0xb0f0ff] },
   // 音符
   harmonia: { thing: '音符', fx: 'note', len: 20, colors: [0xffd860, 0xff8ad8] },
   // 歯車と糸
@@ -97,7 +96,6 @@ export const HERO_SHOTS: Partial<Record<TankId, HeroShot>> = {
   marionetta: { thing: '金の糸がついた小さな人形', fx: 'gear', len: 22, colors: [0xffd860, 0xff4a6a] },
   // 岩の破片
   dragonblood: { thing: '竜の爪の刃', fx: 'rock', len: 22, colors: [0xffb030, 0x8a6a4a] },
-  porter: { thing: '本物の石ころ', fx: 'rock', len: 11, spin: 'slow', colors: [0xb0a090, 0x6a5a4a] },
   // ストーリーの専用キャラ・組み合わせの新キャラ（DECISIONS 479・480）：演出だけ。専用の投げる物の絵はまだ無く、各自の弾の絵のまま
   zakar: { thing: '冥府の紫の魔弾', fx: 'shadow', len: 20, ghost: true, colors: [0xb040ff, 0x200a30] },
   drax_hunter: { thing: '竜狩りの銛', fx: 'rock', len: 26, colors: [0xb070ff, 0x6a5a4a] },

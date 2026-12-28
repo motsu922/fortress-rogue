@@ -1,35 +1,13 @@
 import type Phaser from 'phaser';
 import { LIFE, WORKS, type Work } from '../data/life';
-import { MATERIALS } from '../data/materials';
-import { PORTRAIT_FOCUS } from '../data/portraitFocus';
-import { PORTRAIT_W } from '../data/portraits';
+import { button, el, face } from './lifeParts';
+import { drawWorkshop } from './workshopPanel';
+import type { Trade } from '../data/workshop';
 import { HERO_LIST, TANKS, type TankId } from '../data/tanks';
 import { assignWork, collectWork, inspectLife, nextWorkMs, WORK_SCALE, workLevel, workMs, type LifeState } from '../meta/life';
 import { persist, save } from '../meta/store';
 import styles from './lifePanel.css?inline';
 
-function el<K extends keyof HTMLElementTagNameMap>(tag:K, text='', css='') {
-  const n=document.createElement(tag);
-  n.className=css;
-  n.textContent=text;
-  return n;
-}
-function button(label:string,action:()=>void,css='') {
-  const b=el('button',label,css);
-  b.type='button';
-  b.onclick=action;
-  return b;
-}
-function face(id:TankId) {
-  const box=el('span','','face'), img=el('img');
-  const [x,y]=PORTRAIT_FOCUS[id]??[240,160];
-  img.alt='';img.draggable=false;img.loading='lazy';
-  img.style.left=(50-x*170/PORTRAIT_W)+'%';
-  img.style.top=(40-y*170/PORTRAIT_W)+'%';
-  img.src='./portraits/'+id+'.webp';
-  box.append(img);
-  return box;
-}
 function time(ms:number) {
   const sec=Math.ceil(ms/1000);
   return Math.floor(sec/60)+'分'+String(sec%60).padStart(2,'0')+'秒';
@@ -40,21 +18,45 @@ const icon = {
 };
 
 /** ホームと戦闘の下段で共用。戦闘中は出撃時の編成と現在の戦列を両方確認する。 */
-export function mountWorkPanel(panel:HTMLElement,active:readonly TankId[]=[]) {
+export type WorkMenu={section?:'gather'|Trade;target?:TankId};
+export function mountWorkPanel(panel:HTMLElement,active:readonly TankId[]=[],apply?:(message:string)=>void,menu:WorkMenu={}) {
   const host=el('div');
   panel.append(host);
   const root=host.attachShadow({mode:'open'});
   const area=el('div','',active.length?'compact':'wide');
   root.append(el('style',styles),area);
   const unit=(uid:string|null)=>save.units.find(u=>u.uid===uid);
-  const show=(message='')=>{
+  let target=menu.target??active[0]??save.team[0].tank;
+  type Tab='gather'|Trade;
+  function render(tab:Tab,message='',reset=false) {
+    menu.section=tab;
+    panel.toggleAttribute('data-making',tab!=='gather');
     area.replaceChildren();
+    if(reset) panel.scrollTop=0;
+    const nav=el('nav','','work-tabs');
+    const w=save.life?.workshop;
+    for(const [key,label] of [['gather','採集'],['cooking','料理'],['cutting','宝石加工']] as const) {
+      const b=button(label,()=>render(key,'',true));
+      if(key!=='gather') b.append(el('small',key==='cooking'?'魚 '+(w?.fish??0):'鉱石 '+(w?.ore??0)));
+      b.setAttribute('aria-pressed',String(tab===key));
+      b.dataset.trade=key;
+      nav.append(b);
+    }
+    area.append(nav);
+    if(tab!=='gather') {
+      drawWorkshop(area,tab,message,active,target,(msg,id)=>{
+        if(id) { menu.target=target=id; panel.scrollTop=0; }
+        render(tab,msg);
+      },apply);
+      return;
+    }
+    const show=(msg:string)=>render('gather',msg);
     const row=el('div','','sites');
     const notice=el('p',message || 'アプリを閉じても収穫。出撃すると担当を外れます。');
     notice.setAttribute('role','status');
     area.append(row,notice);
     const updates=WORKS.map(key=>{
-      const def=LIFE[key], reward=MATERIALS[def.material].name;
+      const def=LIFE[key];
       const box=el('section','',key);
       const art=el('div','','scene');
       art.style.setProperty('--scene','url("./backgrounds/valley/'+(key==='fishing'?'dayMeadow':'sunsetCanyon')+'.webp")');
@@ -69,8 +71,7 @@ export function mountWorkPanel(panel:HTMLElement,active:readonly TankId[]=[]) {
       line.append(label,title,qty);
       const bar=el('div','','meter'), fill=el('i');
       bar.append(fill);
-      const details=el('div','','line details'), product=el('span',reward), item=el('img');
-      item.alt='';item.src='./sprites/items/'+def.material+'.png';product.prepend(item);
+      const details=el('div','','line details'), product=el('span',key==='fishing'?'料理に使う':'宝石に加工');
       details.append(timer,product);
       const main=el('div','','info');
       main.append(line,bar,details);
@@ -79,7 +80,7 @@ export function mountWorkPanel(panel:HTMLElement,active:readonly TankId[]=[]) {
       choose.setAttribute('aria-label',def.name+'を'+(worker?'交代':'任せる'));
       const take=button('受取',()=>{
         const n=collectWork(save,key,Date.now());
-        if(n) show(persist()?def.product+n+def.counter+'を交換し、'+reward+' ×'+n+'を受け取りました':'保存できませんでした');
+        if(n) show(persist()?def.product+n+def.counter+'を受け取りました':'保存できませんでした');
       },'take');
       take.setAttribute('aria-label',def.name+'の成果を受け取る');
       take.dataset.collect=key;
@@ -104,8 +105,9 @@ export function mountWorkPanel(panel:HTMLElement,active:readonly TankId[]=[]) {
       if(WORKS.some(k=>state[k].uid && state[k].stock<LIFE.storage)) setTimeout(tick,1000);
     };
     tick();
-  };
+  }
   function picker(key:Work) {
+    const show=(msg='')=>render('gather',msg,true);
     const state=inspectLife(save,Date.now()),def=LIFE[key];
     const actions=el('div','','actions');
     const current=unit(state[key].uid);
@@ -135,17 +137,17 @@ export function mountWorkPanel(panel:HTMLElement,active:readonly TankId[]=[]) {
     else area.append(el('p','収穫'+LIFE.levelEvery+'回ごとに時間を短縮（最大Lv.'+LIFE.minutes.length+'）。'+
       (active.some(id=>!save.team.some(t=>t.tank===id))?' 戦闘で控えに戻った仲間は決着後に選べます。':'')));
   }
-  show();
+  render(menu.section??'gather','',true);
 }
 
 /** 画面の外に触れても、後ろの編成や訓練には入力を渡さない。 */
 export function openLife(scene:Phaser.Scene) {
   const dialog=el('dialog');
   dialog.id='party-life';
-  dialog.setAttribute('aria-label','控えの仕事');
+  dialog.setAttribute('aria-label','生活の拠点');
   const host=el('div'),root=host.attachShadow({mode:'open'});
   const panel=el('div','','panel'), head=el('header');
-  head.append(el('strong','控えの仕事'),button('閉じる',()=>dialog.close()));
+  head.append(el('strong','生活の拠点'),button('閉じる',()=>dialog.close()));
   panel.append(head);
   root.append(el('style',styles),panel);
   dialog.append(el('style','dialog#party-life{border:0;padding:0;background:none;width:min(760px,91vw);max-width:100%;max-height:92dvh;margin:auto;overflow:auto}dialog#party-life::backdrop{background:#0b071aca}'),host);

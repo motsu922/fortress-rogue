@@ -1,11 +1,12 @@
 import { LIFE, WORKS, type Work } from '../data/life';
+import { emptyWorkshop, sanitizeWorkshop, type Workshop } from './workshop';
 import type { SaveData } from './collection';
 
 type Site = { uid:string|null; stamp:number; progress:number; stock:number };
 type Worker = { uid:string; fishing:number; mining:number };
-export type LifeState = { fishing:Site; mining:Site; workers:Worker[] };
+export type LifeState = { fishing:Site; mining:Site; workers:Worker[]; workshop:Workshop };
 const site = ():Site=>({uid:null,stamp:0,progress:0,stock:0});
-export const freshLife=():LifeState=>({fishing:site(),mining:site(),workers:[]});
+export const freshLife=():LifeState=>({fishing:site(),mining:site(),workers:[],workshop:emptyWorkshop()});
 const cap=(v:unknown,max:number)=>typeof v==='number' && Number.isFinite(v)?Math.min(max,Math.max(0,Math.floor(v))):0;
 const valid=(ms:number)=>Number.isSafeInteger(ms) && ms>=0;
 // 各レベルの所要ミリ秒の最小公倍数を100%にする。交代や途中受取で1ミリ秒ずつ遅れない。
@@ -20,6 +21,7 @@ const reserve=(save:Party,uid:string)=>save.units.some(u=>u.uid===uid) && !save.
 export function sanitizeLife(raw:unknown,save:Party):LifeState|undefined {
   if(!raw || typeof raw!=='object' || Array.isArray(raw)) return;
   const out=freshLife(), v=raw as Partial<LifeState>;
+  out.workshop=sanitizeWorkshop(v.workshop,save);
   if(Array.isArray(v.workers)) for(const w of v.workers) {
     if(!w || !save.units.some(u=>u.uid===w.uid) || out.workers.some(u=>u.uid===w.uid)) continue;
     out.workers.push({uid:w.uid,fishing:cap(w.fishing,maxXp),mining:cap(w.mining,maxXp)});
@@ -70,6 +72,14 @@ function settle(state:LifeState,key:Work,now:number) {
   }
 }
 
+/** 旧版で仕事中の専任者は移行時刻まで精算し、倉庫と端数を残す。 */
+export function endOldWork(state:LifeState,uid:string,now:number) {
+  for(const k of WORKS) if(state[k].uid===uid) {
+    if(valid(now)) settle(state,k,now);
+    state[k].uid=null;
+  }
+}
+
 /** 表示時は写しだけを進める。セーブは担当変更、交代、受け取りのときだけ。 */
 export function inspectLife(save:SaveData,now:number) {
   const state=sanitizeLife(save.life,save)??freshLife();
@@ -91,15 +101,17 @@ export function recallWorker(save:SaveData,uid:string,now:number) {
   return !!k && assignWork(save,k,null,now);
 }
 
-/** 魚と鉱石を現行の育成素材へ交換。再読込・再受取でも同じ分を二度渡さない。 */
+/** 魚と鉱石を保管。再読込・再受取でも同じ分を二度渡さない。 */
 export function collectWork(save:SaveData,key:Work,now:number) {
   if(!save.life || !valid(now)) return 0;
   const state=save.life,s=state[key];
   settle(state,key,now);
   const n=s.stock;
   if(!n) return 0;
-  const id=LIFE[key].material;
-  save.materials[id]=(save.materials[id]??0)+n;
+  const item=key==='fishing'?'fish':'ore';
+  const total=state.workshop[item]+n;
+  if(!Number.isSafeInteger(total)) return 0;
+  state.workshop[item]=total;
   s.stock=0;
   return n;
 }

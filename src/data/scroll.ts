@@ -7,6 +7,7 @@ import { MID_BOSS, type MidId } from './midBosses';
 export type BasicKind = 'slash' | 'arrow' | 'orb' | 'bullet';
 export type ValleySkill = 'cut' | 'fan' | 'meteor' | 'shield' | 'heal' | 'frost' | 'burst' | 'rally' | 'drain';
 export interface ValleyHero {
+  life?:import('./workshop').LifeBuff;
   kit?: import('./valleyKit').ValleyKit;
   id: TankId; base?: TankId; name: string; hp: number; power: number; reach: number; interval: number;
   skill: string; cd: number; color: string; basic: BasicKind; art: ValleySkill;

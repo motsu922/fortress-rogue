@@ -2,7 +2,8 @@ import type Phaser from 'phaser';
 import { storyRotation } from '../platform/battleOrientation';
 import { chapterOf } from '../data/story';
 import { grantBattle } from './battleRewards';
-import { mountWorkPanel } from './lifePanel';
+import { mountWorkPanel, type WorkMenu } from './lifePanel';
+import { finishMealBattle, lifeBuff } from '../meta/workshop';
 import { recallWorker } from '../meta/life';
 import { storyCamp } from './storyCamp';
 import { HERO_LIST, TANKS } from '../data/tanks';
@@ -57,6 +58,7 @@ export async function launchValley(scene: Phaser.Scene, config: BattleConfig) {
   const auto = new URLSearchParams(location.search).get('auto') === '1';
   const session:StorySession|undefined = config.story && !auto ?
     {chain:true, tab:'party', slot:0, part:'weapon'} : undefined;
+  const menu:WorkMenu={};
   let finished = false;
   try {
     const { playValley } = await import('../scroll/trial');
@@ -75,7 +77,9 @@ export async function launchValley(scene: Phaser.Scene, config: BattleConfig) {
         roster={
           session,stageId:config.story.stageId,
           camp:(panel,hero,refresh)=>storyCamp(panel,session,hero,refresh),
-          life:(panel,active)=>mountWorkPanel(panel,active.map(h=>h.id)),
+          life:(panel,active,apply)=>mountWorkPanel(panel,active.map(h=>h.id),message=>{
+            apply(active.map(h=>lifeBuff(save,units.find(u=>u.tank===h.id)?.uid)),message);
+          },menu),
           recall:id=>{
             const u=units.find(t=>t.tank===id);
             if(!u || !recallWorker(save,u.uid,Date.now())) return false;
@@ -95,6 +99,7 @@ export async function launchValley(scene: Phaser.Scene, config: BattleConfig) {
         if(session?.cleared && config.story) scene.scene.start('Story',{chapter:chapterOf(config.story.stageId)?.id});
         return;
       }
+      if(!auto && !config.arena) finishMealBattle(save);
       const battle = valleyResult(game);
       // 戦闘を最後まで遊んだ時だけ編成に反映。途中離脱では退避前のセーブを守る。
       if(roster) {

@@ -6,6 +6,7 @@ import { ENERGY, QUIRK } from '../data/valleyEnergy';
 import { STYLES } from '../data/battleStyles';
 import { COVER_REDUCTION } from '../data/tanks';
 import { VALLEY } from '../data/scroll';
+import { lifeBonus, REGEN_SECONDS } from '../data/workshop';
 import { ACTION_SEC as TURN, type ValleyMove } from '../data/valleyKit';
 import { RELIC } from '../data/relics';
 import type { LinkKind } from '../data/links';
@@ -31,6 +32,7 @@ interface Pet extends Point {
   /** からくりが主人のまわりで守る位置の番号 */
   post?:number;
 }
+const SOUP_TICKS=Math.round(REGEN_SECONDS/DT);
 export interface HeroState {
   /** 命の炎の吸収を、強化を消費して放った攻撃だけに付ける。 */
   drainShot?: number; drainActions?: number;
@@ -42,6 +44,8 @@ export interface HeroState {
   petBuff:number; petTime:number; decoy:number; storedLoss:number;
   /** 癒しの祝福（遠征）の次の回復までの秒数 */
   blessWait:number;
+  /** スープの次の回復までの固定ステップ数 */
+  soupTicks:number;
   undying?:{owner:number;scale:number}; saved?:boolean;
   /** 弁当で次の技から引くコスト、サイコロで決まった大穴狙いのコスト（DECISIONS 734） */
   meal:number; luck?:number;
@@ -67,7 +71,7 @@ export interface HeroState {
   hurtAt:number; echo?:{slot:number;at:number};
 }
 export const heroState=():HeroState=>({barrier:0,barrierBy:-1,barrierTime:0,entryReady:0,hidden:0,wrath:0,endured:false,twin:false,
-  boost:1,actions:0,blast:1,last:-1,nextAuto:0,coverTime:0,petBuff:1,petTime:0,decoy:0,storedLoss:0,blessWait:TURN,meal:0,sneak:0,backAt:0,rapid:0,brace:0,howl:false,prayed:false,leaf:0,veil:0,hurtAt:-99,toll:false});
+  boost:1,actions:0,blast:1,last:-1,nextAuto:0,coverTime:0,petBuff:1,petTime:0,decoy:0,storedLoss:0,blessWait:TURN,soupTicks:SOUP_TICKS,meal:0,sneak:0,backAt:0,rapid:0,brace:0,howl:false,prayed:false,leaf:0,veil:0,hurtAt:-99,toll:false});
 export interface EnemyState {
   sleep:number; wake:number; root:number; magnet:number; mark:number; markOwner?:number;
   soul?:{owner:number;time:number};
@@ -187,7 +191,7 @@ export class ValleyEffects {
       const duel=rival && rival!==h ? rival.fx.duel!.others:1;
       const sanctuary=this.fields.find(z=>z.kind==='sanctuary' && gap2(z,h)<=z.radius);
       const n=Math.round(value*duel*(sanctuary ? .75 : 1)*(this.g.energy!==undefined && this.inside(h,'heal') ? QUIRK.ward : 1)*taken*(h.def.armor??1)*STYLES[h.style].take*(h.hp<=h.maxHp*.3?1-(h.def.gear?.lowDef??0):1)*
-        (this.g.perk===2 ? .6:1)*(this.g.bonus?.take ?? 1));
+        (this.g.perk===2 ? .6:1)*(this.g.bonus?.take ?? 1)*(1-lifeBonus(h.def.life,'guard')));
       const block=Math.min(n,f.barrier);
       f.barrier-=block; h.prevented+=block;
       if(!covered && f.barrierBy!==h.index) { this.protect(this.g.heroes[f.barrierBy],block); this.g.thank('guard',f.barrierBy,h,block/h.maxHp); }
@@ -448,6 +452,12 @@ export class ValleyEffects {
       f.hidden=Math.max(0,f.hidden-DT); f.coverTime=Math.max(0,f.coverTime-DT);
       if(f.duel && ((f.duel.time-=DT)<=0||!f.duel.e.hp)) f.duel=undefined;
       if(f.petTime && (f.petTime-=DT)<=0) {f.petBuff=1; f.petTime=0;}
+      const regen=lifeBonus(h.def.life,'regen');
+      if(!regen) f.soupTicks=SOUP_TICKS;
+      else if(--f.soupTicks<=0) {
+        f.soupTicks=SOUP_TICKS;
+        this.heal(h,h,h.maxHp*regen,true);
+      }
       const bless=h.def.run?.regen;
       if(bless && (f.blessWait-=DT)<=0) { f.blessWait+=TURN; this.heal(h,h,h.maxHp*bless,true); }
       if(f.regen && (f.regen.wait-=DT)<=0) {

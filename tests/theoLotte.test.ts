@@ -3,8 +3,8 @@ import { HERO_LIST, TANKS } from '../src/data/tanks';
 import { WEAPONS } from '../src/data/weapons';
 
 describe('テオ：弾の改造', () => {
-  it('召喚に戻っていて、改造薬を2つ持つ', () => {
-    expect(HERO_LIST.some((d) => d.id === 'vulcan_titan')).toBe(true);
+  it('生活専任になり、過去の記録用に改造薬の定義を残す', () => {
+    expect(HERO_LIST.some((d) => d.id === 'vulcan_titan')).toBe(false);
     expect(TANKS.vulcan_titan.weapons).toEqual(['normal', 'mod_scatter', 'mod_homing']);
     expect(TANKS.vulcan_titan.markOnHit).toBeUndefined();
   });

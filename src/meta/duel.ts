@@ -15,7 +15,10 @@ export interface DuelFoe {
 /** 対戦の釣り合いの表を重ねる。両チームに同じように掛かる */
 function tuned(h: ValleyHero): ValleyHero {
   const t = pvpTune(h.id as TankId);
-  return { ...h, hp: Math.round(h.hp * t.hp), duel: t.dmg };
+  const hero={ ...h, hp: Math.round(h.hp * t.hp), duel: t.dmg };
+  // 生活の効果は冒険用。対戦では両陣営とも無効。
+  delete hero.life;
+  return hero;
 }
 /** 相手の英雄。自分の英雄（valleyHero）と同じ式で作る */
 export function duelHero(e: DuelFoe): ValleyHero {

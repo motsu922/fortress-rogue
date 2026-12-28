@@ -13,6 +13,7 @@ import { armorOf, armoredHp } from '../data/foeArmor';
 import { STORY_STAGES, storyStage } from '../data/story';
 import { TANKS, type TankDef } from '../data/tanks';
 import { slotGearMods, unitById, type SaveData, type TeamSlot } from './collection';
+import { lifeBuff } from './workshop';
 import { awakening, unitLevel } from './progression';
 
 /** extra：遠征の祝福・秘宝を能力に重ね、移動の速さを掛ける（DECISIONS 716） */
@@ -25,7 +26,9 @@ export function valleyHero(save: SaveData, slot: TeamSlot, extra?: { gear?: Pilo
     gear,unit?.skills.passive),level);
   const def = extra?.def ? extra.def(base) : base;
   const speed=(gear?.moveRangeMult??1)*(extra?.speed??1);
-  return makeValleyHero(def,unit?.skills,unit?.stars,level,speed,!!unit && awakening(unit)>0);
+  const hero=makeValleyHero(def,unit?.skills,unit?.stars,level,speed,!!unit && awakening(unit)>0);
+  const buffs=lifeBuff(save,unit?.uid);
+  return buffs ? {...hero,life:buffs} : hero;
 }
 
 // 足元と遠景の組み合わせを面ごとに選ぶ。各章の決戦にはボスの住処を使う。

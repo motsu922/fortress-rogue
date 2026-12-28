@@ -31,7 +31,6 @@ export const TEAM_EXAMPLES: readonly { members: readonly [TankId, TankId, TankId
   { members: ['storm_dragoon', 'olga', 'smoke_alchemist'], text: '弱点の印を狙って雷で感電' },
   { members: ['frost_witch', 'life_mage', 'crimson_sword'], text: '凍った敵に再燃や炎の剣で溶解' },
   { members: ['guardian', 'storm', 'vulcan'], text: '騎士が守り、弓と魔法でコンボ' },
-  { members: ['vulcan_titan', 'quick_gunner', 'iron_gunner'], text: '弾を改造して連射と貫通を強化' },
   { members: ['phantom_mirage', 'shadow_hunter', 'twilight_priest'], text: '足を止めて攻撃を強め、狙撃する' },
   { members: ['medic', 'dragonblood', 'baldo'], text: '守りを固めて逆鱗をため、回復' },
   { members: ['elf_archer', 'storm', 'guardian'], text: '盾が受け止め、蔓で縛った群れを弓で射抜く' },
@@ -41,6 +40,5 @@ export const TEAM_EXAMPLES: readonly { members: readonly [TankId, TankId, TankId
   { members: ['setsuna', 'frost_witch', 'flower_fairy'], text: '凍る大地で白狼化、凍結とスロウに開花' },
   { members: ['powder_alchemist', 'smoke_alchemist', 'frost_witch'], text: '毒には引火、凍結には溶解' },
   { members: ['gambler', 'olga', 'harmonia'], text: '師の教えと再行動で大当たりを狙う' },
-  { members: ['porter', 'crimson_sword', 'seraph_knight'], text: '仲間投げで前線へ送り、羽で守る' },
   { members: ['drax_hunter', 'shadow_hunter', 'smoke_alchemist'], text: '移動封じと弱点の印で竜狩り' },
 ];

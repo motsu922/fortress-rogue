@@ -170,7 +170,7 @@ export const QUIRKS: Record<string, string> = {
   flag_captain: '旗槍の突きを4回当てるごとに、エネルギー＋1',
 };
 /** 防御のある敵にも、技の威力に関係なくダメージを通せる英雄 */
-export const BREAKERS = ['iron_gunner', 'smoke_alchemist', 'vulcan_titan'];
+export const BREAKERS = ['iron_gunner', 'smoke_alchemist'];
 export const QUIRK = {
   /** アルト：最大HPのこの割合ぶん、仲間へのダメージを受け止めるごとに＋1 */
   guard: { per: .08 },
