@@ -47,7 +47,7 @@ final class GameViewController: CAPBridgeViewController {
 public final class BattleOrientationPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "BattleOrientationPlugin"
     public let jsName = "BattleOrientation"
-    public let pluginMethods = [CAPPluginMethod(name: "story", returnType: CAPPluginReturnPromise)]
+    public let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "story", returnType: CAPPluginReturnPromise)]
 
     @objc func story(_ call: CAPPluginCall) {
         let enabled = call.getBool("enabled") ?? false

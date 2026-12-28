@@ -6132,3 +6132,7 @@ Windowsで `tools/balance/valleyStory.ts` をRolldownでまとめ、`valleyStory
 - `ui/battleRewards.ts` に `ResultScene` の報酬確定を切り出した。縦持ちで連戦ON（仮の初期設定）のときだけ、勝つたびに編成・報酬・星・加入を各1回確定し、同じ章の次のステージを自動開始。選択中のタブと枠も引き継ぐ。戦闘のヒントが報酬表示を上書きしたため、前の戦績の要約は読み込み中と次の戦場の下端に4秒間（仮）表示。横持ち、連戦OFF、章末、敗北時は通常のリザルトへ。途中のMVP画面や広告での報酬倍増の案内、会話は省く。会話はマップで再読できる。連戦時に素材を読み直す時間と端末の発熱、入れ替えによる難易度の変化は実機確認待ち。
 - 既存の英雄や敵の基礎値、技の倍率、報酬表は変更なし。`tests/storyRelay.test.ts` で交代・強化・再生と集計を検査。`npm test` は852件成功、既存2件スキップ。`npm run build` 成功。iOSの設定ファイルの向きとプラグイン登録を確認。WindowsのためXcodeでのコンパイル、iPhone実機での回転は未確認。
 - Playwright の `e2e/valleyStory.spec.ts` で計5件成功。横持ちでの通常クリア、375×667で交代して離脱、タップとドラッグで交代後に横へ戻して勝利・経験値付与、1-1で育成と装備変更をして1-2へ自動進行・星と報酬を表示しマップへ戻る流れを確認。本番用CSSで出撃ボタンが左へ半分ずれたため、横画面の中央寄せと同じ位置指定に統一し、幅320・375・390・430で出撃ボタンが中央に収まることを検査。
+
+## 775. 縦横切り替えのiOSビルドを修正（2026-12-28）
+
+有輝さん「まとめて送ってTestFlightにビルドして」。ビルド151は署名付きアーカイブの作成時に SceneDelegate.swift の BattleOrientationPlugin が CAPBridgedPlugin に適合せずに停止。Swift の型推論では pluginMethods が [CAPPluginMethod?] になったため、同じファイルの AppleAccountPlugin と同じく [CAPPluginMethod] を明示した。仮の数値や動作の変更はない。直前のローカル検査は npm test と npm run build が成功。Xcode は再度 GitHub Actions で確認する。
