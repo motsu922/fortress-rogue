@@ -14,15 +14,9 @@ p {margin:8px 0 0;font-size:12px;line-height:1.5;color:#e5d6c8;text-align:center
 section {position:relative;display:grid;align-items:center;grid-template-columns:1fr 1fr;overflow:hidden;border-radius:8px;gap:8px;padding:9px;isolation:isolate;background:var(--bg);border:1px solid var(--edge)}
 .fishing {--tint:#9bf4e1;--bg:#123344;--edge:#4e959a}
 .mining {--tint:#ffce8b;--bg:#462636;--edge:#a17354}
-.scene {display:flex;align-items:center;justify-content:center;position:relative;grid-column:span 2;overflow:hidden;height:72px;border-radius:5px;background:linear-gradient(0deg,var(--bg),transparent 65%),var(--scene) center 54% / cover}
 .face {display:block;position:relative;overflow:hidden;width:52px;aspect-ratio:1}
 .face img {position:absolute;width:170%;height:auto;max-width:none}
-.scene .face {width:92px;margin-top:16px;overflow:visible;filter:drop-shadow(0 1px 2px #180f20)}
-.badge {position:absolute;left:6px;bottom:5px;background:#17172cd9;padding:3px 6px;border-radius:4px;color:var(--tint);font-size:11px}
-@media(max-width:680px) { .badge {font-size:10px} }
-.symbol {display:grid;place-items:center;color:var(--tint);height:48px;width:48px;border-radius:50%;border:1px solid currentColor;background:#151327cc;transform:rotate(-12deg)}
-.symbol svg {width:66%;fill:currentColor}
-.info {grid-column:span 2;min-width:0}
+.info {min-width:0}
 .line>span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .line>b:first-child {color:var(--tint)}
 .qty {font-variant-numeric:tabular-nums;margin-left:auto;white-space:nowrap}
@@ -38,34 +32,28 @@ section {position:relative;display:grid;align-items:center;grid-template-columns
 .list small {color:#a3eedf;font-size:11px}
 .actions {margin-bottom:7px;position:sticky;top:0;z-index:1;background:#261d33;padding:3px;border-radius:6px}
 .stop {color:#ffa78e}
-.wide .list {max-height:44dvh;overflow-y:auto;overscroll-behavior:contain}
 .compact {font-size:13px}
-.compact .sites {grid-template-columns:1fr;gap:6px}
-.compact section {grid-template-columns:50px minmax(0,1fr) 48px 48px;padding:6px;gap:6px}
-.compact .scene,.compact .info {grid-column:auto}
-.compact .scene {height:52px}
-.compact .scene .face {width:100%;margin:0;filter:none}
-.compact .symbol {width:36px;height:36px}
+.compact .sites {grid-template-columns:1fr;gap:4px}
+.compact section {grid-template-columns:minmax(0,1fr) 49px 49px;padding:4px 6px;gap:6px}
 .compact section button {font-size:12px;min-height:43px;padding:2px}
 .compact .details,.compact p {font-size:11px}
+.compact p {margin-top:3px}
+.compact .meter {margin:4px 0 3px}
 .compact .line {gap:3px}
 .compact .line>b:first-child {white-space:nowrap}
 @media(max-width:370px) {
-  .compact section {grid-template-columns:36px minmax(0,1fr) 44px 44px;gap:4px;padding:4px}
-  .compact .scene {height:40px}
+  .compact section {grid-template-columns:minmax(0,1fr) 44px 44px;gap:4px;padding:4px}
   .compact .line {font-size:11px}
   .compact .details {font-size:10px}
   .compact .details img {display:none}
 }
 @media(max-height:720px) {
   .compact section {padding-block:3px}
-  .compact .scene {height:44px}
   .compact .meter {margin:3px 0}
   .compact p {margin-top:3px}
   .compact .sites {gap:4px}
 }
 @media(max-height:360px) {
-  .wide .scene {height:48px}
   .panel {padding:8px}
 }
 
@@ -100,13 +88,7 @@ section {position:relative;display:grid;align-items:center;grid-template-columns
 .replace-meal {min-height:86px;padding:7px}
 .exchange {color:#cbb8ce;margin-top:7px}
 .exchange img {width:24px;height:24px;image-rendering:pixelated}
-.wide header {margin-bottom:6px;font-size:17px}
-.wide .maker {min-height:46px}
-.panel[data-making] {padding-block:6px;position:relative}
-.wide:has(.recipes) .work-tabs {padding-right:85px}
-.panel[data-making] header {display:block;position:absolute;right:14px;top:6px}
-.panel[data-making] header strong {display:none}
-.compact .work-tabs {position:sticky;top:-4px;z-index:3;background:#211932;padding-block:2px;margin:0 0 3px}
+.compact .work-tabs {position:sticky;top:0;z-index:3;background:#211932;padding-block:2px;margin:0 0 3px}
 .compact .work-tabs button {min-height:34px;gap:4px;font-size:12px}
 .compact .recipe {grid-template-columns:30px minmax(0,1fr) 64px 56px;gap:5px;padding:1px 4px}
 .compact .recipe button {min-height:35px;padding:1px 2px;font-size:12px}
@@ -132,9 +114,40 @@ section {position:relative;display:grid;align-items:center;grid-template-columns
   .compact .maker {font-size:12px}
   .compact .work-tabs small {padding:0 2px;font-size:10px}
 }
-@media(max-height:395px) {
-  .wide .scene {height:60px}
-  .wide .recipe {padding-block:1px}
-  .wide .exchange {margin-top:4px}
-  .wide p {margin-top:4px}
+
+
+/* 作業の風景を残し、操作だけをスクロールする。小型端末では全体をスクロール。 */
+:host(.in-battle) {height:100%;display:flex;flex-direction:column;container-type:size}
+:host(.at-home) {display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:12px}
+.compact {min-width:0;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+:host(.at-home) .compact {max-height:min(66dvh,310px);width:100%}
+:host(.at-home) .work-tabs {background:#392b43}
+.life-field {position:relative;width:min(100%,480px);margin:0 auto 3px;overflow:hidden;border-radius:8px;flex:none;isolation:isolate;background:#395041;box-shadow:0 0 0 1px #987856}
+.life-field canvas {display:block;width:100%;height:auto;image-rendering:pixelated}
+.station {position:absolute;inset:0 auto 0 0;width:25%;border:0;background:none;box-shadow:none;padding:0;display:flex;align-items:flex-end;justify-content:center;font-size:12px}
+.station[data-station=cooking] {left:25%;bottom:16%}
+.station[data-station=cutting] {left:50%;bottom:16%}
+.station[data-station=mining] {left:75%}
+.sign,.result {color:#fff0ce;border:1px solid #cfb77a;background:#1e142bdf;border-radius:6px;font-size:11px;line-height:17px;padding:0 7px;box-shadow:0 1px 2px #18122390;margin-bottom:2px}
+.station[data-state=empty] .sign {color:#2e1b22;background:#ffdc93;font-size:13px;line-height:23px;margin-bottom:20%}
+.station[data-state=full] .sign {background:#832d27;color:#fff4c7}
+.station:active .sign {color:white;background:#187578}
+.result {position:absolute;z-index:2;bottom:2px;background:#211327f5;color:#fff9bd;animation:float-up 1.45s ease-out both;pointer-events:none}
+.station:has(.result) .sign {visibility:hidden}
+@keyframes float-up {from {transform:translateY(7px) scale(.82)} 16% {transform:translateY(-4px)} 76% {opacity:1} to {transform:translateY(-6px);opacity:0}}
+@media(prefers-reduced-motion:reduce) {.result {animation:none}}
+@media(max-width:705px) {
+  :host(.at-home) {display:flex;flex-direction:column;gap:4px}
+  :host(.at-home) .compact {width:100%;max-height:min(40dvh,310px)}
+}
+@container (max-height:245px) {
+  .compact {flex:none;overflow-y:visible}
+  .list .face {width:32px}
+  .compact .work-tabs {top:-4px}
+}
+@container (min-height:246px) and (max-height:270px) {
+  .life-field {max-width:338px}
+}
+@container (min-width:450px) and (max-height:325px) {
+  .life-field {width:350px}
 }

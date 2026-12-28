@@ -19,7 +19,7 @@ function badge(id:Product) {
 }
 
 /** 食べる・着けるときだけ今の戦闘にも通知。作成、対象選び、素材交換は戦闘を止めない。 */
-export function drawWorkshop(area:HTMLElement,trade:Trade,message:string,active:readonly TankId[],target:TankId,render:Render,apply?:(message:string)=>void) {
+export function drawWorkshop(area:HTMLElement,trade:Trade,message:string,active:readonly TankId[],target:TankId,render:Render,finish:(id:Product,n:number)=>void,apply?:(message:string)=>void) {
   const cook=trade==='cooking',artisan=ARTISANS[trade];
   const w=save.life?.workshop??emptyWorkshop();
   const info=mastery(save,trade);
@@ -61,7 +61,10 @@ export function drawWorkshop(area:HTMLElement,trade:Trade,message:string,active:
     label.append(el('b',def.name+' ×'+w.items[id]),el('small',effectText(id)));
     const make=button('',()=>{
       const n=makeProduct(save,id);
-      if(n) commit((n===2?'大成功！ ':'')+def.name+' ×'+n+' 完成');
+      if(n) {
+        commit((n===2?'大成功！ ':'')+def.name+' ×'+n+' 完成');
+        finish(id,n);
+      }
     },'make');
     make.dataset.make=id;
     make.disabled=amount<def.cost;
