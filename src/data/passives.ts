@@ -26,11 +26,11 @@ export function passiveOf(d: TankDef, level = 1) {
     }
     case 'phantom': {
       const hitRefundMove = d.hitRefundMove! + 5 * n;
-      return effect('移動力回復', hitRefundMove, `斬撃が命中すると移動力が${hitRefundMove}戻る。ジャンプの消費なし。`, { hitRefundMove });
+      return effect('回避待ち短縮', hitRefundMove / 100 + '秒', '刺突が命中すると回避の待ち時間が' + hitRefundMove / 100 + '秒短くなる。', { hitRefundMove });
     }
     case 'shino': {
       const hookCostMult = d.hookCostMult! - .05 * n;
-      return effect('フック消費', pct(hookCostMult) + (lv === MAX_SKILL_LEVEL ? '・歩行距離＋10％' : ''), 'ジャンプの消費なし。フックの消費は通常の' + pct(hookCostMult) + '。' + (lv === MAX_SKILL_LEVEL ? '歩ける距離＋10％。' : ''), { hookCostMult, moveRange: d.moveRange * (lv === MAX_SKILL_LEVEL ? 1.1 : 1) });
+      return effect('回避の待ち時間', pct(hookCostMult) + (lv === MAX_SKILL_LEVEL ? '・移動速度＋10％' : ''), '回避の待ち時間は通常の' + pct(hookCostMult) + '。' + (lv === MAX_SKILL_LEVEL ? '移動速度＋10％。' : ''), { hookCostMult, moveRange: d.moveRange * (lv === MAX_SKILL_LEVEL ? 1.1 : 1) });
     }
     case 'phantom_mirage': case 'magnet_tinker': case 'porter': {
       const bonus = d.markOnHit!.bonus + n * .03;

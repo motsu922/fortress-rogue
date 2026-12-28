@@ -36,6 +36,7 @@ import { claimDrops, DROP_COLOR } from '../meta/drops';
 import type { GearDrop } from '../meta/drops';
 import { gearLv, gearRarity, gearSlot, mainText, optText, plusLabel, uniqueInactive } from '../meta/gear';
 import type { GearItem } from '../meta/gear';
+import { GEAR_MAIN } from '../data/gear';
 import { gearKeyActive } from '../combat/loadout';
 import { gearIcon } from './gearIcon';
 import { battleMaterials } from '../meta/enhance';
@@ -436,8 +437,8 @@ export class ResultScene extends Phaser.Scene {
         c.add(textJP(this, x + 314, y, `${now[j]} → ${next[j]}`, 19, d > 0 ? COLORS.green : d < 0 ? COLORS.red : COLORS.dim).setOrigin(1, 0.5));
       });
       const other = [slot.weapon, slot.armor, slot.gear].map(uid => gearById(save, uid)).filter((g): g is GearItem => !!g && gearSlot(g) !== part);
-      const invalid = item.opts.filter(o => !gearKeyActive(o.k, slot.tank)).length;
-      const note = uniqueInactive(item, [...other, item]) ? '固有効果が重複します' : invalid ? `職業効果 ${invalid} 個は無効` : '';
+      const invalid = [GEAR_MAIN[item.id].key, ...item.opts.map(o => o.k)].filter(k => !gearKeyActive(k, slot.tank)).length;
+      const note = uniqueInactive(item, [...other, item]) ? '固有効果が重複します' : invalid ? `装備効果 ${invalid} 個は無効` : '';
       c.add(textJP(this, x + 170, 475, note, 16, COLORS.yellow).setOrigin(0.5));
       c.add(new NeonButton(this, x + 170, 527, {
         w: 288, h: 60, label: owner === i ? '装備中' : owner >= 0 ? '他の仲間が装備中' : 'この英雄に装備',

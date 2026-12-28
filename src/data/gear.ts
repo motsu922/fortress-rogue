@@ -8,30 +8,32 @@ import type { Rarity } from './tanks';
 
 /** 効果の種類（ボーナスの量で持つ。PilotMods への変換は meta/gear.ts） */
 export type GearKey =
-  | 'hp' | 'atk' | 'def' | 'spd' | 'move' | 'guide' | 'wind' | 'weak' | 'crater' | 'hookCost' | 'hookRange' | 'support'
+  | 'hp' | 'atk' | 'def' | 'spd' | 'move' | 'critRate' | 'healthy' | 'weak' | 'critDmg' | 'basicDmg' | 'skillDmg' | 'support'
   // 条件付き・追加の仕組み（DECISIONS 308）
   | 'boss' | 'status' | 'lowAtk' | 'lowDef' | 'chainDmg' | 'chainPow' | 'blast' | 'area' | 'dot' | 'healRecv' | 'killHeal' | 'far' | 'near'
   // 職業のシナジー（その職業の仕組みを持つキャラにだけ効く）
   | 'c_guard' | 'c_archer' | 'c_mage' | 'c_alch' | 'c_gun' | 'c_thief' | 'c_cleric'
   // 伝説の装備の固有効果（その種類だけが持つ。数値は固定。DECISIONS 316）
-  | 'u_duration' | 'u_cleanse' | 'u_killCd' | 'u_headCd' | 'u_headStreak';
+  | 'u_speed' | 'u_resist' | 'u_killCd' | 'u_headCd' | 'u_crit';
+
+export const GEAR_HEALTHY_HP = 0.8;
 
 /** 効果の表示（量の書き方） */
-export const GEAR_KEY: Record<GearKey, { label: string; unit: '%' | 'abs' | 'int' | 'turn' | 'def'; sign: '+' | '-'; cls?: string; note?: string }> = {
+export const GEAR_KEY: Record<GearKey, { label: string; unit: '%' | 'abs' | 'cs' | 'sec' | 'def'; sign: '+' | '-'; cls?: string; note?: string }> = {
   hp: { label: '最大HP', unit: '%', sign: '+' },
   atk: { label: '攻撃力', unit: '%', sign: '+' },
   def: { label: '防御力', unit: 'def', sign: '+', note: '受けるダメージを減らす（防御力 500 で半分）' },
   spd: { label: '素早さ', unit: '%', sign: '+' },
-  move: { label: '移動エネルギー', unit: '%', sign: '+' },
-  guide: { label: '予測線の長さ', unit: '%', sign: '+' },
-  wind: { label: '受ける風の影響', unit: '%', sign: '-' },
+  move: { label: '移動速度', unit: '%', sign: '+' },
+  critRate: { label: '会心率', unit: '%', sign: '+' },
+  healthy: { label: 'HP' + GEAR_HEALTHY_HP * 100 + '%以上で威力', unit: '%', sign: '+', note: '自分の残りHPで判定' },
   weak: { label: 'ヘッドショット威力', unit: 'abs', sign: '+', note: '頭に当てたときの倍率に足す' },
-  crater: { label: '地形を壊す力', unit: '%', sign: '+' },
-  hookCost: { label: 'フックの消費', unit: '%', sign: '-' },
-  hookRange: { label: 'フックの距離', unit: '%', sign: '+' },
-  support: { label: '回復・強化の量', unit: '%', sign: '+' },
+  critDmg: { label: '会心ダメージ', unit: '%', sign: '+', note: '会心の倍率に加算' },
+  basicDmg: { label: '通常攻撃ダメージ', unit: '%', sign: '+' },
+  skillDmg: { label: '技ダメージ', unit: '%', sign: '+', note: '通常攻撃を除く技の直撃ダメージ' },
+  support: { label: '回復量', unit: '%', sign: '+' },
   boss: { label: 'ボス特攻', unit: '%', sign: '+', note: 'ボスに与えるダメージ' },
-  status: { label: '状態異常特攻', unit: '%', sign: '+', note: '毒・燃焼・鈍足・印・眠り・根・弱体・気絶の相手に' },
+  status: { label: '状態異常特攻', unit: '%', sign: '+', note: '毒や鈍足などの弱体効果がある相手に' },
   lowAtk: { label: '瀕死時の攻撃力', unit: '%', sign: '+', note: '自分のHPが30%以下のとき' },
   lowDef: { label: '瀕死時の被ダメージ軽減', unit: '%', sign: '+', note: '自分のHPが30%以下のとき' },
   chainDmg: { label: 'コンボ時ダメージ', unit: '%', sign: '+', note: 'コンボが乗った攻撃の威力' },
@@ -40,50 +42,49 @@ export const GEAR_KEY: Record<GearKey, { label: string; unit: '%' | 'abs' | 'int
   area: { label: 'スキル範囲', unit: '%', sign: '+', note: '場・引き寄せの広さ' },
   dot: { label: '継続ダメージ', unit: '%', sign: '+', note: '毒・燃焼の1回のダメージ' },
   healRecv: { label: '受ける回復量', unit: '%', sign: '+' },
-  killHeal: { label: '撃破時の回復', unit: '%', sign: '+', note: '最大HPに対して。1回の行動で1回まで' },
-  far: { label: '遠距離ダメージ', unit: '%', sign: '+', note: '距離ボーナスの伸び' },
-  near: { label: '近距離ダメージ', unit: '%', sign: '+', note: '撃った所から近い（180以内）とき' },
+  killHeal: { label: '撃破時の回復', unit: '%', sign: '+', note: '敵を倒すたびに最大HPの割合で回復' },
+  far: { label: '遠距離ダメージ', unit: '%', sign: '+', note: '相手との距離が300を超えるとき' },
+  near: { label: '近距離ダメージ', unit: '%', sign: '+', note: '相手との距離が135未満のとき' },
   c_guard: { label: '盾の肩代わり範囲', unit: '%', sign: '+', cls: '騎士' },
   c_archer: { label: 'ヘッドショット時の威力', unit: 'abs', sign: '+', cls: '弓使い', note: '頭の倍率に足す（ボスに効く）' },
   c_mage: { label: '追尾の範囲', unit: '%', sign: '+', cls: '魔法使い' },
   c_alch: { label: '弱点の印の倍率', unit: '%', sign: '+', cls: '錬金術師' },
   c_gun: { label: '素早さ', unit: '%', sign: '+', cls: '銃士' },
-  c_thief: { label: '刺突で戻る移動力', unit: 'int', sign: '+', cls: '盗賊' },
-  c_cleric: { label: '回復で仲間の手番を早める', unit: 'int', sign: '+', cls: '聖職者' },
-  u_duration: { label: '効果の持続', unit: 'turn', sign: '+', note: '自分がかける強化・場・状態異常' },
-  u_cleanse: { label: '状態異常の短縮', unit: 'turn', sign: '-', note: '自分にかかる状態異常（最低1手番）' },
-  u_killCd: { label: '撃破でわざの待ち短縮', unit: 'turn', sign: '-', note: '敵を倒すと待ち中のわざ全部。1回の行動で1回まで' },
-  u_headCd: { label: 'ヘッドショットでわざの待ち短縮', unit: 'turn', sign: '-', note: '頭に当てると待ち中のわざ全部。1回の行動で1回まで' },
-  u_headStreak: { label: '連続ヘッドショット', unit: '%', sign: '+', note: '続けて頭に当てるたびに上乗せ（最大 +30%）。頭以外・外れで 0 に' },
+  c_thief: { label: '刺突時の回避待ち', unit: 'cs', sign: '-', cls: '盗賊' },
+  c_cleric: { label: '回復相手の待ち時間', unit: 'cs', sign: '-', note: '回復時に共有エネルギーも回復', cls: '聖職者' },
+  u_speed: { label: '永劫・素早さ', unit: '%', sign: '+' },
+  u_resist: { label: '被ダメージ', unit: '%', sign: '-' },
+  u_killCd: { label: '撃破時の待ち時間', unit: 'sec', sign: '-', note: '敵を倒すたびに攻撃を早め、共有エネルギーも回復' },
+  u_headCd: { label: '頭に命中時の待ち時間', unit: 'sec', sign: '-', note: '頭に当てるたびに攻撃を早め、共有エネルギーも回復' },
+  u_crit: { label: '鷹の目・会心率', unit: '%', sign: '+' },
 };
 
 /** 伝説の装備の固有効果（主効果の代わり。数値は固定で、レベル・強化で伸びない） */
-export const UNIQUE_KEYS = ['u_duration', 'u_cleanse', 'u_killCd', 'u_headCd', 'u_headStreak'] as const;
+export const UNIQUE_KEYS = ['u_speed', 'u_resist', 'u_killCd', 'u_headCd', 'u_crit'] as const;
 export type UniqueKey = (typeof UNIQUE_KEYS)[number];
 export const isUniqueKey = (k: GearKey): k is UniqueKey => (UNIQUE_KEYS as readonly string[]).includes(k);
-/** 連続ヘッドショットの上乗せの上限 */
-export const HEAD_STREAK_MAX = 0.3;
 
 /**
  * 装備ごとの主効果と、その幅（Lv1・強化前の最低〜最高）。20種すべて別の効果（DECISIONS 312）。
+ * 旧戦闘用の5効果は上下限を同じ比率で縮小。q と点数、レア度を保つ（DECISIONS 772）。
  * 幅の最高値は「Lv5・+10 まで育てきると 3部位の合計の上限（GEAR_CAP）の約8割」にそろえてある。
  */
 export const GEAR_MAIN: Record<PilotId, { key: GearKey; min: number; max: number }> = {
   hal: { key: 'move', min: 0.12, max: 0.25 },
   mina: { key: 'lowDef', min: 0.06, max: 0.12 },
   gou: { key: 'near', min: 0.06, max: 0.12 },
-  sora: { key: 'guide', min: 0.25, max: 0.47 },
-  kaze: { key: 'wind', min: 0.11, max: 0.22 },
+  sora: { key: 'critRate', min: 0.03125, max: 0.05875 },
+  kaze: { key: 'healthy', min: 0.055, max: 0.11 },
   rei: { key: 'weak', min: 0.2, max: 0.38 },
   kagura: { key: 'blast', min: 0.06, max: 0.12 },
-  jin: { key: 'hookCost', min: 0.11, max: 0.22 },
+  jin: { key: 'basicDmg', min: 0.0275, max: 0.055 },
   artemis: { key: 'boss', min: 0.06, max: 0.12 },
-  crow: { key: 'hookRange', min: 0.16, max: 0.31 },
+  crow: { key: 'skillDmg', min: 0.04, max: 0.0775 },
   elena: { key: 'support', min: 0.13, max: 0.25 },
   // 武器・防具（DECISIONS 306）
   w_sword: { key: 'atk', min: 0.04, max: 0.09 },
   w_dagger: { key: 'spd', min: 0.05, max: 0.09 },
-  w_axe: { key: 'crater', min: 0.2, max: 0.38 },
+  w_axe: { key: 'critDmg', min: 0.1, max: 0.19 },
   w_bow: { key: 'far', min: 0.12, max: 0.25 },
   w_staff: { key: 'chainPow', min: 0.08, max: 0.16 },
   a_leather: { key: 'healRecv', min: 0.08, max: 0.16 },
@@ -93,13 +94,13 @@ export const GEAR_MAIN: Record<PilotId, { key: GearKey; min: number; max: number
   // 伝説の装備（固有効果。数値は固定。DECISIONS 316）
   l_scythe: { key: 'u_killCd', min: 1, max: 1 },
   l_musket: { key: 'u_headCd', min: 1, max: 1 },
-  l_holy: { key: 'u_cleanse', min: 1, max: 1 },
-  l_monocle: { key: 'u_duration', min: 1, max: 1 },
-  l_mask: { key: 'u_headStreak', min: 0.1, max: 0.1 },
+  l_holy: { key: 'u_resist', min: 0.1, max: 0.1 },
+  l_monocle: { key: 'u_speed', min: 0.07, max: 0.07 },
+  l_mask: { key: 'u_crit', min: 0.1, max: 0.1 },
 };
 
-/** ランダムオプションの種類（主効果だけの物：予測線・フックの消費は入らない） */
-export type GearOptKey = Exclude<GearKey, 'guide' | 'hookCost' | UniqueKey>;
+/** ランダムオプションの種類（主効果だけの物：会心率・通常攻撃ダメージは入らない） */
+export type GearOptKey = Exclude<GearKey, 'critRate' | 'basicDmg' | UniqueKey>;
 
 /**
  * ランダムオプションの表：Lv1・強化前の幅と、部位ごとの出やすさ（武器・防具・装飾品。1＝出やすい、0.5＝出る、0＝出ない）。
@@ -127,9 +128,9 @@ export const GEAR_OPT: Record<GearOptKey, { min: number; max: number; w: [number
   healRecv: { min: 0.04, max: 0.08, w: [0, 1, 0] },
   killHeal: { min: 0.015, max: 0.03, w: [0.5, 0.5, 1] },
   move: { min: 0.06, max: 0.125, w: [0, 1, 0.5] },
-  wind: { min: 0.055, max: 0.11, w: [0, 0.5, 1] },
-  crater: { min: 0.1, max: 0.19, w: [1, 0, 0.5] },
-  hookRange: { min: 0.08, max: 0.155, w: [0, 0.5, 1] },
+  healthy: { min: 0.0275, max: 0.055, w: [0, 0.5, 1] },
+  critDmg: { min: 0.05, max: 0.095, w: [1, 0, 0.5] },
+  skillDmg: { min: 0.02, max: 0.03875, w: [0, 0.5, 1] },
   // 職業のシナジー：その職業にだけ効く分、汎用の効果より大きめ。どの部位にも出る
   c_guard: { min: 0.2, max: 0.5, w: [0.5, 0.5, 0.5] },
   c_archer: { min: 0.1, max: 0.3, w: [0.5, 0.5, 0.5] },
@@ -182,7 +183,7 @@ export const GEAR_BASE: Record<GearSlot, { key: GearKey; value: number } | null>
 /**
  * 3部位の合計の上限（DECISIONS 308・312）。上限のある効果は、主効果を1つ育てきって（Lv5・+10）上限の約8割、
  * 2つ重ねると上限に届く。強化を絶対値で足すようにしたので、上限もおおむね 1.4 倍に上げた（DECISIONS 331）。
- * 受ける風・フックの消費の軽減は 0.85 まで（ゼロにはしない）。
+ * 会心率は通常の値に加算する。
  */
 export const GEAR_CAP = {
   /** 攻撃力の合計 */
@@ -194,10 +195,10 @@ export const GEAR_CAP = {
   hp: 0.6,
   spd: 0.45,
   move: 1.1,
-  guide: 2.0,
+  critRate: 0.25,
   weak: 1.7,
-  crater: 1.7,
-  hookRange: 1.3,
+  critDmg: 0.88,
+  skillDmg: 0.35,
   support: 1.1,
   far: 1.1,
   chainPow: 0.7,
@@ -205,13 +206,13 @@ export const GEAR_CAP = {
   killHeal: 0.11,
   blast: 0.55,
   area: 0.55,
-  /** 受ける風の影響の軽減（0.15 倍まで） */
-  wind: 0.85,
-  hookCost: 0.85,
+  healthy: 0.47,
+  basicDmg: 0.24,
 } as const;
 
 /** 「瀕死」の境目（HP がこの割合以下） */
 export const GEAR_LOW_HP = 0.3;
+export const BASE_CRIT_RATE = 0.13;
 
 /** 売った時の金貨（レアリティ × 装備レベルの倍率） */
 export const GEAR_SELL: Record<Rarity, number> = { R: 10, SR: 30, SSR: 80 };

@@ -6,7 +6,7 @@ import { upgradeSeal, upgradeFlash } from './upgradeArt';
 import { bindCard, TEAM_SLOT as SLOT, teamDrop } from './cardInput';
 import { haptic } from '../platform/haptics';
 import { styledWeapons } from '../data/basicStyles';
-import { GEAR_KEY } from '../data/gear';
+import { BASE_CRIT_RATE, GEAR_KEY } from '../data/gear';
 import { awakening, canFuse, canRaise, fuse, fusionCost, PROGRESSION, levelFromXp, maxLevel, maxLevelFor, raiseSkill, resetSkills, skillLevelOf, skillPointsLeft, skillPointsSpent, unitLevel, xpForLevel } from '../meta/progression';
 import Phaser from 'phaser';
 import { menuDock, menuIconKey } from './menuDock';
@@ -32,7 +32,7 @@ import { applyLevel, swellDef, swellOf } from '../data/growth';
 import { RED_STAR_SKILL, redStarSkillMult } from '../data/skillLevels';
 import { EVO_MARK, evoName, signatureOf, evolutionPlan, evolutionText, evolvedTiers, evolveWeapon, evolvedWeapons } from '../data/evolutions';
 import { STAR_MAX, TEAM_SIZE, assignHero, soulCount, equipBest, equipGear, equippedBy, gearById, slotEquip, materialCount, inTeam, isAutoUnit, sellGear, sellSelectedGear, setAutoUnit, slotGearMods, starLabel, unitById, unitOfSlot } from '../meta/collection';
-import { baseBonus, uniqueInactive, effectAmount, effectLabel, gearLv, gearPower, gearSlot, enhanceCost, enhanceRefund, gearPlus, gearRarity, gearScore, mainText, mainValue, optValue, plusLabel, sellPrice } from '../meta/gear';
+import { baseBonus, uniqueInactive, effectAmount, effectLabel, gearLv, gearPower, gearSlot, enhanceCost, enhanceRefund, gearPlus, gearRarity, gearScore, mainValue, optValue, plusLabel, sellPrice } from '../meta/gear';
 import type { GearItem } from '../meta/gear';
 import { GEAR_MAIN, GEAR_MAX_LV } from '../data/gear';
 import type { GearKey } from '../data/gear';
@@ -1281,14 +1281,14 @@ export class SelectScene extends Phaser.Scene {
     // 中：全部の性能・赤星のわざ性能・説明
     const mx = x + 400;
     c.add(sectionTitle(this, mx, y + 84, '性能', 350));
-    const fmt = (v: number) => `×${v.toFixed(2)}`;
+    const crit = eff.gearFx?.critRate ?? 0;
     const stats: [string, string, boolean][] = [
       ['HP', `${eff.maxHp}`, eff.maxHp > tank.maxHp],
       ['攻撃力', `${atkValue(eff.firepower)}`, eff.firepower > tank.firepower + 1e-9],
       ['防御力', `${eff.defense ?? 0}`, (eff.defense ?? 0) > (tank.defense ?? 0)],
       ['素早さ', `${speedOf(eff)}`, speedOf(eff) > speedOf(tank)],
       ['移動力', `${eff.moveRange}`, eff.moveRange > tank.moveRange],
-      ['破壊力', fmt(eff.craterMult), eff.craterMult > tank.craterMult + 1e-9],
+      ['会心率', Math.round((BASE_CRIT_RATE + crit) * 1000) / 10 + '%', crit > 0],
     ];
     stats.forEach(([label, val, up], k) => {
       const sx = mx + (k % 2) * 180;
@@ -1981,7 +1981,7 @@ export class SelectScene extends Phaser.Scene {
         '基礎性能',
         bb ? `　${ln(bb.k, bb.v)}` : '　なし・装飾品は主効果が役目',
         pl.legend ? '固有効果・伝説' : '主効果',
-        pl.legend ? `　${mainText(f)}${uniqOff ? '（1人1つまで・今は無効）' : ''}` : `　${ln(mk, mainValue(f))}`,
+        '　' + ln(mk, mainValue(f), uniqOff ? '（1人1つまで・今は無効）' : gearKeyActive(mk, slot.tank) ? '' : '　このキャラには無効'),
         `オプション ${f.opts.length}`,
         ...(f.opts.length ? f.opts.map((o) => `　${ln(o.k, optValue(o, gearLv(f), plusNow), gearKeyActive(o.k, slot.tank) ? '' : '　このキャラには無効')}`) : ['　なし']),
         ...(worn && !same ? ['', `今の装備：${PILOTS[worn.id].name}${plusLabel(worn)}`] : []),

@@ -287,7 +287,7 @@ export class ValleyLinks {
       if((p.wait-=DT)>0) continue;
       // ミアズマの毒は、重装と厚皮をすり抜ける（DECISIONS 736）
       this.g.pure=p.h.def.id==='smoke_alchemist';
-      this.strike(e,p.h,p.damage,false,p.by,undefined,false,'poison');
+      this.strike(e,p.h,p.damage*(1+(p.h.def.gear?.dot??0)),false,p.by,undefined,false,'poison');
       this.g.pure=false;
       p.wait+=TURN;
       if(!--p.left) this.poison.delete(e);
@@ -296,7 +296,7 @@ export class ValleyLinks {
       const z=this.zones[i];
       for(const e of this.g.enemies) if(active(e) && !z.hit.has(e) && dist(e,z.at)<=z.radius+e.stats.radius) {
         z.hit.add(e);
-        this.strike(e,z.h,z.damage,false,z.by,undefined,false,z.frost ? 'ice' : 'fire');
+        this.strike(e,z.h,z.damage*(1+(z.frost ? 0 : z.h.def.gear?.dot??0)),false,z.by,undefined,false,z.frost ? 'ice' : 'fire');
         if(z.frost) this.slow(e,.5);
       }
       if((z.left-=DT)<=0) this.zones.splice(i,1);

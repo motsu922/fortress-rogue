@@ -1,3 +1,4 @@
+import type { PilotMods } from '../data/pilots';
 import { effectiveTankDef } from '../combat/loadout';
 import { applyLevel } from '../data/growth';
 import type { ScrollBattle } from '../core/scrollBattle';
@@ -15,11 +16,11 @@ import { slotGearMods, unitById, type SaveData, type TeamSlot } from './collecti
 import { awakening, unitLevel } from './progression';
 
 /** extra：遠征の祝福・秘宝を能力に重ね、移動の速さを掛ける（DECISIONS 716） */
-export function valleyHero(save: SaveData, slot: TeamSlot, extra?: { def?: (d: TankDef) => TankDef; speed?: number }): ValleyHero {
+export function valleyHero(save: SaveData, slot: TeamSlot, extra?: { gear?: PilotMods; def?: (d: TankDef) => TankDef; speed?: number }): ValleyHero {
   const id = slot.tank;
   const unit = unitById(save,slot.unit) ?? save.units.find(u=>u.tank===id);
   const level = unit ? unitLevel(unit) : 1;
-  const gear = slotGearMods(save,slot);
+  const gear = extra?.gear ?? slotGearMods(save,slot);
   const base = applyLevel(effectiveTankDef(id,slot.pilot ?? undefined,unit ? awakening(unit) : 0,0,
     gear,unit?.skills.passive),level);
   const def = extra?.def ? extra.def(base) : base;

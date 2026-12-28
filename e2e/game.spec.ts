@@ -511,6 +511,31 @@ test('編成から強化と装備変更を往復し、控えは交代を選ぶ�
   expect((await saveData(page)).team).toEqual(changed);
 });
 
+test('旧装備を開くとフック・風・地形破壊が新しい効果に置き換わる', async ({ page }) => {
+  await lowQuality(page);
+  await page.addInitScript(() => {
+    localStorage.setItem('fortress-rogue.save.v1', JSON.stringify({
+      version: 1, starRule: 2, gearRule: 2, tutorial: { battle: true },
+      units: [{ uid: 'u1', tank: 'storm', xp: 0, stars: 3, skills: {} }],
+      team: [{ unit: 'u1', tank: 'storm', gear: 'g1', pilot: 'jin' }],
+      gear: [{ uid: 'g1', id: 'jin', lv: 5, q: .8, plus: 10, lock: true,
+        opts: ['wind', 'crater', 'hookRange'].map(k => ({ k, q: .8 })) }],
+    }));
+  });
+  await page.goto('/');
+  await page.waitForFunction(() => (window as unknown as { __game?: Phaser.Game }).__game?.scene.isActive('Title'));
+  await toSelect(page);
+  await tapNamedIn(page, 'Select', 'equip-0');
+  const labels = await page.evaluate(() => {
+    const scene = (window as unknown as { __game: Phaser.Game }).__game.scene.getScene('Select');
+    const { modal } = scene as unknown as { modal: { c: Phaser.GameObjects.Container } };
+    return modal.c.list.filter((o): o is Phaser.GameObjects.Text => o.type === 'Text').map(o => o.text);
+  });
+  expect(labels).toEqual(expect.arrayContaining(['通常攻撃ダメージ', 'HP80%以上で威力', '会心ダメージ', '技ダメージ']));
+  expect(labels.join(' ')).not.toMatch(/フック|風の影響|地形を壊す/);
+  await page.screenshot({ path: 'e2e/screenshots/gear-valley.png' });
+});
+
 test('装備の一括売却は確認後に選択分だけ処理し、ロックと使用中は保護する', async ({page}) => {
   await lowQuality(page);
   await page.addInitScript(() => {

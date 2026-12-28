@@ -14,18 +14,13 @@ export type GearSlot = 'weapon' | 'armor' | 'accessory';
 export const GEAR_SLOTS: GearSlot[] = ['weapon', 'armor', 'accessory'];
 export const GEAR_SLOT_LABEL: Record<GearSlot, string> = { weapon: '武器', armor: '防具', accessory: '装飾品' };
 
-/** 装備品の効果：能力の補正は控えめに、主に操作や性能（フック・予測線・照準補正・回復量など）に効く */
+/** 装備品の能力補正。条件付きの効果は戦闘中に判定する。 */
 export interface PilotMods {
   hpMult?: number;
   firepowerMult?: number;
   delayMult?: number;
   moveRangeMult?: number;
-  craterMult?: number;
-  windScale?: number; // 自弾が受ける風の影響（1未満で軽減）
   weakPointBonus?: number; // 弱点精密命中の倍率加算
-  hookRangeMult?: number;
-  hookCostMult?: number;
-  guideMult?: number;
   aimAssistDeg?: number;
   supportMult?: number;
   // 職業のシナジー（その仕組みを持つキャラにだけ効く。effectiveTankDef が判定）
@@ -64,16 +59,14 @@ export interface GearFx {
   killHeal?: number;
   far?: number;
   near?: number;
-  /** 固有効果（伝説の装備。DECISIONS 316）：自分がかける効果の持続 +N手番 */
-  uDuration?: number;
-  /** 自分にかかる状態異常の持続 −N手番（最低1） */
-  uCleanse?: number;
-  /** 撃破で待ち中のわざ −N手番（1回の行動で1回） */
+  critRate?: number;
+  critDmg?: number;
+  healthy?: number;
+  basicDmg?: number;
+  skillDmg?: number;
+  /** 撃破・頭への命中で待ち時間を短縮する秒数 */
   uKillCd?: number;
-  /** ヘッドショットで待ち中のわざ −N手番（1回の行動で1回） */
   uHeadCd?: number;
-  /** 連続ヘッドショット：続けて頭に当てるたびの上乗せ */
-  uHeadStreak?: number;
 }
 
 /** 装備品アイコン（ドット絵）の生成パラメータ */
@@ -117,7 +110,7 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     slot: 'accessory',
     rarity: 'R',
     skillName: '健脚',
-    skillText: '移動エネルギー +25%（歩ける距離が伸びる）',
+    skillText: '移動速度 +25%',
     quote: '幾千の街道を歩いた革靴。どこまでも歩いて行ける。',
     mods: { moveRangeMult: 1.25 },
     icon: { kind: 'boots', main: '#8a5a32', gem: '#e0b060' },
@@ -141,7 +134,7 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     slot: 'accessory',
     rarity: 'R',
     skillName: '剛力',
-    skillText: '近くの相手（撃った所から180以内）に与えるダメージが上がる',
+    skillText: '近くの相手（距離135未満）に与えるダメージが上がる',
     quote: '巨人族の鍛冶が打った鉄の腕輪。',
     mods: { fx: { near: 0.09 } },
     icon: { kind: 'bracelet', main: '#8a8a9a', gem: '#ff5a3d' },
@@ -153,9 +146,9 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     slot: 'accessory',
     rarity: 'R',
     skillName: '遠見',
-    skillText: '狙うときの予測線が2倍に伸びる',
-    quote: '風の精が落とした白い羽根。弾の行く先が少し先まで見える。',
-    mods: { guideMult: 2 },
+    skillText: '会心が出やすくなる',
+    quote: '風の精が落とした白い羽根。敵のわずかな隙を見抜ける。',
+    mods: { fx: { critRate: 0.045 } },
     icon: { kind: 'feather', main: '#eaf4ff', gem: '#7ad8ff' },
   },
   kaze: {
@@ -165,9 +158,9 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     slot: 'accessory',
     rarity: 'R',
     skillName: '風読み',
-    skillText: '自分の攻撃が受ける風の影響 -40%',
-    quote: '風の精の若草色の羽根。風の流れが見え、矢がまっすぐ飛ぶ。',
-    mods: { windScale: 0.6 },
+    skillText: 'HPが80%以上のとき、与えるダメージが上がる',
+    quote: '風の精の若草色の羽根。余力があるほど追い風が強まる。',
+    mods: { fx: { healthy: 0.08 } },
     icon: { kind: 'feather', main: '#c8f0b0', gem: '#5ad870' },
   },
   rei: {
@@ -201,9 +194,9 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     slot: 'accessory',
     rarity: 'SR',
     skillName: '軽業',
-    skillText: 'フックの消費が半分（ターン制は2倍の回数、リアルタイムは早く撃てる）',
-    quote: '曲芸師の手袋。ロープを何度でも投げられる。',
-    mods: { hookCostMult: 0.5 },
+    skillText: '通常攻撃のダメージが上がる',
+    quote: '曲芸師の手袋。手首のしなりで一撃に力を込める。',
+    mods: { fx: { basicDmg: 0.04 } },
     icon: { kind: 'cloak', main: '#3a9a5a', gem: '#b0ffc0' },
   },
   artemis: {
@@ -225,9 +218,9 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     slot: 'accessory',
     rarity: 'SSR',
     skillName: '影渡り',
-    skillText: 'フックの届く距離 +60%',
+    skillText: '通常攻撃以外の技で与えるダメージが上がる',
     quote: '夜を縫い合わせた漆黒の外套。遠くの影へ一息に渡る。',
-    mods: { hookRangeMult: 1.6 },
+    mods: { fx: { skillDmg: 0.06 } },
     icon: { kind: 'cloak', main: '#24243a', gem: '#ff4d8a' },
   },
   elena: {
@@ -237,7 +230,7 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     slot: 'accessory',
     rarity: 'SSR',
     skillName: '癒しの智慧',
-    skillText: '回復・強化（バフ）の量 +30%',
+    skillText: '回復量 +30%',
     quote: '大賢者が晩年に刻んだ護符。祈りの力を強める。',
     mods: { supportMult: 1.3 },
     icon: { kind: 'amulet', main: '#7a40d0', gem: '#40f0a0' },
@@ -263,7 +256,7 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     slot: 'weapon',
     rarity: 'R',
     skillName: '早業',
-    skillText: '素早さ +6%（手番が早く回る）',
+    skillText: '素早さ +6%',
     quote: '風の加護を受けた細身の短剣。抜くより早く、次の構えに移れる。',
     mods: { delayMult: 0.94 },
     icon: { kind: 'dagger', main: '#b8f0e0', gem: '#3ad8a0' },
@@ -275,9 +268,9 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     slot: 'weapon',
     rarity: 'SR',
     skillName: '岩砕き',
-    skillText: '地形を壊す力 +40%',
+    skillText: '会心時のダメージが上がる',
     quote: 'ドワーフの坑道で岩盤を割ってきた大斧。',
-    mods: { craterMult: 1.4 },
+    mods: { fx: { critDmg: 0.14 } },
     icon: { kind: 'axe', main: '#9aa0b0', gem: '#ff7a3a' },
   },
   w_bow: {
@@ -287,7 +280,7 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     slot: 'weapon',
     rarity: 'SR',
     skillName: '遠射',
-    skillText: '遠くの相手ほど伸びるダメージ（距離ボーナス）がさらに伸びる',
+    skillText: '距離が300を超える相手に与えるダメージが上がる',
     quote: '空の鷹を射落とすための強弓。遠い的ほど矢は鋭くなる。',
     mods: { fx: { far: 0.18 } },
     icon: { kind: 'bow', main: '#a06a3a', gem: '#ffd84d' },
@@ -361,9 +354,9 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     slot: 'weapon',
     rarity: 'SSR',
     skillName: '魂刈り',
-    skillText: '敵を倒すと、待ち中のわざ全部の待ちが −1手番（1回の行動で1回まで）',
+    skillText: '敵を倒すと待ち時間が1秒短くなり、共有エネルギーも回復',
     quote: '刈った魂の数だけ刃が軽くなるという、黒い大鎌。',
-    mods: {},
+    mods: { fx: { uKillCd: 1 } },
     icon: { kind: 'axe', main: '#3a3048', gem: '#c070ff' },
     legend: true,
   },
@@ -374,9 +367,9 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     slot: 'weapon',
     rarity: 'SSR',
     skillName: '狩人の呼吸',
-    skillText: '頭に当てると、待ち中のわざ全部の待ちが −1手番（1回の行動で1回まで）',
+    skillText: '頭に当てると待ち時間が1秒短くなり、共有エネルギーも回復',
     quote: '百歩先の獲物の目を射抜いたという、伝説の狩人の銃。',
-    mods: {},
+    mods: { fx: { uHeadCd: 1 } },
     icon: { kind: 'bow', main: '#6a4a2a', gem: '#ffd84d' },
     legend: true,
   },
@@ -387,9 +380,9 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     slot: 'armor',
     rarity: 'SSR',
     skillName: '清め',
-    skillText: '自分にかかる状態異常（毒・燃焼・鈍足・眠り など）の持続が −1手番（最低1）',
+    skillText: '受けるダメージが10%減る',
     quote: '聖堂の泉で清められた白い衣。穢れを寄せつけない。',
-    mods: {},
+    mods: { armorMult: 0.9 },
     icon: { kind: 'robe', main: '#f0f0ff', gem: '#ffd84d' },
     legend: true,
   },
@@ -400,9 +393,9 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     slot: 'accessory',
     rarity: 'SSR',
     skillName: '永劫',
-    skillText: '自分がかける強化・場・状態異常の持続が +1手番',
+    skillText: '素早さが7%上がる',
     quote: '時の外を覗くという片眼鏡。映った物は少しだけ長く留まる。',
-    mods: {},
+    mods: { delayMult: 1 / 1.07 },
     icon: { kind: 'circlet', main: '#c8a040', gem: '#80e0ff' },
     legend: true,
   },
@@ -413,9 +406,9 @@ export const PILOTS: Record<PilotId, PilotDef> = {
     slot: 'accessory',
     rarity: 'SSR',
     skillName: '鷹の目',
-    skillText: '続けて頭に当てるたびに与ダメ +10%（最大 +30%）。頭以外に当てる・外すと 0 に戻る',
+    skillText: '会心率が10%上がる',
     quote: '一度狙った獲物は決して逃さない、鷹の名手の仮面。',
-    mods: {},
+    mods: { fx: { critRate: 0.1 } },
     icon: { kind: 'circlet', main: '#8a6a4a', gem: '#ff4d4d' },
     legend: true,
   },

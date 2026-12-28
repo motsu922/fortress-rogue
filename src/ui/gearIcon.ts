@@ -15,13 +15,18 @@ export { GEAR_ART };
  * 効果（主効果・オプション・基礎性能）のアイコン。1枚の絵 public/sprites/icons/opt_sheet.png に
  * 64×64 で横8つずつ、この順に並ぶ（公開先のファイル数の上限があるので1枚にまとめた。DECISIONS 309）
  */
-export const OPT_SHEET: readonly GearKey[] = [
-  'hp', 'atk', 'def', 'spd', 'move', 'guide', 'wind', 'weak', 'crater', 'hookCost', 'hookRange', 'support',
+const OPT_SHEET: readonly (GearKey | null)[] = [
+  'hp', 'atk', 'def', 'spd', 'move', null, null, 'weak', null, null, null, 'support',
   'boss', 'status', 'lowAtk', 'lowDef', 'chainDmg', 'chainPow', 'blast', 'area', 'dot', 'healRecv', 'killHeal', 'far', 'near',
   'c_guard', 'c_archer', 'c_mage', 'c_alch', 'c_gun', 'c_thief', 'c_cleric',
   // 伝説の装備の固有効果（5段目。DECISIONS 316）
-  'u_duration', 'u_cleanse', 'u_killCd', 'u_headCd', 'u_headStreak',
+  null, null, 'u_killCd', 'u_headCd', null,
 ];
+// 廃止した効果のコマは空けたまま、同系統の絵を使う。
+const OPT_ICON: Partial<Record<GearKey, GearKey>> = {
+  critRate: 'weak', healthy: 'hp', critDmg: 'near', basicDmg: 'atk', skillDmg: 'c_mage',
+  u_speed: 'spd', u_resist: 'def', u_crit: 'weak',
+};
 const OPT_SHEET_KEY = 'opt_sheet';
 /**
  * 装備の画面の記号。1枚の絵 public/sprites/icons/ui_gear_sheet.png に 64×64 で横5つずつ、この順（DECISIONS 310）
@@ -78,7 +83,7 @@ export function gearIcon(scene: Phaser.Scene, x: number, y: number, id: string, 
 
 /** 効果のアイコンを size×size で置く（中心 x, y）。絵が無ければ null */
 export function optIcon(scene: Phaser.Scene, x: number, y: number, k: GearKey, size: number, dim = false): Phaser.GameObjects.Image | null {
-  const f = OPT_SHEET.indexOf(k);
+  const f = OPT_SHEET.indexOf(OPT_ICON[k] ?? k);
   if (f < 0 || !scene.textures.exists(OPT_SHEET_KEY)) return null;
   const im = scene.add.image(x, y, OPT_SHEET_KEY, f).setDisplaySize(size, size);
   if (dim) im.setAlpha(0.4);

@@ -3,6 +3,7 @@ import { PILOTS } from '../data/pilots';
 import { MOVE_RANGE_SCALE } from '../data/turns';
 import { defenseMult } from '../data/balance';
 import type { PilotId, PilotMods } from '../data/pilots';
+import { WEAPONS } from '../data/weapons';
 import { TANKS } from '../data/tanks';
 import type { TankDef, TankId } from '../data/tanks';
 
@@ -44,12 +45,7 @@ export function effectiveTankDef(tankId: TankId, pilotId?: PilotId, tankLimitBre
     // 防御力（DECISIONS 386）：素の防御力＋装備の防御力から被ダメージ倍率を出す
     defense: (base.defense ?? 0) + Math.round(m.defenseAdd ?? 0),
     armor: (base.defense !== undefined ? defenseMult(base.defense + (m.defenseAdd ?? 0)) : base.armor) * (m.armorMult ?? 1),
-    craterMult: base.craterMult * (m.craterMult ?? 1),
-    windScale: (base.windScale ?? 1) * (m.windScale ?? 1),
     weakPointBonus: (base.weakPointBonus ?? 0) + (m.weakPointBonus ?? 0) + (base.headshotKill ? (m.archerHeadAdd ?? 0) : 0),
-    hookRangeMult: (base.hookRangeMult ?? 1) * (m.hookRangeMult ?? 1),
-    hookCostMult: (base.hookCostMult ?? 1) * (m.hookCostMult ?? 1),
-    guideMult: (base.guideMult ?? 1) * (m.guideMult ?? 1),
     aimAssistDeg: (base.aimAssistDeg ?? 0) + (m.aimAssistDeg ?? 0),
     supportMult: (base.supportMult ?? 1) * (m.supportMult ?? 1),
     // 職業のシナジー：その仕組みを持つキャラにだけ効く（持たないキャラには何も起きない）
@@ -67,10 +63,32 @@ export function effectiveTankDef(tankId: TankId, pilotId?: PilotId, tankLimitBre
 /** 銃士（銃士から派生したキャラも） */
 const isGunner = (d: TankDef) => d.id === 'phantom_mirage' || d.base === 'phantom_mirage';
 
-/** 職業のシナジー効果が、このキャラに効くか（装備の画面で「この職業には効かない」を出す） */
+/** 装備比較・最強装備・閃きで、本人の技で発動できる効果を共通判定 */
 export function gearKeyActive(k: string, tankId: TankId): boolean {
   const b = TANKS[tankId];
   switch (k) {
+    case 'skillDmg': return b.weapons.slice(1).some(id => {
+      const w = WEAPONS[id], a = w.warhead;
+      return a.damage > 0 || !!(w.leap || w.melee || w.carry || w.airstrike || a.bloom || w.breath || a.turret
+        || (w.smoke && 'damage' in w.smoke) || w.cast === 'wrathBurst' || w.cast === 'hail');
+    });
+    case 'weak':
+    case 'u_headCd': return !!b.headshotKill || b.weapons.some(id => id === 'rail' || WEAPONS[id].warhead.executeOnWeak);
+    case 'area': return b.weapons.some(id => WEAPONS[id].warhead.zone || WEAPONS[id].warhead.pull);
+    case 'blast': return b.weapons.some(id => {
+      if (id === 'flag_throw') return false; // 見下ろしでは旗槍は近接攻撃
+      const w = WEAPONS[id];
+      return w.warhead.blastRadius > 0 || !!w.breath || !!w.warhead.keg || !!w.airstrike || !!w.split?.child.blastRadius;
+    });
+    case 'dot': return b.weapons.some(id => {
+      const a = WEAPONS[id].warhead;
+      return a.poison || a.zone?.kind === 'fire' || a.zone?.kind === 'miasma';
+    });
+    case 'support': return !!b.interceptHeal || b.weapons.some(id => {
+      const w = WEAPONS[id], a = w.warhead;
+      return a.heal || a.zone?.kind === 'heal' || w.instant?.kind === 'sanctuary' || a.allyDrain || a.purgeReturn?.heal
+        || a.bloom || w.cast === 'rescue' || w.hideSelf || a.rekindle;
+    });
     case 'c_guard': return !!b.intercept;
     case 'c_archer': return !!b.headshotKill;
     case 'c_mage': return !!b.homing;

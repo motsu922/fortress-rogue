@@ -5,7 +5,7 @@ import { MidBosses, type MidArea, type MidState } from './midBoss';
 import type { MidMove } from '../data/midBosses';
 import type { Aid, Thanks } from './victoryTalk';
 import { FoeOmens } from './foeOmen';
-import { GEAR_LOW_HP } from '../data/gear';
+import { BASE_CRIT_RATE, GEAR_HEALTHY_HP, GEAR_LOW_HP } from '../data/gear';
 import { ValleyLinks, type Flight, type Tie } from './valleyLinks';
 import { effectiveTankDef } from '../combat/loadout';
 import { MULTI, hitsOf, splitHits } from '../data/multiHit';
@@ -620,6 +620,9 @@ export class ScrollBattle {
   strike(e: Enemy, h: Hero, raw: number, strong = false, by?: number[], move?:ValleyMove, head=false, tone?:HitTone) {
     if (this.guardFrom !== undefined && alive(e)) raw *= this.guarded(e, this.guardFrom);
     if (!alive(e) || this.state!=='play' || this.choosing) return;
+    const gear = h.def.gear;
+    // 眠り・弱点の印はこの一撃で消えるので、命中処理より前に判定する。
+    const status = gear?.status && this.powers.debuffs(e) > 0 ? gear.status : 0;
     raw=this.powers.damageFor(h,e,raw,move,head);
     if(raw<=0) return;
     const tie = !by?.length && h.tie && h.tie.move === move && this.time < h.tie.until ? h.tie : undefined;
@@ -627,11 +630,14 @@ export class ScrollBattle {
     const tuned = move && h.fx.tuned?.move === move && this.time < h.fx.tuned.until ? h.fx.tuned : undefined;
     if (tuned) raw *= tuned.mult;
     raw *= STYLES[h.style].deal * (this.bonus?.power ?? 1) * (move && move !== normal(h) ? this.bonus?.skill ?? 1 : 1);
-    const crit = this.random.next() < .13;
-    const gear = h.def.gear;
-    const bonus = (by?.length ? gear?.chainDmg ?? 0 : 0) + (e.boss ? gear?.boss ?? 0 : 0) + (h.hp <= h.maxHp*GEAR_LOW_HP ? gear?.lowAtk ?? 0 : 0)
+    const crit = this.random.next() < BASE_CRIT_RATE + (gear?.critRate ?? 0);
+    // 飛んでいる間に変身が解けても、変身中に撃った通常攻撃には通常攻撃の補正が乗る。
+    const basic = move === h.def.kit?.moves[0] || move === h.def.kit?.form;
+    const direct = move ? (basic ? gear?.basicDmg : gear?.skillDmg) ?? 0 : 0;
+    const bonus = status + direct + (h.hp >= h.maxHp*GEAR_HEALTHY_HP ? gear?.healthy ?? 0 : 0)
+      + (by?.length ? gear?.chainDmg ?? 0 : 0) + (e.boss ? gear?.boss ?? 0 : 0) + (h.hp <= h.maxHp*GEAR_LOW_HP ? gear?.lowAtk ?? 0 : 0)
       + (distance(h,e) > 300 ? gear?.far ?? 0 : distance(h,e) < 135 ? gear?.near ?? 0 : 0);
-    const full = Math.round(raw * (1+e.vuln) * (e.broken > 0 ? OMEN_RULE.weak : 1) * (1+bonus) * (1 + (this.level - 1) * .085) * (crit ? 1.6 : 1));
+    const full = Math.round(raw * (1+e.vuln) * (e.broken > 0 ? OMEN_RULE.weak : 1) * (1+bonus) * (1 + (this.level - 1) * .085) * (crit ? 1.6 + (gear?.critDmg ?? 0) : 1));
     const skill = this.energy !== undefined && !!move && move !== normal(h);
     const armor = this.energy === undefined || ((tuned?.pierce || this.pure || e.fx.bare) && e.stats.armor?.kind !== 'shell') ? undefined : e.stats.armor;
     if (armor?.kind === 'shell') {

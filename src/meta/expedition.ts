@@ -15,6 +15,8 @@ import { RELIC, RELICS, RELIC_LIST, isRelicId, relicFits } from '../data/relics'
 import type { RelicId } from '../data/relics';
 import { EASY_STAGES, NORMAL_STAGES } from '../data/stages';
 import type { PilotId, PilotMods } from '../data/pilots';
+import { GEAR_MAIN } from '../data/gear';
+import { bonusesToMods } from './gear';
 import type { TankId } from '../data/tanks';
 
 export type NodeKind = 'battle' | 'elite' | 'rest' | 'treasure' | 'shop' | 'event' | 'boss';
@@ -515,6 +517,28 @@ export function resolveEvent(run: RunState, choice: number): RunState {
   }
 }
 
+/** 旧遠征には装備の個体ではなく出発時の合計補正しか残っていない。旧効果の合計を新しい幅に換算する。 */
+function restoreRunGear(saved: PilotMods): PilotMods {
+  const { guideMult, windScale, craterMult, hookCostMult, hookRangeMult, fx, ...rest } = saved as PilotMods & {
+    guideMult?: number; windScale?: number; craterMult?: number; hookCostMult?: number; hookRangeMult?: number;
+  };
+  const { uDuration, uCleanse, uHeadStreak, ...effects } = (fx ?? {}) as NonNullable<PilotMods['fx']> & {
+    uDuration?: number; uCleanse?: number; uHeadStreak?: number;
+  };
+  if (!(guideMult || windScale || craterMult || hookCostMult || hookRangeMult || uDuration || uCleanse || uHeadStreak)) return saved;
+  const converted = bonusesToMods({
+    critRate: ((guideMult ?? 1) - 1) / 8,
+    healthy: (1 - (windScale ?? 1)) / 2,
+    critDmg: ((craterMult ?? 1) - 1) / 2,
+    basicDmg: (1 - (hookCostMult ?? 1)) / 4,
+    skillDmg: ((hookRangeMult ?? 1) - 1) / 4,
+    ...(uDuration && { u_speed: GEAR_MAIN.l_monocle.max, spd: 1 / (saved.delayMult ?? 1) - 1 }),
+    ...(uCleanse && { u_resist: GEAR_MAIN.l_holy.max }),
+    ...(uHeadStreak && { u_crit: GEAR_MAIN.l_mask.max }),
+  });
+  return { ...rest, ...converted, fx: { ...effects, ...converted.fx } };
+}
+
 /** 保存データから読み戻すときの検査（壊れていたら null） */
 export function sanitizeRun(raw: unknown): RunState | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -528,7 +552,10 @@ export function sanitizeRun(raw: unknown): RunState | null {
     gold: typeof r.gold === 'number' ? r.gold : 0,
     pending: r.pending && Array.isArray(r.pending.choices) ? r.pending : null,
     relicPick: r.relicPick && Array.isArray(r.relicPick.choices) && r.relicPick.choices.every(isRelicId) && r.relicPick.choices.length ? r.relicPick : null,
-    party: r.party.map((m) => ({ ...m, relics: Array.isArray(m.relics) ? m.relics.filter(isRelicId) : [] })),
+    party: r.party.map((m) => ({
+      ...m, ...(m.gearMods && { gearMods: restoreRunGear(m.gearMods) }),
+      relics: Array.isArray(m.relics) ? m.relics.filter(isRelicId) : [],
+    })),
     current: typeof r.current === 'number' ? r.current : null,
     log: typeof r.log === 'string' ? r.log : '',
     over: r.over === 'victory' || r.over === 'defeat' ? r.over : null,

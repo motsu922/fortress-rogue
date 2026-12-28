@@ -134,10 +134,9 @@ describe('loadout', () => {
   it('pilot modifiers stay modest and apply to the effective tank', () => {
     // 力の腕輪は近距離ダメージ（DECISIONS 312）
     expect(effectiveTankDef('storm', 'gou').gearFx?.near).toBeCloseTo(0.09);
-    // 操作・性能に効く効果
-    expect(effectiveTankDef('phantom', 'crow').hookRangeMult).toBeCloseTo(1.6);
-    expect(effectiveTankDef('phantom', 'jin').hookCostMult).toBeCloseTo((TANKS.phantom.hookCostMult ?? 1) * 0.5);
-    expect(effectiveTankDef('storm', 'sora').guideMult).toBeCloseTo((TANKS.storm.guideMult ?? 1) * 2);
+    expect(effectiveTankDef('phantom', 'crow').gearFx?.skillDmg).toBeCloseTo(0.06);
+    expect(effectiveTankDef('phantom', 'jin').gearFx?.basicDmg).toBeCloseTo(0.04);
+    expect(effectiveTankDef('storm', 'sora').gearFx?.critRate).toBeCloseTo(0.045);
     expect(effectiveTankDef('storm', 'artemis').gearFx?.boss).toBeCloseTo(0.09);
     expect(effectiveTankDef('medic', 'elena').supportMult).toBeCloseTo(1.3);
     expect(effectiveTankDef('storm', 'hal').moveRange).toBe(Math.round(TANKS.storm.moveRange * 1.25 * MOVE_RANGE_SCALE));

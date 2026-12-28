@@ -52,6 +52,8 @@ export function expeditionHero(save: SaveData, run: RunState, member: number): V
   const relics = m.relics ?? [];
   const stride = run.blessings.filter((b) => b === 'stride').length;
   const hero = valleyHero(save, { tank: m.tankId, pilot: m.pilotId, unit: m.unitUid }, {
+    // 遠征中に編成を変えても、出発時の装備3部位と閃きを使う。
+    gear: m.gearMods,
     def: (d) => applyRelics(applyBlessings(d, run.blessings), relics),
     speed: STRIDE_SPEED ** stride,
   });

@@ -61,7 +61,7 @@ export function gearPlus(g: GearItem): number {
 export function plusStep(k: GearKey, lv1Max: number, ratio: number): number {
   const v = lv1Max * ratio;
   const unit = GEAR_KEY[k].unit;
-  if (unit === 'int') return Math.max(1, Math.round(v));
+  if (unit === 'cs') return Math.max(1, Math.round(v));
   if (unit === 'abs') return Math.max(0.01, Math.round(v * 100) / 100);
   // 3% 以上は 1% 刻み、それより小さいものは 0.5% 刻み
   return v >= 0.03 ? Math.round(v * 100 + 1e-9) / 100 : Math.max(0.005, Math.round(v / 0.005 + 1e-9) * 0.005);
@@ -79,7 +79,7 @@ export function optStep(k: GearOptKey): number {
   const id = MAIN_OF_KEY.get(k);
   if (id) return mainStep(id) * GEAR_ENHANCE.subStep;
   const v = plusStep(k, r.max, GEAR_ENHANCE.mainStep) * GEAR_ENHANCE.subStep;
-  return GEAR_KEY[k].unit === 'int' ? Math.max(1, Math.round(v)) : v;
+  return GEAR_KEY[k].unit === 'cs' ? Math.max(1, Math.round(v)) : v;
 }
 
 /** 主効果の量（強化値 plus を指定すると、その強化値のときの量） */
@@ -135,12 +135,12 @@ export function effectAmount(k: GearKey, v: number): string {
     const pct = v * 100;
     return `${d.sign}${Math.abs(pct) < 10 ? String(Math.round(pct * 10) / 10) : Math.round(pct)}%`;
   }
-  if (d.unit === 'int') return `${d.sign}${Math.round(v)}`;
+  if (d.unit === 'cs') return d.sign + (Math.round(v) / 100) + '秒';
   if (d.unit === 'def') return `${d.sign}${Math.round(v * GEAR_DEF_POINTS)}`;
-  if (d.unit === 'turn') return `${d.sign === '-' ? '−' : '+'}${Math.round(v)}手番`;
+  if (d.unit === 'sec') return d.sign + v + '秒';
   return `${d.sign}${v.toFixed(2)}`;
 }
-/** 効果の量の表記（例：移動エネルギー +28%、ヘッドショット威力 +0.40） */
+/** 効果の量の表記（例：移動速度 +28%、ヘッドショット威力 +0.40） */
 export function effectText(k: GearKey, v: number): string {
   return `${effectLabel(k)} ${effectAmount(k, v)}`;
 }
@@ -181,7 +181,7 @@ export function gearRarity(g: Pick<GearItem, 'id' | 'q' | 'opts'>): Rarity {
 }
 /** 並べ替え用の強さ：強さの点数 × 装備レベルの倍率 ＋ 強化で足した量の点数 */
 export function gearScore(g: GearItem, tank?: TankId): number {
-  // レアリティは個体に固定。編成で使う点数だけ、本人に効かない職業効果を外す。
+  // レアリティは個体に固定。編成で使う点数だけ、本人に効かない効果を外す。
   const lv = gearLv(g), plus = gearPlus(g);
   const m = GEAR_MAIN[g.id];
   const active = (k: GearKey) => !tank || gearKeyActive(k, tank);
@@ -251,7 +251,6 @@ export function sumBonuses(list: readonly GearBonuses[]): GearBonuses {
 
 /**
  * 効果の合計 → 戦闘で使う補正（effectiveTankDef が使う形）。上限はここでかける（GEAR_CAP）。
- * 防御力と瀕死時の軽減は合わせて −40% まで。条件の上乗せ（ボス・状態異常・瀕死・連鎖時・近距離）は戦闘で合計して +40% まで。
  */
 export function bonusesToMods(b: GearBonuses): PilotMods {
   const m: PilotMods = {};
@@ -261,14 +260,10 @@ export function bonusesToMods(b: GearBonuses): PilotMods {
   const def = Math.min(C.def, b.def ?? 0);
   // 防御力は数値で足す（DECISIONS 386）
   if (def) m.defenseAdd = Math.round(def * GEAR_DEF_POINTS);
-  if (b.spd) m.delayMult = 1 / (1 + Math.min(C.spd, b.spd));
+  if (b.spd || b.u_speed) m.delayMult = 1 / (1 + Math.min(C.spd, b.spd ?? 0) + (b.u_speed ?? 0));
+  if (b.u_resist) m.armorMult = 1 - b.u_resist;
   if (b.move) m.moveRangeMult = 1 + Math.min(C.move, b.move);
-  if (b.guide) m.guideMult = 1 + Math.min(C.guide, b.guide);
-  if (b.wind) m.windScale = 1 - Math.min(C.wind, b.wind);
   if (b.weak) m.weakPointBonus = Math.min(C.weak, b.weak);
-  if (b.crater) m.craterMult = 1 + Math.min(C.crater, b.crater);
-  if (b.hookCost) m.hookCostMult = 1 - Math.min(C.hookCost, b.hookCost);
-  if (b.hookRange) m.hookRangeMult = 1 + Math.min(C.hookRange, b.hookRange);
   if (b.support) m.supportMult = 1 + Math.min(C.support, b.support);
   if (b.c_guard) m.interceptMult = 1 + b.c_guard;
   if (b.c_archer) m.archerHeadAdd = b.c_archer;
@@ -281,6 +276,8 @@ export function bonusesToMods(b: GearBonuses): PilotMods {
   const set = (k: keyof GearFx, v: number | undefined) => {
     if (v && v > 0) fx[k] = v;
   };
+  set('critRate', Math.min(C.critRate, b.critRate ?? 0) + (b.u_crit ?? 0));
+  for (const k of ['healthy', 'critDmg', 'basicDmg', 'skillDmg'] as const) set(k, Math.min(C[k], b[k] ?? 0));
   set('boss', b.boss);
   set('status', b.status);
   set('lowAtk', b.lowAtk);
@@ -295,11 +292,8 @@ export function bonusesToMods(b: GearBonuses): PilotMods {
   set('far', Math.min(C.far, b.far ?? 0));
   set('near', b.near);
   // 固有効果（伝説の装備。1人1つまでは activeBonuses で済み）
-  set('uDuration', b.u_duration);
-  set('uCleanse', b.u_cleanse);
   set('uKillCd', b.u_killCd);
   set('uHeadCd', b.u_headCd);
-  set('uHeadStreak', b.u_headStreak);
   if (Object.keys(fx).length) m.fx = fx;
   return m;
 }
@@ -314,23 +308,31 @@ export function insightKeys(tank: TankId): GearOptKey[] {
   const shots = skills.filter(w => w.muzzleSpeed > 0 && !w.melee && !w.instant && !w.guard && !w.leap && !w.revive);
   return (Object.keys(GEAR_OPT) as GearOptKey[]).filter(k => {
     switch (k) {
-      case 'support': return skills.some(w => w.warhead.heal || w.warhead.buff || w.warhead.zone?.kind === 'heal');
-      case 'dot': return skills.some(w => w.warhead.poison || w.warhead.zone?.kind === 'fire' || w.warhead.zone?.kind === 'miasma');
-      case 'area': return skills.some(w => w.warhead.zone || w.warhead.pull);
-      case 'blast': return shots.some(w => w.warhead.blastRadius > 0 && w.warhead.damage > 0);
-      case 'crater': return shots.some(w => w.warhead.craterRadius > 0);
-      case 'wind': return shots.some(w => w.windFactor > 0);
-      case 'weak':
       case 'chainDmg':
       case 'far': return shots.some(w => w.warhead.damage > 0);
       default: return gearKeyActive(k, tank);
     }
   });
 }
+/** 戦闘方式変更前の追加効果。重複判定の前に、同じ部位・出現率・点数の新効果へ移す。 */
+function savedOption(key: unknown): GearOptKey | undefined {
+  switch (key) {
+    case 'wind': return 'healthy';
+    case 'crater': return 'critDmg';
+    case 'hookRange': return 'skillDmg';
+    default: return typeof key === 'string' && Object.hasOwn(GEAR_OPT, key) ? key as GearOptKey : undefined;
+  }
+}
 export function sanitizeInsight(raw: unknown, tank: TankId): GearOpt | undefined {
-  const o = raw as Partial<GearOpt> | undefined;
-  return o?.k && insightKeys(tank).includes(o.k) && typeof o.q === 'number' && o.q >= 0 && o.q <= 1
-    ? { k: o.k, q: o.q } : undefined;
+  const o = raw as { k?: unknown; q?: unknown } | undefined;
+  if (!o || typeof o.q !== 'number' || !(o.q >= 0 && o.q <= 1)) return undefined;
+  const k = savedOption(o.k);
+  if (!k) return undefined;
+  if (insightKeys(tank).includes(k)) return { k, q: o.q };
+  // 旧版で頭を狙えない射手や回復を持たない補助役にも出た閃きは、強さを保って救済する。
+  if (k === 'support') return { k: 'healRecv', q: o.q };
+  if (k === 'weak' || k === 'blast' || (k === 'skillDmg' && o.k === 'hookRange')) return { k: 'critDmg', q: o.q };
+  return undefined;
 }
 export function insightText(o: GearOpt): string {
   return effectText(o.k, optValue(o, TRAINING.optionLevel));
@@ -381,11 +383,13 @@ export function sanitizeGear(raw: unknown): GearItem | null {
   if (typeof r.lv !== 'number' || !Array.isArray(r.opts)) return null;
   const q01 = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.5);
   const main = GEAR_MAIN[r.id].key;
-  const seen = new Set<string>();
-  const opts = r.opts
-    .filter((o): o is GearOpt => !!o && typeof o === 'object' && typeof o.k === 'string' && o.k in GEAR_OPT && o.k !== main && !seen.has(o.k) && !!seen.add(o.k))
-    .slice(0, GEAR_OPT_COUNT[1])
-    .map((o) => ({ k: o.k, q: q01(o.q) }));
+  const opts: GearOpt[] = [];
+  for (const o of r.opts) {
+    const k = savedOption(o?.k);
+    if (!k || k === main || opts.some(opt => opt.k === k)) continue;
+    opts.push({ k, q: q01(o.q) });
+    if (opts.length === GEAR_OPT_COUNT[1]) break;
+  }
   const plus = typeof r.plus === 'number' && Number.isFinite(r.plus) ? Math.max(0, Math.min(GEAR_ENHANCE.max, Math.floor(r.plus))) : 0;
   return { uid: r.uid, id: r.id, lv: gearLv(r), q: q01(r.q), opts, ...(r.isNew === true ? { isNew: true } : {}), ...(r.lock ? { lock: true } : {}), ...(plus > 0 ? { plus } : {}) };
 }
@@ -396,7 +400,7 @@ export function bonusSummary(b: GearBonuses): string[] {
   const C = GEAR_CAP;
   if (capped.atk) capped.atk = Math.min(C.atk, capped.atk);
   if (capped.def) capped.def = Math.min(C.def, capped.def);
-  for (const k of ['healRecv', 'killHeal', 'blast', 'area'] as const) if (capped[k]) capped[k] = Math.min(C[k], capped[k]!);
+  for (const k of ['healRecv', 'killHeal', 'blast', 'area', 'critRate', 'critDmg', 'basicDmg', 'skillDmg', 'healthy'] as const) if (capped[k]) capped[k] = Math.min(C[k], capped[k]!);
   return (Object.keys(GEAR_KEY) as GearKey[]).filter((k) => capped[k]).map((k) => effectText(k, capped[k]!));
 }
 

@@ -260,6 +260,7 @@ export class ValleyEffects {
     if(wh.magnetize) f.magnet=Math.min(4,f.magnet+wh.magnetize);
     if(!e.boss && d.soulReap && (w.leap || w.cast==='soulChain' || w.cast==='abyss')) f.soul={owner:h.index,time:d.soulReap.turns*TURN};
     if(head) {
+      if(h.def.gear?.uHeadCd) this.hasten(h,h.def.gear.uHeadCd);
       // 自動の狙いは頭に当たりやすいので、共有エネルギーの戦闘では弱った敵へのとどめだけにする（DECISIONS 721）。
       if(d.headshotKill && !this.g.rival && !e.boss && !e.mid && (this.g.energy===undefined || e.hp<=e.maxHp*ENERGY.finish)) return Math.max(raw,e.hp);
       raw*=1.5+(d.weaponHeadAdd?.[w.id]??0)+(d.weakPointBonus??0);
@@ -278,6 +279,9 @@ export class ValleyEffects {
     if(ice?.hp && by && by!==ice) this.g.quirk(ice,QUIRK.ice);
     const net=e.fx.root ? e.fx.net : undefined;
     if(net && !net.paid) { net.paid=true; for(const h of this.live()) if(h.def.id==='drax_hunter') this.g.quirk(h,QUIRK.net); }
+    const gear=by?.def.gear;
+    if(by?.hp && gear?.killHeal) this.heal(by,by,by.maxHp*gear.killHeal,true);
+    if(by?.hp && gear?.uKillCd) this.hasten(by,gear.uKillCd);
     const run=by?.def.run;
     if(by?.hp && run) {
       if(run.killHeal) this.heal(by,by,by.maxHp*run.killHeal,true);
@@ -353,7 +357,12 @@ export class ValleyEffects {
       for(const e of this.foes(z,r)) {
         if(k==='ice'||k==='frost') this.g.links.slow(e,.5);
         if(k==='magnet') this.g.links.pull(e,z,n);
-        else if(n>0) { this.g.pure=k==='miasma' && h.def.id==='smoke_alchemist'; this.g.strike(e,h,n,false,undefined,undefined,false,k==='miasma' ? 'poison' : k==='fire' ? 'fire' : 'ice'); this.g.pure=false; }
+        else if(n>0) {
+          this.g.pure=k==='miasma' && h.def.id==='smoke_alchemist';
+          const dot=k==='miasma' || k==='fire' ? h.def.gear?.dot ?? 0 : 0;
+          this.g.strike(e,h,n*(1+dot),false,undefined,undefined,false,k==='miasma' ? 'poison' : k==='fire' ? 'fire' : 'ice');
+          this.g.pure=false;
+        }
       }
     }
   }
@@ -369,7 +378,9 @@ export class ValleyEffects {
     const t=m.w.warhead.turret!;
     const kind=t.kind??'cannon',lv=m.level-1,stat=unit(h)?.statSkill;
     const hp=t.hp*(m.flat/m.scale)*(1+.23*lv)+(stat?.kind==='summonHp'?h.maxHp*stat.mult:0);
-    const damage=t.damage*m.scale*(1+.18*lv)/(1+.1*lv)*.36*unit(h)!.firepower;
+    // 通常攻撃が召喚の英雄では、召喚した使い魔の攻撃に乗せる。
+    const bonus=m===normal(h) ? h.def.gear?.basicDmg : h.def.gear?.skillDmg;
+    const damage=t.damage*m.scale*(1+.18*lv)/(1+.1*lv)*.36*unit(h)!.firepower*(1+(bonus??0));
     const q=QUIRK.troupe, own=this.pets.filter(a=>a.h===h);
     if(!this.puppeteer(h)) { this.pet(h,p,kind,hp,damage,t.range,t.turns*TURN,h.def.kit?.awakened?2:1); return; }
     const life=q.life*t.turns/3;

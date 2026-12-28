@@ -81,8 +81,7 @@ describe('装備の個体（レベル・オプション・強さの点数）', (
       const g = { uid: 'x', id: id as GearItem['id'], lv: 5, q: 1, opts: [] };
       const b = baseBonus(g, 10);
       const v = mainValue(g, 10) + (b && b.k === m.key ? b.v : 0);
-      // 受ける風・フックの消費の軽減は上限（0.85）で止まる
-      expect(v, m.key).toBeLessThanOrEqual(c * (m.key === 'wind' || m.key === 'hookCost' ? 1 : 0.86));
+      expect(v, m.key).toBeLessThanOrEqual(c * 0.86);
       // 条件の上乗せはいくつもの種類で分け合う上限なので、1つで8割には届かなくてよい（DECISIONS 333）
       if (c !== cap.cond) expect(v, m.key).toBeGreaterThanOrEqual(c * 0.7);
     }

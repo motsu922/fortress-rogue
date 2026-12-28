@@ -29,7 +29,7 @@ describe('伝説の装備（DECISIONS 316）', () => {
     const mask = item('l_mask');
     const m = gearSetMods([mask, scythe])!;
     expect(m.fx?.uKillCd).toBe(1);
-    expect(m.fx?.uHeadStreak).toBeUndefined();
+    expect(m.fx?.critRate).toBeUndefined();
     expect(uniqueInactive(mask, [mask, scythe])).toBe(true);
     expect(uniqueInactive(scythe, [mask, scythe])).toBe(false);
     // 基礎性能（武器の攻撃力）は効く
