@@ -125,7 +125,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
   }
   const developments=new Set<number>();
   const bench=roster && stage?.roster && !duel ? new StoryBench({
-    world, roster, active:()=>party,source:view instanceof ValleyView?view.camp:undefined,
+    world, roster, art, active:()=>party,source:view instanceof ValleyView?view.camp:undefined,
     applyLife:(buffs,message)=>{
       if(!playing()) return;
       battle.input({kind:'life',buffs});
@@ -158,7 +158,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
     byId('stage').dataset.number=roster.stageId;
     const tip=document.createElement('small');
     tip.className='tilt-hint';
-    tip.textContent='縦持ちで連戦・編成・強化・装備・生活';
+    tip.textContent='縦持ちで編成・強化・装備・生活・闘技場';
     byId('start').insertBefore(tip,byId('go'));
   }
   function cancelRelay() {
@@ -251,6 +251,17 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
   const members = party.map((p, i) => card(p, i));
   const rivals = (stage?.rivals ?? []).map((p, i) => card(p, i, true));
   (byId('attack').firstElementChild as HTMLImageElement).src = art.images.sword.src;
+  // 小画面で闘技場を開閉した時も、上の戦場を縦につぶさず足元とタップ位置を揃える。
+  function fitField() {
+    const h = vertical ? field.getBoundingClientRect().height : window.innerHeight;
+    const height = clamp(Math.round(h * 1280 / window.innerWidth), 570, 870);
+    if (field.height !== height) field.height = height;
+  }
+  if (bench) {
+    const observer = new ResizeObserver(() => { if (vertical && !signal.aborted) fitField(); });
+    observer.observe(field);
+    signal.addEventListener('abort', () => observer.disconnect(), { once: true });
+  }
   function size() {
     bar?.cancel();
     cancelRelay();
@@ -259,8 +270,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
     byId('turn').hidden=vertical;
     bench?.show(vertical);
     const factor = window.innerWidth / 1280;
-    const height = Math.round((vertical ? field.getBoundingClientRect().height : window.innerHeight) / factor);
-    field.height = clamp(height, 570, 870);
+    fitField();
     for (const layer of [byId('hud'), byId('overlay')]) {
       layer.style.height = field.height + 'px';
       layer.style.transform = 'scale(' + factor + ',' + window.innerHeight / field.height + ')';
@@ -411,7 +421,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
     if (next === 'play') return;
     const buttons: [string, () => void][] = [];
     if (next === 'paused') {
-      panel.innerHTML = '<h1>ひとやすみ</h1>' + (duel ? '<p>対戦はおまかせで進みます。編成・装備・技の育て方で勝負しよう</p><p>途中でやめると負けになります</p>' : valley
+      panel.innerHTML = '<h1>ひとやすみ</h1>' + (duel ? '<p>闘技場はおまかせで進みます。編成・装備・技の育て方で勝負しよう</p><p>途中でやめると負けになります</p>' : valley
         ? '<p>敵をタップして攻撃、仲間をタップして回復・支援。枠と同じ色の印が付いた技を選ぼう</p>' +
           '<p>同じ相手か地面をタップすると解除。下の顔をタップすると作戦変更</p>' +
           '<p>技は3人共有のエネルギーを使う。強い技ほど高い。足りない時に押すと予約、もう一度で取消</p>' +
@@ -442,6 +452,11 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
           const line=document.createElement('p');
           line.className='kit'; line.textContent=text; panel.append(line);
         }
+      }
+      if(roster?.arena.state==='fighting') {
+        const line=document.createElement('p');
+        line.textContent='冒険を離れても、闘技場の試合は最後まで自動で進みます。';
+        panel.append(line);
       }
       // 対戦はやり直せない
       if (!duel) buttons.push(['最初から', restart]);
@@ -804,6 +819,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
     if (limit && now - previous < 1000 / limit - 1) return;
     const dt = Math.min(.075, (now - previous) / 1000);
     previous = now;
+    if(started && !paused) roster?.arena.tick(dt);
     if (started && !paused && view instanceof ValleyView) view.pace(dt, 1 / (limit || 60));
     // 手動の大技はフレーム間の指離しで決着することもある。
     if (battle.state !== 'play') {
@@ -900,6 +916,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
   frame = requestAnimationFrame(draw);
   signal.addEventListener('abort', () => {
     cancelAnimationFrame(frame);
+    bench?.dispose();
     if (view instanceof ValleyView) view.dispose();
     victory?.remove();
     sound.play(false);

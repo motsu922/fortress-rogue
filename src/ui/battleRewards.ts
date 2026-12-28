@@ -20,7 +20,7 @@ import { battleMaterials } from '../meta/enhance';
 import { addMaterials } from '../meta/collection';
 import { storyStage } from '../data/story';
 
-export type BattleReport = { config: BattleConfig; battle: Battle; durationMs: number; drops?: GearDrop[] };
+export type BattleReport = { config: BattleConfig; battle: Battle; durationMs: number; drops?: GearDrop[]; arenaNotice?: string };
 
 /** 勝利画面・縦持ちの連戦とも、1戦につき一度だけ確定する。 */
 export function grantBattle(data:BattleReport) {

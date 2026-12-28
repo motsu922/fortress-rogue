@@ -534,7 +534,8 @@ export class ScrollBattle {
       case 'energy':
         if (this.energy !== undefined) break;
         this.energy = ENERGY.start + (this.bonus?.start ?? 0);
-        if (this.stage?.rivals) this.rival?.input({ kind:'energy' });
+        // 相手側から自分に送り返すと、効果は1回でも開始入力が2回記録される。
+        if (this.rival && this.rival.energy === undefined) this.rival.input({ kind:'energy' });
         for (const h of this.heroes) {
           h.skill = 0; h.wait.fill(0);
           for (const m of h.def.kit?.moves.slice(1) ?? []) if (m.w.mastery?.effect === 'opening') this.energy += ENERGY.opening;

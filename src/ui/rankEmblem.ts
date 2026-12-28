@@ -7,9 +7,10 @@ import { ARENA } from '../meta/arena';
 
 const RANK_ART = ['bronze', 'silver', 'gold', 'platinum', 'diamond', 'legend'];
 const key = (rank: number) => `rank_${RANK_ART[rank] ?? RANK_ART[0]}`;
+export const rankImage = (rank: number) => 'sprites/ranks/' + key(rank) + '.png';
 
 export function loadRankEmblems(scene: Phaser.Scene) {
-  RANK_ART.forEach((id, k) => scene.load.image(key(k), `sprites/ranks/rank_${id}.png`));
+  RANK_ART.forEach((_, k) => scene.load.image(key(k), rankImage(k)));
   scene.load.on(Phaser.Loader.Events.FILE_COMPLETE, (k: string) => {
     if (k.startsWith('rank_') && scene.textures.exists(k)) scene.textures.get(k).setFilter(Phaser.Textures.FilterMode.LINEAR);
   });

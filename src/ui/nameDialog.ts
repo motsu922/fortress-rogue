@@ -17,7 +17,7 @@ export function nameDialog(scene: Phaser.Scene, changed?: () => void) {
   #player-name small{display:block;color:#ffc8ac;margin:6px 0 12px}
   </style><form role="dialog" aria-modal="true" aria-label="プレイヤー名">
   <label for="nickname">プレイヤー名を決めよう</label>
-  <p>対戦やランキングでほかの人に表示されます。<br>本名などの個人情報は入れないでください。</p>
+  <p>闘技場やランキングでほかの人に表示されます。<br>本名などの個人情報は入れないでください。</p>
   <input id="nickname" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
   <small aria-live="polite">日本語・英数字・「ー」「・」「_」で1〜10文字</small>
   <button type="button">キャンセル</button><button type="submit">決定</button></form>`;

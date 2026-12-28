@@ -2,7 +2,7 @@ import { AREAS } from '../data/life';
 import { STORY_STAGES } from '../data/story';
 import type { SaveData } from './collection';
 
-export const MODE_STAGE = { 召喚: '1-5', イベント: '1-6', 遠征: '3-6', 対戦: '5-6' } as const;
+export const MODE_STAGE = { 召喚: '1-5', イベント: '1-6', 遠征: '3-6', 闘技場: '5-6' } as const;
 export type ModeName = keyof typeof MODE_STAGE;
 
 // 後のステージに星が残っている旧セーブにも対応。中断した遠征は最後まで続けられる。

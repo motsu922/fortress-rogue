@@ -7,6 +7,7 @@ import { mountWorkPanel, type WorkMenu } from './lifePanel';
 import { finishMealBattle, lifeBuff } from '../meta/workshop';
 import { recallWorker } from '../meta/life';
 import { storyCamp } from './storyCamp';
+import type { StoryArena } from './storyArena';
 import { HERO_LIST, TANKS } from '../data/tanks';
 import { assignHero, slotGearMods } from '../meta/collection';
 import { unitLevel } from '../meta/progression';
@@ -60,9 +61,11 @@ export async function launchValley(scene: Phaser.Scene, config: BattleConfig) {
   const session:StorySession|undefined = config.story && !auto ?
     {chain:true, tab:'party', slot:0, part:'weapon'} : undefined;
   const menu:WorkMenu={};
+  let arena: StoryArena | undefined;
   let finished = false;
   try {
     const { playValley } = await import('../scroll/trial');
+    if(session) arena = new (await import('./storyArena')).StoryArena();
     if(session) storyRotation(true);
     for (;;) {
       const seed = crypto.getRandomValues(new Uint32Array(1))[0];
@@ -72,11 +75,11 @@ export async function launchValley(scene: Phaser.Scene, config: BattleConfig) {
       const tier = config.event?.tier ?? config.dailyEvent?.tier ?? 0;
       const ctx = config.arena ? { difficulty: config.difficulty } : config.story ? { difficulty: config.difficulty, story: { stageId: config.story.stageId } } : { difficulty: config.difficulty, event: { tier } };
       let roster:StoryRoster|undefined;
-      if(config.story && session) {
+      if(config.story && session && arena) {
         const units=save.units.filter(u=>HERO_LIST.some(d=>d.id===u.tank));
         stage.roster=units.map(u=>u.tank);
         roster={
-          session,stageId:config.story.stageId,
+          session,arena,stageId:config.story.stageId,
           camp:(panel,hero,refresh)=>storyCamp(panel,session,hero,refresh),
           life:(panel,active,apply,source)=>mountWorkPanel(panel,active.map(h=>h.id),message=>{
             apply(active.map(h=>lifeBuff(save,units.find(u=>u.tank===h.id)?.uid)),message);
@@ -131,7 +134,9 @@ export async function launchValley(scene: Phaser.Scene, config: BattleConfig) {
           enemyCount:next.enemies.length,story:{stageId:next.id}};
         continue;
       }
-      scene.scene.start('Result', report);
+      const arenaNotice=arena?.close();
+      arena=undefined;
+      scene.scene.start('Result', { ...report, arenaNotice });
       finished = true;
       audio.jingle(battle.result === 'victory');
       break;
@@ -140,6 +145,7 @@ export async function launchValley(scene: Phaser.Scene, config: BattleConfig) {
     console.error(error);
     openModal(scene, '見下ろし戦闘を開けませんでした', { w:650, h:210 });
   } finally {
+    arena?.close();
     if(session) storyRotation(false);
     scene.input.enabled = true;
     if (scene.input.keyboard) scene.input.keyboard.enabled = true;

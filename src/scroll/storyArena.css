@@ -1,0 +1,95 @@
+/* ストーリーの下段。狭い画面でも3つの相手と操作を並べる。 */
+.vertical #bench nav button[data-tab] {position:relative;white-space:nowrap;font-size:clamp(12px,3.55vw,15px)}
+.vertical #bench nav [data-tab=chain] {font-size:clamp(11px,3.3vw,14px)}
+.vertical #bench nav [data-tab=arena][aria-pressed=false]:is([data-state=fighting],[data-state=result])::after {
+  content:"";position:absolute;right:-2px;top:-2px;background:#65ebff;width:9px;height:9px;border:1px solid #231730;border-radius:50%
+}
+.vertical #bench nav [data-tab=arena][aria-pressed=false][data-state=result]::after {background:#ffd364}
+.vertical .story-arena {
+  display:flex;min-height:100%;flex-direction:column;gap:5px;line-height:1.4;font-size:12px;text-align:center;
+  color:#efe1da;font-variant-numeric:tabular-nums;
+  & b {color:var(--honey)}
+  & button {font-size:13px}
+  & .arena-lock {margin-top:20px;color:#ffe5ab;font-size:18px}
+  & .arena-lock::before {content:"";display:block;height:60px;background:url('/ui/arena/arena_vs.webp') no-repeat center / contain;margin-bottom:8px}
+  & .arena-top,& .arena-foot,& .arena-versus {display:flex;gap:7px;align-items:center}
+  & .arena-top {padding:0 6px;color:#d8cbce;font-size:12px}
+  & .arena-top b {font-size:14px}
+  & .arena-top img {width:32px;height:32px;object-fit:contain}
+  & .arena-top small {margin-left:auto;color:#9ee6eb}
+  & .arena-entry {
+    display:grid;grid-template-columns:minmax(0,1fr) auto 22%;align-items:center;gap:6px;
+    background:linear-gradient(100deg,#432e43,#271c36 87%);border:1px solid #715769;
+    padding:4px 5px 4px 10px;border-left:3px solid var(--tier);border-radius:6px;text-align:left;
+    --tier:#83e6c4
+  }
+  & .arena-entry[data-tier="1"] {--tier:#7fd5ff}
+  & .arena-entry[data-tier="2"] {--tier:#ff917c}
+  & .arena-entry.gate {--tier:#ffda7e;border-color:var(--tier);background:linear-gradient(100deg,#714331,#402034)}
+  & .arena-entry b {display:block;color:#fff1df;font-size:14px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+  & .arena-entry small {font-size:11px;color:var(--tier);white-space:nowrap}
+  & .arena-entry button {border-color:var(--tier);min-height:45px;font-size:14px;padding:2px 0}
+  & .arena-entry button small {font-size:clamp(10px,2.8vw,12px);letter-spacing:-.2px}
+  & .arena-faces {display:flex;gap:3px}
+  & .face {
+    display:block;position:relative;width:clamp(33px,10.6vw,56px);aspect-ratio:1;overflow:hidden;
+    border:1px solid #846977;border-radius:4px;background:radial-gradient(#c78e67,#382535)
+  }
+  & .face img {position:absolute;width:170%;max-width:none}
+  & .face small {position:absolute;inset:auto 0 0;line-height:12px;text-align:center;font-size:10px;background:#180e22bf;color:#fff3bd}
+  & .arena-ops {display:grid;grid-template-columns:1fr 1fr 1.24fr;gap:5px}
+  & .arena-ops .face {margin:4px auto}
+  & .arena-ops button {font-size:clamp(11px,3.2vw,14px);white-space:nowrap}
+  & .arena-note {color:#c4b5c7;font-size:11px}
+  & .arena-versus {justify-content:space-between;line-height:25px}
+  & .arena-versus span {flex:1;color:#7fffe4;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;line-height:19px}
+  & .arena-versus span:last-child {color:#ffa28f}
+  & progress {display:block;width:100%;height:7px;border-radius:1px;overflow:hidden;appearance:none;background:#0e0917;color:inherit}
+  & progress::-webkit-progress-bar {background:#0e0917}
+  & progress::-webkit-progress-value {background:currentColor}
+  & progress::-moz-progress-bar {background:currentColor}
+  & .arena-versus span:last-child progress {transform:scaleX(-1)}
+  & .arena-moves {display:grid;grid-template-columns:1fr 1fr;min-height:37px}
+  & .arena-moves b {display:block;font-size:11px;color:#7fffe4}
+  & .arena-moves div:last-child b {color:#ffa28f}
+  & .arena-moves span {display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  & canvas {width:100%;max-height:clamp(124px,21vh,280px);background:#432638 url('/ui/arena/arena_bg.webp') center / 100% 100%;border-radius:6px;border:1px solid #bd8459;image-rendering:pixelated}
+  & .arena-foot {justify-content:space-between;padding-left:6px;color:#cdbbc8}
+  & .arena-foot button {width:31%}
+  & .arena-rank {display:grid;grid-template-columns:15% 60% 25%;padding:6px;border-top:1px solid #694c58}
+  & .arena-result {display:grid;grid-template-columns:1fr auto;gap:4px;align-items:center}
+  & .arena-next {border-color:#edba73;padding:3px 10px}
+  & .arena-win,& .arena-loss {font-size:clamp(13px,3.6vw,16px)}
+  & .arena-loss {color:#ffab9a}
+  & .arena-loot {font-size:11px;color:#eac793;grid-column:1/-1}
+  & table {border-spacing:0;table-layout:fixed;grid-column:1/-1;text-align:right;font-size:12px}
+  & :is(td,th) {padding:1px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  & :is(td,th):first-child {width:32%;text-align:left}
+  & th {color:#99ffe6;background:#18424a}
+  & table:last-child th {color:#ffbdac;background:#512637}
+  & tr.best {color:#ffd989}
+}
+@media(max-height:760px) {
+  .vertical .story-arena {gap:3px}
+  .vertical .story-arena .arena-top img {width:23px;height:23px}
+  .vertical .story-arena .arena-entry {padding-block:2px}
+  .vertical .story-arena .arena-entry button {min-height:40px}
+  .vertical .story-arena .face {width:34px}
+}
+@media(max-width:360px) {
+  .vertical .story-arena .arena-entry {gap:3px;padding-left:5px}
+  .vertical .story-arena .arena-entry small {font-size:10px}
+  .vertical .story-arena .arena-entry b {font-size:12px}
+}
+@media(max-height:700px) {
+  #world.vertical.started:has(#bench[data-view=arena]) {--play:min(50vw,26.5vh)}
+  .vertical #bench[data-view=arena] .camp {padding-block:1px}
+  .vertical .story-arena {gap:2px}
+  .vertical .story-arena .arena-entry {padding-block:1px}
+  .vertical .story-arena .arena-entry button {min-height:38px;padding:0;font-size:13px}
+  .vertical .story-arena .arena-note {font-size:10px}
+  .vertical .story-arena canvas {max-height:clamp(96px,18vh,130px)}
+  .vertical .story-arena .arena-ops button {min-height:35px}
+  .vertical .story-arena .arena-moves {min-height:17px}
+  .vertical .story-arena .arena-moves b {display:none}
+}

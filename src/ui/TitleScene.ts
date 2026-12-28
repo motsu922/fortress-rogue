@@ -138,7 +138,7 @@ export class TitleScene extends Phaser.Scene {
     const items: [ModeName | 'ストーリー', string, () => void, string][] = [
       ['ストーリー', storySub(), () => this.scene.start('Story', {}), uiIconKey('castle')],
       ['遠征', save.run ? `続きから（深度 ${save.run.depth}）` : '', () => this.scene.start('Expedition'), menuIconKey('expedition')],
-      ['対戦', `ランク戦　${rankOf(arenaOf(save).points).name}`, () => this.scene.start('Arena'), menuIconKey('battle')],
+      ['闘技場', `ランク戦　${rankOf(arenaOf(save).points).name}`, () => this.scene.start('Arena'), menuIconKey('battle')],
       ['イベント', `今週　${eventOf().name}`, () => this.scene.start('EventHub'), menuIconKey('event')],
     ];
     // いちばん押してほしいストーリーを大きく目立たせ、ほかは少し小さく（位置はそのまま。DECISIONS 477）

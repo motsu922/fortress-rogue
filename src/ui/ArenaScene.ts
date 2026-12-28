@@ -11,10 +11,11 @@ import { noteDaily } from '../meta/daily';
 import { audio } from '../audio/audio';
 import { TANKS } from '../data/tanks';
 import type { TankId } from '../data/tanks';
-import { ARENA, arenaHeroMods, arenaOf, arenaOpponents, ensureSeason, gateOpponent, gateReady, nextRank, rankIndex, rankOf, freeArenaReroll, rerollArena, seasonDaysLeft, seasonName, teamStrength } from '../meta/arena';
+import { ARENA, arenaOf, ensureSeason, gateReady, nextRank, rankIndex, rankOf, freeArenaReroll, rerollArena, seasonDaysLeft, seasonName, teamStrength } from '../meta/arena';
+import { arenaCards, arenaChallenge, syncArena } from './arenaMatch';
 import { PVP } from '../data/pvp';
 import { nameDialog } from './nameDialog';
-import { applyDefenseLogs, buildDefense, markPvpErased, pickOpponents, playerName, pvpOf } from '../meta/pvp';
+import { buildDefense, markPvpErased, playerName, pvpOf } from '../meta/pvp';
 import type { PvpOpponent, RemoteDefense } from '../meta/pvp';
 import { pvpBackend } from '../net/pvpBackend';
 import { starLabel, unitById } from '../meta/collection';
@@ -52,7 +53,7 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   create(data?: { keep?: boolean }) {
-    if (!modeOpen(save, '対戦')) { this.scene.start('Title'); return; }
+    if (!modeOpen(save, '闘技場')) { this.scene.start('Title'); return; }
     fadeIn(this);
     // 闘技場の背景と曲（DECISIONS 468）。絵が無ければ今までの夕暮れの背景
     const bg = arenaBg(this) ?? menuBg(this, 'dusk');
@@ -147,18 +148,10 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   /** 相手の札3つ（プレイヤーの守りが届いていれば、それを段ごとに。足りない段はAIのライバル） */
-  private opponents(): (PvpOpponent & { gate?: number })[] {
-    const ai = arenaOpponents(save);
-    const list: (PvpOpponent & { gate?: number })[] = remote ? pickOpponents(remote.list, remote.uid, teamStrength(save).power, arenaOf(save).seed, ai) : ai;
-    // 昇格戦に挑めるときは、格上の札の代わりに門番（DECISIONS 464）
-    const gate = gateReady(save);
-    if (gate !== null) list[2] = { ...gateOpponent(save, gate), gate };
-    return list;
-  }
   private drawOpponents() {
     for (const o of this.cards) o.destroy();
     const before = new Set(this.children.list);
-    const list = this.opponents();
+    const list = arenaCards(save, remote);
     list.forEach((o, i) => this.drawOpponent(o, 490 + i * 300));
     this.preloadVsPortraits(list);
     this.cards = this.children.list.filter((o) => !before.has(o));
@@ -187,20 +180,7 @@ export class ArenaScene extends Phaser.Scene {
     }
     this.net = 'loading';
     this.showNet();
-    const st = arenaOf(save);
-    this.connecting = (async () => {
-      const uid = await be.uid();
-      const logs = await be.myLogs(pvpOf(save).logSeen ?? 0, PVP.logKeep);
-      const got = applyDefenseLogs(save, logs);
-      const d = buildDefense(save);
-      if (d) {
-        await be.putDefense(d);
-        pvpOf(save).sentAt = Date.now();
-      }
-      persist();
-      const list = await be.findDefenses(Math.max(0, st.points - PVP.searchBelow), st.points + PVP.searchAbove, 40);
-      return { uid, list, got };
-    })().then(
+    this.connecting = syncArena(be).then(
       ({ uid, list, got }) => {
         if (!this.scene.isActive()) return;
         remote = { uid, list };
@@ -403,7 +383,7 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   private showRanking() {
-    const m = openModal(this, '対戦ランキング', { w: 760, h: 620 });
+    const m = openModal(this, '闘技場ランキング', { w: 760, h: 620 });
     const be = pvpBackend();
     const label = textJP(this, 640, m.y + 90, '読み込み中…', 17, COLORS.dim).setOrigin(.5);
     m.c.add(label);
@@ -538,15 +518,10 @@ export class ArenaScene extends Phaser.Scene {
       accent: TIER_COLOR[o.tier],
       onPress: () => {
         const launch: SelectLaunch = {
-          title: gate ? `昇格戦：${o.name}` : `対戦：${o.name}`,
+          title: gate ? `昇格戦：${o.name}` : `闘技場：${o.name}`,
           sub: gate && o.gate !== undefined ? `勝てば${ARENA.ranks[o.gate].name}に昇格` : `${t.label}・勝ち +${t.win}pt`,
           back: { scene: 'Arena' },
-          config: {
-            difficulty: o.uid ? PVP.defenseAi : t.difficulty,
-            enemyCount: 3,
-            enemies: o.heroes.map((h) => ({ tankId: h.tankId, level: h.level, stars: h.stars, gearMods: arenaHeroMods(h), ...(h.skills ? { skillLevels: h.skills } : {}) })),
-            arena: { tier: o.tier, name: o.name, ...(o.uid ? { uid: o.uid } : {}), ...(o.gate !== undefined ? { gate: o.gate } : {}) },
-          },
+          config: arenaChallenge(o),
         };
         // VS の幕は編成を済ませて出陣を押したあと、戦闘の直前に出す（DECISIONS 477。vsCurtain.ts）
         this.scene.start('Select', { launch });

@@ -52,6 +52,11 @@ export class ResultScene extends Phaser.Scene {
     this.comparing = false;
     fadeIn(this);
     const result = grantBattle(this.data0);
+    if (this.data0.arenaNotice) {
+      const note = textJP(this, 640, 26, '闘技場　' + this.data0.arenaNotice, 21, COLORS.yellow)
+        .setOrigin(.5).setStroke('#151026', 6).setDepth(7000).setName('arena-notice');
+      this.time.delayedCall(4500, () => note.destroy());
+    }
     const { battle, config } = this.data0;
     const opponent = matchOpponent(config, battle);
     const statsButton = (intro: boolean) => {
@@ -275,7 +280,7 @@ export class ResultScene extends Phaser.Scene {
     const st = config.story;
     const dk = config.dailyEvent;
     const back = st ? () => this.scene.start('Story', { after: { stageId: st.stageId, win, first: storyRec?.firstClear } }) : dk ? () => this.scene.start('DailyEvent', { kind: dk.kind }) : config.event ? () => this.scene.start('Event', { limited: config.event?.limited }) : () => this.scene.start('Arena');
-    new NeonButton(this, 640, 570, { w: 420, h: 80, label: st ? (win && !(settings.skipRepeat && storyRec?.firstClear === false) ? '物語の続きへ' : 'ストーリーへ') : config.event || dk ? 'イベントへ' : '対戦へ', size: 28, accent: COLORS.yellow, onPress: back }).setName('to-mode');
+    new NeonButton(this, 640, 570, { w: 420, h: 80, label: st ? (win && !(settings.skipRepeat && storyRec?.firstClear === false) ? '物語の続きへ' : 'ストーリーへ') : config.event || dk ? 'イベントへ' : '闘技場へ', size: 28, accent: COLORS.yellow, onPress: back }).setName('to-mode');
     const canRetry = st || config.event || (dk && dailyEventLeft(save) > 0);
     if (canRetry && !win) {
       new NeonButton(this, 274, 570, {

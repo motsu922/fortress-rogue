@@ -111,7 +111,7 @@ export function drawWorkshop(area:HTMLElement,trade:Trade,message:string,active:
   exchange.append(img,el('span',ingredient+' ×1 → '+item.name+' ×1'),give);
   area.append(exchange,el('p',(info.inherited?'育成引継ぎ +'+info.inherited+'pt。':'')+
     (info.next?'あと'+info.next+'回で腕前アップ。':'腕前は最高です。')+'大成功が100%になると2つ完成。'+
-    (cook?'食事の効果は1種類。今の戦闘から数えます。':'宝石は1人1つ。外すと手元に戻ります。')+'対戦は対象外です。'));
+    (cook?'食事の効果は1種類。今の戦闘から数えます。':'宝石は1人1つ。外すと手元に戻ります。')+'闘技場は対象外です。'));
 }
 
 function chooseTarget(area:HTMLElement,active:readonly TankId[],target:TankId,render:Render) {

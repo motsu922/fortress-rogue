@@ -5,10 +5,11 @@ import { PORTRAIT_FOCUS } from '../data/portraitFocus';
 import { PORTRAIT_W } from '../data/portraits';
 import { url } from './assets';
 import type { CampSource } from './campView';
+import type { MeadowArt } from './assets';
 
 export interface StorySession {
   chain:boolean;
-  tab:'party'|'upgrade'|'gear'|'life';
+  tab:'party'|'upgrade'|'gear'|'life'|'arena';
   slot:number;
   part:import('../data/pilots').GearSlot;
   cleared?:string;
@@ -21,12 +22,18 @@ export interface StoryRoster {
   camp:(panel:HTMLElement,hero:ValleyHero,refresh:()=>void)=>void;
   recall:(id:TankId)=>boolean;
   life:(panel:HTMLElement,active:readonly ValleyHero[],apply:ApplyLife,source?:CampSource)=>void;
+  arena:{
+    mount(panel:HTMLElement,active:readonly ValleyHero[],art:MeadowArt):()=>void;
+    tick(dt:number):void;
+    readonly state:'fighting'|'result'|'idle';
+  };
   members: { id:TankId; level:number }[];
   build:(id:TankId,index:number)=>ValleyHero|undefined;
 }
 
 type Options = {
   world:HTMLElement;
+  art:MeadowArt;
   roster:StoryRoster;
   active:()=>readonly ValleyHero[];
   request:(index:number,id:TankId)=>void;
@@ -49,6 +56,8 @@ export class StoryBench {
   private pending=false;
   private drag?:{ x:number; y:number; pointer:number; ghost?:HTMLElement };
   private notice='';
+  private leaveArena?:()=>void;
+  private arenaButton?:HTMLButtonElement;
   constructor(private o:Options) {
     this.tray.id='bench';
     this.list.className='reserves';
@@ -58,8 +67,9 @@ export class StoryBench {
     this.hint.setAttribute('aria-live','polite');
     this.camp.className='camp';
     const session=o.roster.session;
-    for(const [key,caption] of [['party','編成'],['upgrade','強化'],['gear','装備'],['life','生活'],['chain','連戦']] as const) {
+    for(const [key,caption] of [['party','編成'],['upgrade','強化'],['gear','装備'],['life','生活'],['arena','闘技場'],['chain','連戦']] as const) {
       const b=document.createElement('button');
+      if(key==='arena') this.arenaButton=b;
       b.dataset.tab=key;
       b.textContent=caption;
       b.onclick=()=>{
@@ -181,7 +191,7 @@ export class StoryBench {
   slot(i:number) {
     if(this.pending) return;
     const session=this.o.roster.session;
-    if(session.tab==='life') session.tab='party';
+    if(session.tab==='life'||session.tab==='arena') session.tab='party';
     if(session.tab!=='party') {
       session.slot=i;
       this.refresh();
@@ -199,6 +209,10 @@ export class StoryBench {
     this.refresh();
   }
   cancel() { this.finish(''); }
+  dispose() {
+    this.leaveArena?.();
+    this.leaveArena=undefined;
+  }
   finish(message:string) {
     this.endDrag();
     this.from=undefined; this.to=undefined; this.notice=message; this.pending=false;
@@ -213,15 +227,19 @@ export class StoryBench {
       if(toggle) el.textContent=chain?'連戦 ON':'連戦 OFF';
     }
     this.tray.dataset.view=tab;
+    this.dispose();
     this.camp.replaceChildren();
-    if(tab==='life') {
+    if(tab==='life'||tab==='arena') {
       this.slots.forEach((el,i)=>{
         el.setAttribute('aria-pressed','false');
         el.setAttribute('aria-label',active[i].name+'と交代');
         el.textContent='交代';
         el.classList.remove('waiting');
       });
-      if(this.o.world.classList.contains('vertical')) this.o.roster.life(this.camp,active,this.o.applyLife,this.o.source);
+      if(this.o.world.classList.contains('vertical')) {
+        if(tab==='arena') this.leaveArena=this.o.roster.arena.mount(this.camp,active,this.o.art);
+        else this.o.roster.life(this.camp,active,this.o.applyLife,this.o.source);
+      }
       return;
     }
     if(tab!=='party') {
@@ -254,7 +272,9 @@ export class StoryBench {
   }
   update(ready:boolean,alive:(i:number)=>boolean) {
     const {tab}=this.o.roster.session;
-    const party=tab==='party'||tab==='life';
+    const party=tab==='party'||tab==='life'||tab==='arena';
+    const state=this.o.roster.arena.state;
+    if(this.arenaButton && this.arenaButton.dataset.state!==state) this.arenaButton.dataset.state=state;
     const empty=this.o.roster.members.length<=this.slots.length;
     this.slots.forEach((btn,i)=>{
       const disabled=this.pending||!ready||(party && (empty||!alive(i)));

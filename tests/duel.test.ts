@@ -21,6 +21,9 @@ describe('対戦（見下ろし・オート。DECISIONS 751）', () => {
     expect(g.enemies.map(e => Math.round(e.x))).toEqual(r.heroes.map(h => Math.round(DUEL.field - h.x)));
     expect(Math.min(...g.enemies.map(e => e.x))).toBeGreaterThan(Math.max(...g.heroes.map(h => h.x)));
     expect(r.energy).toBe(g.energy);
+    for (const side of [g,r]) {
+      expect(side.record()!.inputs.map(i=>i.action.kind)).toEqual(['energy']);
+    }
   });
   it('同じ種なら同じ結果になり、片方だけが勝つ', () => {
     const a = run(make()), b = run(make());
