@@ -5,7 +5,7 @@ import { soulIcon } from './soulIcon';
 import { upgradeSeal, upgradeFlash } from './upgradeArt';
 import { bindCard, TEAM_SLOT as SLOT, teamDrop } from './cardInput';
 import { haptic } from '../platform/haptics';
-import { styledWeapons } from '../data/basicStyles';
+import { makeValleyHero } from '../data/valleyKit';
 import { BASE_CRIT_RATE, GEAR_KEY } from '../data/gear';
 import { awakening, canFuse, canRaise, fuse, fusionCost, PROGRESSION, levelFromXp, maxLevel, maxLevelFor, raiseSkill, resetSkills, skillLevelOf, skillPointsLeft, skillPointsSpent, unitLevel, xpForLevel } from '../meta/progression';
 import Phaser from 'phaser';
@@ -15,7 +15,7 @@ import { AWAKEN_ATK, AWAKEN_HP, effectiveTankDef, gearKeyActive } from '../comba
 import { GEAR_SLOTS, GEAR_SLOT_LABEL, PILOTS, PILOT_LIST } from '../data/pilots';
 import type { GearSlot } from '../data/pilots';
 import { linkFor, linkNoteText, linkText } from '../data/links';
-import { cooldownTurns, speedOf } from '../data/turns';
+import { speedOf } from '../data/turns';
 import { TANKS, TANK_LIST, weaponDescription, weaponLabel } from '../data/tanks';
 import { HERO_SKILLS } from '../data/heroSkills';
 import { HERO_TYPES, HERO_TYPE_LABEL, heroTypeOf, type HeroType } from '../data/heroTypes';
@@ -23,14 +23,13 @@ import { DAMAGE_STYLE_NAME, damageHint, damageStyleOf } from '../data/control';
 import { HERO_TYPE_SHEET } from './heroTypeSymbols';
 import { TYPE_COLOR, heroTypeIcon } from './heroType';
 import type { Rarity, TankDef, TankId } from '../data/tanks';
-import { masterSkill, masteryDescription } from '../data/skillMastery';
+import { masteryDescription } from '../data/skillMastery';
 import { WEAPONS } from '../data/weapons';
 import type { WeaponId } from '../data/weapons';
-import { DEFAULT_DELAYS } from '../data/delays';
-import { atkValue, skillStats, statSkillText } from './skillInfo';
-import { applyLevel, swellDef, swellOf } from '../data/growth';
+import { atkValue, valleyStats, statSkillText } from './skillInfo';
+import { applyLevel, swellDef } from '../data/growth';
 import { RED_STAR_SKILL, redStarSkillMult } from '../data/skillLevels';
-import { EVO_MARK, evoName, signatureOf, evolutionPlan, evolutionText, evolvedTiers, evolveWeapon, evolvedWeapons } from '../data/evolutions';
+import { EVO_MARK, evoName, signatureOf, evolutionPlan, evolutionText, evolvedTiers } from '../data/evolutions';
 import { STAR_MAX, TEAM_SIZE, assignHero, soulCount, equipBest, equipGear, equippedBy, gearById, slotEquip, materialCount, inTeam, isAutoUnit, sellGear, sellSelectedGear, setAutoUnit, slotGearMods, starLabel, unitById, unitOfSlot } from '../meta/collection';
 import { baseBonus, uniqueInactive, effectAmount, effectLabel, gearLv, gearPower, gearSlot, enhanceCost, enhanceRefund, gearPlus, gearRarity, gearScore, mainValue, optValue, plusLabel, sellPrice } from '../meta/gear';
 import type { GearItem } from '../meta/gear';
@@ -1002,7 +1001,8 @@ export class SelectScene extends Phaser.Scene {
     const equipped = owner >= 0 ? save.team[owner] : undefined;
     const insight = traineeOf(save, uid)?.insight;
     const mods = equipped ? slotGearMods(save, equipped) : gearSetMods([], insight);
-    const eff = swellDef(applyLevel(effectiveTankDef(id, equipped?.pilot ?? undefined, awakening(u), 0, mods, u.skills.passive), unitLevel(u)), unitLevel(u));
+    const base = applyLevel(effectiveTankDef(id, equipped?.pilot ?? undefined, awakening(u), 0, mods, u.skills.passive), unitLevel(u));
+    const eff = swellDef(base, unitLevel(u));
     this.heroNav(c, uid, tab);
     // 左：絵・星・主な性能
     const lx = x + 40;
@@ -1073,12 +1073,12 @@ export class SelectScene extends Phaser.Scene {
     }).setName('hero-pick');
     pick.setSelected(here);
     c.add(pick);
-    if (tab === 'grow') this.drawHeroGrow(c, x, y, u, eff.firepower);
+    if (tab === 'grow') this.drawHeroGrow(c, x, y, u, base);
     else this.drawHeroInfo(c, x, y, u, eff);
   }
 
   /** 「育てる」タブ：レベル・スキル・覚醒の3つの札。どれも「今どうか」と「押すボタン」だけ */
-  private drawHeroGrow(c: Phaser.GameObjects.Container, x: number, y: number, u: HeroUnit, firepower: number) {
+  private drawHeroGrow(c: Phaser.GameObjects.Container, x: number, y: number, u: HeroUnit, base: TankDef) {
     const uid = u.uid;
     const tank = TANKS[u.tank];
     const rx = x + 400;
@@ -1143,7 +1143,8 @@ export class SelectScene extends Phaser.Scene {
     }
     const sig = sigOf(u.tank);
     const tiers = evolvedTiers(tank, u.stars);
-    const styled = styledWeapons(tank, evolvedWeapons(tank, u.stars), WEAPONS);
+    const preview = (skill:WeaponId, level:number) => makeValleyHero(base,{...u.skills,[skill]:level},u.stars,unitLevel(u));
+    const current = makeValleyHero(base,u.skills,u.stars,unitLevel(u));
     tank.weapons.forEach((wid, k) => {
       const w = WEAPONS[wid];
       const ry = sy0 + 58 + k * step;
@@ -1155,18 +1156,14 @@ export class SelectScene extends Phaser.Scene {
       if (name.width > 400) name.setScale(400 / name.width);
       c.add(name);
       const maxed = sl >= PROGRESSION.skillMax;
-      const perk = masterSkill(tank.id, styled[wid] ?? w).mastery;
+      const perk = preview(wid,PROGRESSION.skillMax).kit!.moves[k].w.mastery!;
       const emblem = this.add.star(rx + 43, ry + 44, 5, 7, 14, maxed ? COLORS.yellow : 0x49385a)
         .setStrokeStyle(2, maxed ? 0xfff1b2 : 0xb19973);
       c.add(emblem);
       const note = textJP(this, rx + 65, ry + 47, `${maxed ? '発動中' : 'Lv5で解放'}　${perk.label}`, 17, maxed ? COLORS.yellow : COLORS.dim).setOrigin(0, 0.5);
       if (note.width > 370) note.setScale(370 / note.width, 1);
       if (!maxed) {
-        const at = (level: number) => {
-          const skill = level === PROGRESSION.skillMax ? masterSkill(tank.id, styled[wid] ?? w) : styled[wid] ?? w;
-          return skillStats(skill, {firepower, lv:level, turnCd:cooldownTurns(skill, DEFAULT_DELAYS), starMult:redStarSkillMult(u.stars), swell:swellOf(unitLevel(u)), defense:tank.defense && tank.defense*swellOf(unitLevel(u))});
-        };
-        const now = at(sl), future = at(sl + 1);
+        const now = valleyStats(current,k), future = valleyStats(preview(wid,sl+1),k);
         const change = future.findIndex((v,i) => v !== now[i]);
         const left = now[change] ?? '追加';
         const right = future[change] ?? '';
@@ -1187,7 +1184,7 @@ export class SelectScene extends Phaser.Scene {
       c.add(pg);
       c.add(textJP(this, pipX + PROGRESSION.skillMax * 22 + 6, ry + (maxed ? 32 : 20), `Lv${sl}`, 22, sl > 1 ? COLORS.green : COLORS.dim).setOrigin(0, 0.5));
       const rz = this.add.zone(rx + 12 + (W - 140) / 2, ry + 32, W - 140, 64).setInteractive({ useHandCursor: true }).setName(`skill-info-${k}`);
-      rz.on('pointerdown', () => this.openSkillDetail(u, wid, firepower));
+      rz.on('pointerdown', () => this.openSkillDetail(u, wid, base));
       c.add(rz);
       const btn = new NeonButton(this, rx + W - 70, ry + 32, {
         w: 96,
@@ -1320,7 +1317,7 @@ export class SelectScene extends Phaser.Scene {
     }
     zoomArea(this, c, mx - 6, my, 362, ey - my, () => ({
       title: `${tank.name}`,
-      body: [tank.description, '', '赤星でわざが進化', ...plan.map((p) => `赤★${p.red} ${evoName(weaponLabel(tank, p.weapon, WEAPONS[p.weapon].name), p.tier)}：${evolutionText(p.weapon, p.tier, plan.some((q) => q.weapon === p.weapon && q.red < p.red))}`)].join('\n'),
+      body: [tank.description, '', '赤星でわざが進化', ...plan.map((p) => `赤★${p.red} ${evoName(weaponLabel(tank, p.weapon, WEAPONS[p.weapon].name), p.tier)}：${evolutionText(p.weapon, p.tier, plan.some((q) => q.weapon === p.weapon && q.red < p.red),tank.id)}`)].join('\n'),
     }), 'zoom-hero-desc');
     // 右：パッシブ・固有スキル・連鎖
     const rx = x + 790;
@@ -1461,23 +1458,18 @@ export class SelectScene extends Phaser.Scene {
   }
 
   /** スキルの詳細（編成画面）：説明と、今のLv・次のLvの数値。どこかをタップで閉じる */
-  private openSkillDetail(u: HeroUnit, wid: WeaponId, firepower: number) {
+  private openSkillDetail(u: HeroUnit, wid: WeaponId, base: TankDef) {
     const m = this.modal;
     if (!m) return;
     audio.select();
     const tank = TANKS[u.tank];
     const tier = evolvedTiers(tank, u.stars)[wid];
-    const evo = tier ? evolveWeapon(WEAPONS[wid], tier) : WEAPONS[wid];
-    // 通常攻撃の型（連射・散弾など。DECISIONS 238）
-    const w = styledWeapons(tank, evolvedWeapons(tank, u.stars), WEAPONS)[wid] ?? evo;
-    const lv = skillLevelOf(u, wid);
-    const sig = sigOf(u.tank) === wid;
-    const max = masterSkill(tank.id, w);
-    const statsAt = (level: number) => {
-      const skill = level >= PROGRESSION.skillMax ? max : w;
-      return skillStats(skill, { firepower, lv: level, turnCd: cooldownTurns(skill, DEFAULT_DELAYS), starMult, swell: swellOf(unitLevel(u)), defense: tank.defense && tank.defense * swellOf(unitLevel(u)) });
-    };
-    const detail = masteryDescription(weaponDescription(tank, w), lv >= PROGRESSION.skillMax ? max : w);
+    const lv = skillLevelOf(u,wid), sig = sigOf(u.tank) === wid, index=tank.weapons.indexOf(wid);
+    const preview=(level:number)=>makeValleyHero(base,{...u.skills,[wid]:level},u.stars,unitLevel(u));
+    const full=preview(PROGRESSION.skillMax).kit!, max=full.moves[index].w;
+    const w=preview(lv).kit!.moves[index].w;
+    const statsAt=(level:number)=>valleyStats(preview(level),index);
+    const detail=masteryDescription(weaponDescription(tank,w),w);
     const layer = this.add.container(0, 0);
     const dim = this.add.graphics();
     dim.fillStyle(0x07040c, 0.7);
@@ -1488,8 +1480,7 @@ export class SelectScene extends Phaser.Scene {
     const x = 640 - W / 2;
     const title = textJP(this, x + 34, 0, `${sig ? '★' : ''}${evoName(weaponLabel(tank, wid, WEAPONS[wid].name), tier)}`, 30, sig ? COLORS.yellow : COLORS.text).setStroke('#1a0e06', 5);
     const lvT = textJP(this, x + W - 34, 6, `${redStarSkillMult(u.stars) > 1 ? `赤星×${redStarSkillMult(u.stars).toFixed(2)}　` : ''}スキルLv ${lv}/${PROGRESSION.skillMax}`, 22, lv > 1 ? COLORS.green : COLORS.dim).setOrigin(1, 0);
-    const desc = textJP(this, x + 34, 52, (statSkillText(tank.statSkill, wid) ? `${statSkillText(tank.statSkill, wid)}\n` : '') + (tier ? `${detail}\n【${EVO_MARK[tier]}】${evolutionText(wid, tier)}` : detail), 24, COLORS.text, { wordWrap: { width: W - 68, useAdvancedWrap: true }, lineSpacing: 6 });
-    const starMult = redStarSkillMult(u.stars);
+    const desc = textJP(this, x + 34, 52, (statSkillText(tank.statSkill, wid) ? `${statSkillText(tank.statSkill, wid)}\n` : '') + (tier ? `${detail}\n【${EVO_MARK[tier]}】${evolutionText(wid, tier,false,tank.id)}` : detail), 24, COLORS.text, { wordWrap: { width: W - 68, useAdvancedWrap: true }, lineSpacing: 6 });
     const now = statsAt(lv);
     let yy = 66 + desc.height;
     const parts: Phaser.GameObjects.GameObject[] = [title, lvT, desc];
@@ -1508,8 +1499,8 @@ export class SelectScene extends Phaser.Scene {
       head(`次 Lv ${lv + 1}/${PROGRESSION.skillMax}`, COLORS.dim);
       line(statsAt(lv + 1).join('　'), COLORS.green);
     }
-    head(`★ Lv5${lv >= PROGRESSION.skillMax ? ' 発動中' : 'で解放'}　${max.mastery.label}`, COLORS.yellow);
-    if (wid === 'normal' && tank.fieldForm) head(`変身中　${masterSkill(tank.id, WEAPONS[tank.fieldForm.normal.move]).mastery.label}`, COLORS.yellow);
+    head(`★ Lv5${lv >= PROGRESSION.skillMax ? ' 発動中' : 'で解放'}　${max.mastery!.label}`, COLORS.yellow);
+    if (wid === 'normal' && tank.fieldForm) head(`変身中　${full.form!.w.mastery!.label}`, COLORS.yellow);
     const H = yy + 10;
     const y0 = 360 - H / 2;
     for (const p of parts) (p as Phaser.GameObjects.Text).y += y0 + 24;

@@ -1,3 +1,4 @@
+import { ENERGY } from './valleyEnergy';
 import { damageStyleOf } from './control';
 import { heroTypeOf } from './heroTypes';
 import type { TankId } from './tanks';
@@ -13,32 +14,45 @@ export function masterSkill(id: TankId, w: WeaponDef, delays = DEFAULT_DELAYS): 
   const bonus = (label: string, changes: Partial<WeaponDef>, effect?: NonNullable<WeaponDef['mastery']>['effect']) =>
     ({ ...w, ...changes, mastery: { label, effect } });
   if (w.revive) return bonus(`HP${Math.round(revivalRate(w.revive, MAX_SKILL_LEVEL) * 100)}%で復活`, { revive: revivalRate(w.revive, MAX_SKILL_LEVEL) });
-  // ネジは支援タイプでも使い魔を軸に戦う。条件を整える技を先に判定する。
+  const opening = () => bonus('開幕エネルギー＋' + ENERGY.opening + '（重複可）', {}, 'opening');
+  const stronger = (add: number) => ({
+    ...w, mastery: { label: '攻撃威力＋' + Math.round(add * 1000) / 10 + '％', effect: 'power' as const, power: 1 + add },
+  });
+  const area = () => ({
+    ...scaleWeaponArea(w,1.2,1.2),
+    mastery: { label: h.keg ? '樽の爆発半径＋20%' : '効果半径＋20%', radius: 1.2 },
+  });
+  if (w.hideSelf || (h.wall && id!=='dragonblood') || h.gate || w.instant?.kind === 'sanctuary')
+    return bonus('消費エネルギー－1', {}, 'discount');
+  if ((id === 'drax_hunter' || id === 'baldo') && w.id === 'normal' && !w.melee)
+    return bonus('通常攻撃の横幅＋20％', { melee: { damage:h.damage, reach:48, cooldown:.9 } });
+  // 使い魔・弱体など、条件を整える技を先に判定する。
   if (damageStyleOf(id) === 'control') {
     if (h.bloom) return bonus('開花の弱体1つごとの加算＋20%', {
       warhead: {...h, bloom: {...h.bloom, perDebuff: Math.round(h.bloom.perDebuff * 1.2)}},
     });
     if (w.volleyMult) return bonus('使い魔ごとに半威力で＋1発', {}, 'extraShot');
     if (w.id === 'sleep_pollen' || w.id === 'big_magnet' || w.id === 'fire_field' || w.id === 'wrath_burst')
-      return bonus('効果半径＋20%', scaleWeaponArea(w, 1.2, 1.2));
+      return area();
   } else if (heroTypeOf(id) === 'support') {
     if (cd === 0) return bonus('HP割合が低い味方に最大HP8%の盾', {}, 'shield');
     if (cd >= 2) return bonus('HP割合が低い味方の次の攻撃＋20%', {}, 'inspire');
   }
   if ((id === 'glen' && w.id === 'fire_field') || (id === 'setsuna' && w.id === 'frozen_ground'))
-    return bonus('初手から設置・変身可能', {}, 'opening');
-  if (id === 'glen' && w.id === 'flame_wave') return bonus('火の海で毎手番使える', { cooldownTurns: 0 });
+    return opening();
+  if (id === 'glen' && w.id === 'flame_wave') return stronger(1);
   if (w.cast === 'hail') return bonus('雹の半径＋20%', scaleWeaponArea(w, 1, 1.2));
   if (cd === 1 || (cd > 0 && w.id === 'smoke_step')) {
-    return bonus('初手から使用可能', {}, 'opening');
+    return opening();
   }
-  if (cd >= 2) return bonus('開幕・再使用の待ち時間－1ターン', { cooldownTurns: cd - 1 });
+  // 旧待ち時間の短縮を威力に換算していた技の実効倍率を維持する。
+  if (cd >= 2) return stronger(cd === 3 ? 1/3 : .5);
   if (w.iaiBodies) return bonus('斬り抜ける距離＋1体分', { iaiBodies: w.iaiBodies + 1 });
-  if (w.melee) return bonus('間合い＋20%', { melee: { ...w.melee, reach: Math.round(w.melee.reach * 1.2) } });
-  if (w.leap) return bonus('跳び出す速さ＋10%', { leap: { ...w.leap, speed: Math.round(w.leap.speed * 1.1) } });
+  if (w.melee) return bonus(w.id==='normal' ? '通常攻撃の横幅＋20％' : '間合い＋20%', { melee: { ...w.melee, reach: Math.round(w.melee.reach * 1.2) } });
+  if (w.leap) return bonus('突撃の攻撃範囲＋20％', { impactRadius: 47 });
   if (w.guard) return bonus('手番の初回に最大HPの5%回復', {}, 'recover');
-  if (h.turret) return bonus('使い魔の活動＋1ターン', { warhead: { ...h, turret: { ...h.turret, turns: h.turret.turns + 1 } } });
-  return bonus(h.keg ? '樽の爆発半径＋20%' : '効果半径＋20%', scaleWeaponArea(w, 1.2, 1.2));
+  if (h.turret) return bonus('使い魔の活動時間を延長', { warhead: { ...h, turret: { ...h.turret, turns: h.turret.turns + 1 } } });
+  return area();
 }
 
 /** 本人固有の説明文にある基礎値も合わせる。 */

@@ -205,6 +205,8 @@ export function applyPlan(w: WeaponDef, plan: Plan, base: WeaponDef, evolved?: W
     out.cooldownTurns = Math.max(plan.cd ? 1 : 0, plan.cd - cut);
   }
   if (plan.radius) h.blastRadius = Math.max(h.blastRadius, plan.radius);
+  // 進化前の武器半径が本人用の設定より小さくても、花火の拡大を打ち消さない。
+  if (w.id==='firework' && evolved && plan.radius) h.blastRadius = Math.round(plan.radius * 1.2);
   if (plan.slow) h.snare = {delay: Math.max(h.snare?.delay ?? 0, plan.slow)};
   if (plan.vuln) h.vuln = Math.max(h.vuln ?? 0, plan.vuln);
   if (plan.shield) out.entryShield = plan.shield;

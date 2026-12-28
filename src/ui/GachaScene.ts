@@ -33,12 +33,10 @@ import { loadMenuBg, menuBg } from './menuBg';
 import { services } from './services';
 import { confirmGems } from './gemConfirm';
 import { COLORS, NeonButton, drawCard, headerBar, openModal, sectionTitle, sparkles, starRow, textJP, textPX, fadeIn, linkIconRow, zoomArea } from './widgets';
-import { atkValue, skillStats, statSkillText } from './skillInfo';
-import { styledWeapons } from '../data/basicStyles';
-import { cooldownTurns } from '../data/turns';
-import { DEFAULT_DELAYS } from '../data/delays';
+import { atkValue, valleyStats, statSkillText } from './skillInfo';
+import { makeValleyHero } from '../data/valleyKit';
 import { RED_STAR_SKILL } from '../data/skillLevels';
-import { evoName, evolutionPlan, evolutionText, evolvedWeapons, signatureOf } from '../data/evolutions';
+import { evoName, evolutionPlan, evolutionText, signatureOf } from '../data/evolutions';
 import { AWAKEN_ATK, AWAKEN_HP } from '../combat/loadout';
 import { walletBar } from './currency';
 import { soulIcon } from './soulIcon';
@@ -538,11 +536,11 @@ export class GachaScene extends Phaser.Scene {
     if (tab === 'skills') {
       // わざ：説明と数値（スキルLv1・入手したときの星）
       const stars = initialStars(id);
-      const ws = styledWeapons(t, evolvedWeapons(t, stars), WEAPONS);
+      const preview = makeValleyHero(t,{},stars);
       const sig = signatureOf(t);
       const rowH = Math.min(178, (bottom - top) / t.weapons.length);
       t.weapons.forEach((wid, n) => {
-        const w = ws[wid] ?? WEAPONS[wid];
+        const w = preview.kit!.moves[t.weapons.indexOf(wid)].w;
         const ry = top + n * rowH;
         const bg = this.add.graphics();
         bg.fillStyle(0x000000, 0.3).fillRoundedRect(rx, ry + 4, rw, rowH - 10, 8);
@@ -555,7 +553,7 @@ export class GachaScene extends Phaser.Scene {
         if (w.instant) c.add(textJP(this, rx + rw - 14, ry + 14, '押すだけで発動', 16, COLORS.cyan).setOrigin(1, 0));
         const lines = Math.max(1, Math.floor((rowH - 84) / 20));
         c.add(textJP(this, rx + inset + 14, ry + 42, (statSkillText(t.statSkill, wid) ? `${statSkillText(t.statSkill, wid)}\n` : '') + weaponDescription(t, w), 15, COLORS.text, { wordWrap: { width: rw - inset - 28, useAdvancedWrap: true }, lineSpacing: 2 }).setMaxLines(lines));
-        const st = skillStats(w, { firepower: t.firepower, lv: 1, turnCd: cooldownTurns(w, DEFAULT_DELAYS), defense: t.defense }).join('　');
+        const st = valleyStats(preview,t.weapons.indexOf(wid)).join('　');
         c.add(textJP(this, rx + inset + 14, ry + rowH - 34, st, 16, COLORS.green, { wordWrap: { width: rw - inset - 28, useAdvancedWrap: true } }).setMaxLines(1));
       });
       // 全部はタップで大きく読める
@@ -563,8 +561,8 @@ export class GachaScene extends Phaser.Scene {
         title: `${t.name}のわざ`,
         body: t.weapons
           .map((wid) => {
-            const w = ws[wid] ?? WEAPONS[wid];
-            return `${sig === wid ? '★' : '・'}${weaponLabel(t, wid, WEAPONS[wid].name)}\n${statSkillText(t.statSkill, wid) ? `${statSkillText(t.statSkill, wid)}\n` : ''}${weaponDescription(t, w)}\n${skillStats(w, { firepower: t.firepower, lv: 1, turnCd: cooldownTurns(w, DEFAULT_DELAYS), defense: t.defense }).join('　')}`;
+            const w = preview.kit!.moves[t.weapons.indexOf(wid)].w;
+            return `${sig === wid ? '★' : '・'}${weaponLabel(t, wid, WEAPONS[wid].name)}\n${statSkillText(t.statSkill, wid) ? `${statSkillText(t.statSkill, wid)}\n` : ''}${weaponDescription(t, w)}\n${valleyStats(preview,t.weapons.indexOf(wid)).join('　')}`;
           })
           .join('\n\n'),
       }), 'zoom-hero-info-skills');
@@ -597,7 +595,7 @@ export class GachaScene extends Phaser.Scene {
       const plan = evolutionPlan(t);
       for (const r of RED_STAR_SKILL) {
         const evo = plan.filter((p) => p.red === r.red);
-        const lines = [`★わざの性能 ×${r.mult.toFixed(2)}`, ...evo.map((p) => `${evoName(weaponLabel(t, p.weapon, WEAPONS[p.weapon].name), p.tier)}に進化：${evolutionText(p.weapon, p.tier, plan.some((q) => q.weapon === p.weapon && q.red < p.red))}`)];
+        const lines = [`★わざの性能 ×${r.mult.toFixed(2)}`, ...evo.map((p) => `${evoName(weaponLabel(t, p.weapon, WEAPONS[p.weapon].name), p.tier)}に進化：${evolutionText(p.weapon, p.tier, plan.some((q) => q.weapon === p.weapon && q.red < p.red),t.id)}`)];
         c.add(textPX(this, rx + 10, ey, `赤★${r.red}`, 18, 0xff8a7a));
         const tx = textJP(this, rx + 90, ey - 2, lines.join('\n'), 16, COLORS.text, { wordWrap: { width: rw - 100, useAdvancedWrap: true }, lineSpacing: 3 }).setName(`hero-info-red-${r.red}`);
         c.add(tx);
@@ -605,13 +603,13 @@ export class GachaScene extends Phaser.Scene {
       }
       // 赤星で増えない段の進化（あれば）
       for (const p of plan.filter((q) => !RED_STAR_SKILL.some((r) => r.red === q.red))) {
-        const tx = textJP(this, rx + 10, ey, `赤★${p.red} ${evoName(weaponLabel(t, p.weapon, WEAPONS[p.weapon].name), p.tier)}に進化：${evolutionText(p.weapon, p.tier)}`, 16, COLORS.text, { wordWrap: { width: rw - 20, useAdvancedWrap: true } });
+        const tx = textJP(this, rx + 10, ey, `赤★${p.red} ${evoName(weaponLabel(t, p.weapon, WEAPONS[p.weapon].name), p.tier)}に進化：${evolutionText(p.weapon, p.tier,false,t.id)}`, 16, COLORS.text, { wordWrap: { width: rw - 20, useAdvancedWrap: true } });
         c.add(tx);
         ey += tx.height + 10;
       }
       zoomArea(this, c, rx, top + 140, rw, Math.min(bottom, ey) - (top + 140), () => ({
         title: `${t.name}の赤星`,
-        body: RED_STAR_SKILL.map((r) => [`赤★${r.red}：★わざの性能 ×${r.mult.toFixed(2)}`, ...plan.filter((p) => p.red === r.red).map((p) => `　${evoName(weaponLabel(t, p.weapon, WEAPONS[p.weapon].name), p.tier)}に進化：${evolutionText(p.weapon, p.tier, plan.some((q) => q.weapon === p.weapon && q.red < p.red))}`)].join('\n')).join('\n\n'),
+        body: RED_STAR_SKILL.map((r) => [`赤★${r.red}：★わざの性能 ×${r.mult.toFixed(2)}`, ...plan.filter((p) => p.red === r.red).map((p) => `　${evoName(weaponLabel(t, p.weapon, WEAPONS[p.weapon].name), p.tier)}に進化：${evolutionText(p.weapon, p.tier, plan.some((q) => q.weapon === p.weapon && q.red < p.red),t.id)}`)].join('\n')).join('\n\n'),
       }), 'zoom-hero-info-awaken');
     }
   }

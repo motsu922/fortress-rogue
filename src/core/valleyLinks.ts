@@ -102,7 +102,7 @@ export class ValleyLinks {
     const at={x:e.x,depth:e.depth,z:e.z+e.stats.radius};
     this.impact({...t.flight,by:t.by.slice(),awaken:t.flight.awaken.slice(),head:{...w,damage:dealt*.5}},h,at,undefined,false,[e]);
   }
-  private afflict(w:WarheadDef,h:Hero,e:Enemy,by:number[],dir:number) {
+  afflict(w:WarheadDef,h:Hero,e:Enemy,by:number[],dir:number) {
     if(!active(e)) return;
     if(w.snare) this.slow(e,slowRate(w.snare.delay));
     if(w.vuln) e.vuln=Math.max(e.vuln,w.vuln);
@@ -118,6 +118,7 @@ export class ValleyLinks {
     for(const a of this.g.heroes) if(dist(a,from)<=RADIUS) skip|=1<<a.index;
     const w=move?.w, d=unit(h);
     const head:WarheadDef={craterRadius:0,craterShape:'circle',rockPower:0,...w?.warhead,damage,blastRadius:blastRadius*h.fx.blast,zone:undefined};
+    if(h.fx.drainShot && move) head.drain=(head.drain??0)+h.fx.drainShot;
     const pierce=w?.pierceUnits ? w.pierceUnits.max-1+(d?.pierceMaxAdd??0)+(d?.pierceBonus??0) :
       this.g.energy!==undefined && h.def.id==='iron_gunner' && w?.id==='rail' ? QUIRK.line.pierce : 0;
     const f:Flight={by:[],skip,head,move,color:move?.color,pad:(w?.hitPad??0)+(d?.shotHitPad??0),
@@ -313,9 +314,15 @@ export class ValleyLinks {
       (e===direct || (w.blastRadius>0 && dist(e,at)<=w.blastRadius+e.stats.radius)));
     const crowd=unit(h)?.crowdBlast;
     let mult=crowd && targets.length>=2 ? crowd[Math.min(2,targets.length-2)] : 1;
+    if(w.crowdHaste && targets.length>=4) this.g.powers.hasten(h,w.crowdHaste/100);
     if(w.magnetCrush) {
-      mult*=crushMult(w.magnetCrush,targets.filter(e=>e.fx.magnet).length);
-      for(const e of targets) e.fx.magnet=0;
+      let marks=0, marked=0;
+      for(const e of targets) if(e.fx.magnet) {
+        marks+=e.fx.magnet;
+        marked++;
+        e.fx.magnet=0;
+      }
+      mult*=crushMult(w.magnetCrush,marks,marked);
     }
     for(const e of targets) {
       const head=e===direct && (f.move?.w.id==='rail'||unit(h)?.headshotKill||w.executeOnWeak) &&

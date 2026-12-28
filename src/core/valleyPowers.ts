@@ -2,7 +2,7 @@ import { ACTION_SEC as TURN, SKILL_SCALE, type ValleyMove } from '../data/valley
 import { liftAt } from './valleyTerrain';
 import { TEAM_PLAY } from '../data/synergies';
 import { FIELD_PULSE, HAIL } from '../data/weapons';
-import { ENERGY, QUIRK, energyOf } from '../data/valleyEnergy';
+import { ENERGY, QUIRK, energyOf, modPower, tossPower } from '../data/valleyEnergy';
 import { bloomPower } from '../data/control';
 import { coverHeal } from '../data/skillLevels';
 import { PACE, VALLEY } from '../data/scroll';
@@ -136,14 +136,14 @@ export class ValleyPowers extends ValleyEffects {
     if(w.cast==='rescue') return one(at,a.blastRadius,'harm');
     if(w.instant) return w.instant.kind==='storm' ? one(me,STORM,'harm',true) : one(me,HAVEN,'aid',true);
     if(w.bannerCall) return this.g.energy===undefined ? [] : one(me,QUIRK.flag.call.radius,'aid',true);
-    if(w.carry) return this.g.energy===undefined ? [] : one(at,QUIRK.toss.radius,'harm');
+    if(w.carry) return this.g.energy===undefined ? [] : one(at,this.tossRadius(w),'harm');
     if(w.cast||w.teamShield||w.hideSelf||w.lifeFlame||w.revive||w.volleyMult||a.turret||a.ammoMod||this.gift(h,m)||this.bell(h,m)) return out;
     if(a.purgeReturn) return one(me,a.purgeReturn.radius,'aid');
     if(a.zone) return [...out,...one(at,a.zone.radius,a.zone.kind==='heal' ? 'aid' : 'harm',true)];
     if(a.heal||a.buff) return unit(h)?.flagBearer ? one(at,this.flagSize(m),'aid',true) : one(at,radiusFor(m),'aid');
     if(a.keg) return one(at,a.keg.blastRadius,'harm',true);
     if(a.gate) return [...one(me,48,'aid',true),...one(at,48,'aid',true)];
-    if(a.wall||a.vineWall) return [...out,...one(at,a.vineWall?74:57,'aid',true)];
+    if(a.wall||a.vineWall) return [...out,...one(at,a.vineWall?74:w.wallRadius??57,'aid',true)];
     if(a.pull) return one(at,a.pull.radius,'harm');
     if(w.airstrike) {
       const r=w.airstrike,n=r.bombs;
@@ -155,6 +155,7 @@ export class ValleyPowers extends ValleyEffects {
     return !w.melee && !w.leap && a.blastRadius>=40 ? [...out,...one(at,a.blastRadius,'harm')] : out;
   }
   /** 旗印の旗が効く半径 */
+  private tossRadius(w:ValleyMove['w']) { return QUIRK.toss.radius*(w.tossBoost?1.2:1); }
   private flagSize(m:ValleyMove) { return radiusFor(m)*(this.g.energy===undefined ? 1 : QUIRK.flag.wide); }
   /** 指示された技がオートの狙いで届く距離。相手が要らない技は Infinity（DECISIONS 721） */
   reachOf(h:Hero,i:number) {
@@ -278,6 +279,11 @@ export class ValleyPowers extends ValleyEffects {
     let power=(h.form ? d.fieldForm!.attack : 1)*(h.buff||h.encore?1.3:1)*
       (this.g.perk===0?1.4:1)*(f.actions && !veiled?f.boost:1);
     if(this.g.energy!==undefined && i) power*=energyOf(h.def.id,m).power*this.g.skillPower;
+    f.drainShot=undefined;
+    if(f.drainActions && !w.lifeFlame) {
+      f.drainShot=h.def.kit!.moves.find(t=>t.w.lifeFlame)?.w.lifeFlame?.drain;
+      f.drainActions--;
+    }
     if(f.actions>0 && !veiled && !w.lifeFlame && !w.hideSelf && --f.actions===0) { f.boost=1; f.toll=false; }
     if(w.warhead.rekindle) {
       power*=1+Math.max(f.storedLoss,1-h.hp/h.maxHp)*w.warhead.rekindle;
@@ -391,6 +397,7 @@ export class ValleyPowers extends ValleyEffects {
     }
     this.g.manualNow=c.manual;
     this.fireSkill(h,c.slot,at,c.full,c.foe,c.mate);
+    if(c.paid) this.g.refillOpening();
     this.g.manualNow=false;
   }
   private fireSkill(h:Hero,i:number,at?:Point,full=false,foe?:Enemy,mate?:number) {
@@ -405,7 +412,8 @@ export class ValleyPowers extends ValleyEffects {
     if(!w.freeAction) h.cooldown=Math.max(.32*(w.nextDelayMult??1),h.cooldown);
     // ルミナの癖：満タンから撃つ隕石は強い。
     const charged=full && h.def.id==='vulcan' && w.id==='meteor' ? QUIRK.meteor : 1;
-    const boost=this.begin(h,m,i)*charged, power=m.power*boost;
+    const gate=w.airstrike && this.backed(h,m) ? h.def.kit!.moves.find(t=>t.w.gateBoost)?.w.gateBoost??0 : 0;
+    const boost=this.begin(h,m,i)*charged*(1+gate), power=m.power*boost;
     // 着弾までの時間。ここで狙う物だけ。弾・突き・味方への技は、それ自体が見える
     const flies=!w.smoke && !w.breath && !w.cast && !w.teamShield && !w.instant && !w.hideSelf && !w.lifeFlame && !w.bannerCall && !w.volleyMult && !w.carry &&
       !(a.heal||a.buff||a.ammoMod) && !w.melee && !w.leap && !a.turret && !a.keg && !a.gate && a.zone?.kind!=='heal' && !this.shoots(m);
@@ -456,11 +464,13 @@ export class ValleyPowers extends ValleyEffects {
       const b=w.breath,r=cap(gap2(h,to),b.minRange,b.maxRange);
       const end={x:h.x+Math.cos(angle)*r,depth:h.depth+Math.sin(angle)*r,z:34};
       this.g.events.push({kind:'fire',...end,n:r,color:m.color,from,cone:b.halfDeg});
+      if(a.zone) this.terrain(h,m,end,0);
       for(const e of this.foes(h,r)) {
         const x=e.x-h.x,y=e.depth-h.depth,t=x*Math.cos(angle)+y*Math.sin(angle);
         if(t<0||Math.abs(y*Math.cos(angle)-x*Math.sin(angle))>t*Math.tan(b.halfDeg*Math.PI/180)+e.stats.radius) continue;
         this.later(b.duration*t/r,()=>{
           this.g.strike(e,h,power,true,undefined,m);
+          if(a.vuln && e.hp>0) e.vuln=Math.max(e.vuln,a.vuln);
           if(a.knockback) this.g.fling(e,h.face,a.knockback*(slow ? 1 : 3));
         });
       }
@@ -469,7 +479,10 @@ export class ValleyPowers extends ValleyEffects {
       this.terrain(h,m,center,0);
       this.fx(m,center,r*2);
       for(let j=0;j<HAIL.waves;j++) this.later((j+1)*HAIL.interval,()=>{
-        for(const e of this.foes(center,r)) this.g.strike(e,h,power/HAIL.waves,false,undefined,m);
+        for(const e of this.foes(center,r)) {
+          this.g.strike(e,h,power/HAIL.waves,false,undefined,m);
+          if(a.vuln && e.hp>0) e.vuln=Math.max(e.vuln,a.vuln);
+        }
       });
     } else if(w.cast==='bloom' && a.bloom) {
       const flower=a.bloom;
@@ -528,18 +541,20 @@ export class ValleyPowers extends ValleyEffects {
       emit();
     } else if(w.hideSelf) {
       h.fx.hidden=TURN;
+      if(w.hideRefund) h.dash=0;
       if(slow) h.fx.ambush=true;
       this.heal(h,h,h.maxHp*coverHeal(m.level)); this.boost(h,1.15);
       this.g.emit('evade',h,h.face,m.color);
     } else if(w.lifeFlame) {
       this.cost(h,w.lifeFlame.self);
-      this.boost(h,1+(slow ? QUIRK.life.boost : w.lifeFlame.attack-1)*m.scale,2);emit();
+      if(w.lifeFlame.drain) h.fx.drainActions=2;
+      this.boost(h,1+(slow ? QUIRK.life.boost+Math.max(0,w.lifeFlame.attack-1.6) : w.lifeFlame.attack-1)*m.scale,2);emit();
       if(h.def.id==='life_mage') this.g.quirk(h,QUIRK.life.gain);
     } else if(w.cast==='encore'||w.bannerCall) {
       if(w.bannerCall && slow) {
         this.g.surge=this.g.time+QUIRK.surge.sec;
         const f=QUIRK.flag.call;
-        this.place(h,m,h,'banner',f.radius,QUIRK.surge.sec,1+(f.attack-1)*m.scale);
+        this.place(h,m,h,'banner',f.radius,QUIRK.surge.sec,1+(w.bannerCall.attack-1)*m.scale);
       }
       const again=slow && w.cast==='encore' ? selected ?? this.echoer(h) : undefined;
       if(again) this.later(.12,()=>this.echo(again));
@@ -575,8 +590,9 @@ export class ValleyPowers extends ValleyEffects {
       this.moveTo(t,to);this.boost(t,1+.3*m.scale);this.fx(m,t,90,from);
       if(slow) {
         t.evade=Math.max(t.evade,.7);
-        for(const e of this.foes(t,QUIRK.toss.radius)) {
-          this.g.strike(e,h,h.def.power*QUIRK.toss.power*this.casting,true,undefined,m);
+        if(a.shield) this.shield(t,a.shield.amount*m.flat);
+        for(const e of this.foes(t,this.tossRadius(w))) {
+          this.g.strike(e,h,tossPower(h.def.power,m,this.casting),true,undefined,m);
           this.g.stun(e,QUIRK.toss.stun);
         }
       }
@@ -591,6 +607,7 @@ export class ValleyPowers extends ValleyEffects {
         if(a.heal) {
           const bonus=d.statSkill?.kind==='targetMaxHp'?t.maxHp*d.statSkill.mult:0;
           this.heal(h,t,(a.heal.amount*m.flat+bonus*m.scale)*.62);
+          if(w.healBarrier) this.shield(t,t.maxHp*w.healBarrier);
         }
         if(a.ammoMod) t.fx.ammo=a.ammoMod.parts.map(p=>({...p,value:p.kind==='power'?p.value*m.scale:p.value}));
         if(a.ammoMod) t.fx.ammoBy=h.index;
@@ -598,10 +615,12 @@ export class ValleyPowers extends ValleyEffects {
         if(a.buff && slow && h.def.id==='olga' && t!==h) t.fx.meal=Math.max(t.fx.meal,QUIRK.lesson);
         if(a.buff) {
           const b=a.buff;
-          if(!flag) this.boost(t,(1+(b.attack-1)*m.scale+(this.bell(h,m) ? QUIRK.bell : 0))*(t.hp<=t.maxHp*.5?d.lowHpBuff??1:1),this.bell(h,m) ? 1 : b.actions);
+          if(!flag) this.boost(t,(1+(b.attack-1)*m.scale+(this.bell(h,m) ? QUIRK.bell : 0))*(t.hp<=t.maxHp*.5?d.lowHpBuff??1:1),this.bell(h,m) ? Math.max(1,b.actions-1) : b.actions);
           if(this.bell(h,m)) t.fx.toll=true;
           this.hasten(t,(b.haste??0)/100+(b.cdCut??0)*TURN);
           if(b.blast) t.fx.blast=b.blast;
+          if(w.extraHeal) this.heal(h,t,w.extraHeal.amount*m.flat);
+          if(a.shield) this.shield(t,a.shield.amount*m.flat);
           if(b.shield) this.shield(t,h.maxHp*b.shield*m.scale);
           if(d.statSkill?.kind==='allyShield') this.shield(t,h.maxHp*d.statSkill.mult*m.scale);
         }
@@ -633,12 +652,17 @@ export class ValleyPowers extends ValleyEffects {
           // 落ちる間に歩いた相手には、そのまま落とす
           if(slow && foe && onField(foe) && gap2(foe,to)<130) { at.x+=foe.x-to.x; at.depth=foe.depth; }
           this.fx(m,at,135);
-          this.g.area(at,rain?.bomb.blastRadius??a.blastRadius,h,power,true,m);
+          const blast=rain?.bomb??a;
+          this.g.area(at,blast.blastRadius,h,power,true,m,false,e=>
+            this.g.links.afflict(blast,h,e,[],Math.sign(e.x-h.x)||h.face));
+          if(!rain && a.zone) this.terrain(h,m,at,0);
         });
       }
     } else if(a.turret) this.addPet(h,m,to);
     else if(a.keg||a.gate||a.zone?.kind==='heal') {
-      this.terrain(h,m,to,0);emit();
+      this.terrain(h,m,to,0);
+      if(a.shield) for(const t of mates) if(gap2(t,to)<=a.shield.radius) this.shield(t,a.shield.amount*m.flat);
+      emit();
     } else if(this.shoots(m)) {
       this.projectiles(h,m,from,to,power);
     } else {
@@ -703,9 +727,15 @@ export class ValleyPowers extends ValleyEffects {
   /** 改造薬の後、最初に出た仲間の攻撃技。使ったらほかの仲間の分も消える。弾の技は弾ごと変わり、ほかの技は威力が上がる。防御への効きはどの技でも同じ（DECISIONS 734） */
   private tune(h:Hero,m:ValleyMove,shot:boolean) {
     const parts=this.g.energy===undefined ? undefined : h.fx.ammo;
-    if(!parts || !m.power) return;
-    const split=parts.some(p=>p.kind==='scatter');
-    h.fx.tuned={move:m,by:h.fx.ammoBy??h.index,hits:split ? QUIRK.mod.hits : 1,pierce:!split,mult:QUIRK.mod[shot ? 'shot' : split ? 'split' : 'aim'],until:this.g.time+4};
+    if(!m.power) return;
+    if(!parts) {
+      if(h.fx.tuned?.move===m) h.fx.tuned=undefined;
+      return;
+    }
+    const split=parts.find(p=>p.kind==='scatter');
+    const bonus=parts.find(p=>p.kind==='power')?.value??0;
+    const mult=shot ? QUIRK.mod.shot : modPower(!!split,bonus);
+    h.fx.tuned={move:m,by:h.fx.ammoBy??h.index,hits:split?.value??1,pierce:!split,mult,until:this.g.time+4};
     for(const a of this.g.heroes) if(a!==h || !shot) a.fx.ammo=undefined;
   }
   private shoots(m:ValleyMove) {
@@ -724,6 +754,7 @@ export class ValleyPowers extends ValleyEffects {
     if(!m) return;
     const w=m.w,a=w.warhead;
     this.terrain(h,m,at,f.head.blastRadius);
+    if(w.extraHeal) for(const t of this.live()) if(gap2(t,at)<=w.extraHeal.radius) this.heal(h,t,w.extraHeal.amount*m.flat);
     if(a.allyDrain && this.live().length) this.heal(h,lowest(this.live()),damage*a.allyDrain);
     if(a.rekindle) for(const e of targets) if(!e.hp) this.heal(h,h,h.maxHp*TEAM_PLAY.rekindleHeal);
     if(a.shield) for(const t of this.live()) if(gap2(t,at)<=a.shield.radius) this.shield(t,a.shield.amount*m.flat);
@@ -799,14 +830,26 @@ export class ValleyPowers extends ValleyEffects {
     }
     if(w.warhead.turret) { this.addPet(h,m,to);return; }
     if(w.leap||w.melee) {
-      const end=draw?.to??{...to,x:to.x+(w.iaiBodies?75:-34)*h.face};
-      const slash:DrawnAttack=draw??{owner:h.index,from,to:end,kind:'slash',strength:1,damage:power,recovery:0,duration:0,radius:39};
+      const end=draw?.to??{...to,x:to.x+(w.iaiBodies ? 75+(w.iaiBodies-6)*42 : -34)*h.face};
+      const slash:DrawnAttack=draw??{owner:h.index,from,to:end,kind:'slash',strength:1,damage:power,recovery:0,duration:0,radius:w.impactRadius ?? (w.melee?.reach || 39)};
       const foes=this.g.enemies.filter(e=>onField(e)&&inSlash(slash,e));
-      if(w.leap?.ward) for(const a of this.live()) if(gap2(a,to)<155) this.shield(a,h.maxHp*.1*m.scale);
+      if(w.leap?.ward) for(const a of this.live()) if(gap2(a,to)<155) this.shield(a,h.maxHp*(w.leap.ward < .5 ? .15 : .1)*m.scale);
       const hit=()=>{
         this.fx(m,end,132,from);
         this.g.links.slash(h,slash,power,foes,m);
-        if(foes.length && w.flagHaste) { this.flag(h); if(h.def.id==='flag_captain') this.g.quirk(h,1/QUIRK.lance); }
+        if(w.followUp) for(const e of foes) this.later(.12,()=>{
+          if(h.hp && onField(e)) {
+            this.fx(m,e,72);
+            this.g.strike(e,h,power*w.followUp!,false,undefined,m);
+          }
+        });
+        if(w.landingShock) {
+          this.g.emit('dirt',end,120);
+          this.g.area(pos(end,25),76,h,power*w.landingShock,false,m);
+        }
+        if(foes.length && w.flagHaste) {
+          if(w.warhead.vuln) for(const e of foes) if(e.hp>0) e.vuln=Math.max(e.vuln,w.warhead.vuln);
+          this.flag(h); if(h.def.id==='flag_captain') this.g.quirk(h,1/QUIRK.lance); }
         if(draw||target) this.moveTo(h,end);
         if(w.leap?.landCrater) this.g.emit('dirt',end,120);
       };
@@ -823,9 +866,10 @@ export class ValleyPowers extends ValleyEffects {
         const dd=(j-(count-1)/2)*(w.volley?.angleStep??0)*.15;
         const orb={...draw,to:{...draw.to,depth:cap(draw.to.depth+dd*30,VALLEY.front,VALLEY.back)}};
         orb.to.z=liftAt(this.g.terrain,orb.to);
-        const flight=this.g.links.flight(h,from,power,draw.radius+w.warhead.blastRadius*.25,m);
+        const flight=this.g.links.flight(h,from,power,draw.radius+w.warhead.blastRadius*.25+(d.id==='storm' ? d.shotHitPad??0 : 0),m);
         if(ammo) this.g.links.modify(flight,ammo);
-        const launch=()=>this.g.impacts.push({...orb.to,owner:h.index,delay:orb.duration,power,radius:orb.radius,orb,flight});
+        const tracking=target && draw.auto && d.homing && flight.homing ? {target,x:orb.to.x,depth:orb.to.depth} : undefined;
+        const launch=()=>this.g.impacts.push({...orb.to,owner:h.index,delay:orb.duration,power,radius:orb.radius,orb,flight,tracking});
         if(j && w.volley?.gap) this.later(j*w.volley.gap,launch); else launch();
       }
     } else this.projectiles(h,m,from,to,power,draw?.duration);

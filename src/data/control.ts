@@ -33,8 +33,8 @@ export function bloomPower(f: NonNullable<WarheadDef['bloom']>, count: number): 
   return f.damage + count * f.perDebuff + extra * CONTROL.bloomExtra;
 }
 
-export function crushMult(m: NonNullable<WarheadDef['magnetCrush']>, count: number): number {
-  return 1 + m.perMark * Math.min(count, m.max) + (count >= 2 ? CONTROL.magnetExtra : 0);
+export function crushMult(m: NonNullable<WarheadDef['magnetCrush']>, marks: number, targets: number): number {
+  return 1 + m.perMark * Math.min(marks, m.max) + (targets >= 2 ? CONTROL.magnetExtra : 0);
 }
 
 /** 爆風で早めに起爆した分だけを強化。時間切れ・敵による起爆は設置時の威力。 */

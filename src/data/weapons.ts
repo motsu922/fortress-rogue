@@ -149,7 +149,18 @@ export interface WeaponDef {
   nextDelayMult?: number;
   /** 旗槍で隣の味方の手番を早める量。 */
   flagHaste?: number;
-  mastery?: { label: string; effect?: 'opening' | 'recover' | 'extraShot' | 'shield' | 'inspire' };
+  mastery?: { label: string; effect?: 'opening' | 'discount' | 'power' | 'recover' | 'extraShot' | 'shield' | 'inspire'; power?: number; radius?: number };
+  /** 見下ろし用の進化。付随する回復を、対象選択を決める主効果から分ける。 */
+  energyOff?: number;
+  extraHeal?: { radius:number; amount:number };
+  impactRadius?: number;
+  followUp?: number;
+  landingShock?: number;
+  wallRadius?: number;
+  healBarrier?: number;
+  petPower?: number;
+  petLife?: number;
+  tossBoost?: boolean;
   id: WeaponId;
   name: string;
   short: string;

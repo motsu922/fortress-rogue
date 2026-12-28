@@ -1,5 +1,7 @@
 /** わざの効果の数値（戦闘中の長押し・編成画面のスキル詳細で共通） */
-import { QUIRK } from '../data/valleyEnergy';
+import { ACTION_SEC } from '../data/valleyKit';
+import type { ValleyHero } from '../data/scroll';
+import { energyOf, modPower, QUIRK, tossPower } from '../data/valleyEnergy';
 import { TEAM_PLAY } from '../data/synergies';
 import { CONTROL } from '../data/control';
 import { coverHeal, revivalRate } from '../data/skillLevels';
@@ -19,7 +21,7 @@ export function statSkillText(s: StatSkill | undefined, wid: WeaponId): string {
     case 'missingHp': return `◆減ったHPの${p(s.mult)}を威力に足す`;
     case 'maxHp': return `◆影の爆発に、最大HPの${p(s.mult)}を足す`;
     case 'defense': return `◆防御力×${s.mult}を突撃の威力に足す`;
-    case 'targetHp': return `◆敵の今のHPの${p(s.mult)}を威力に足す`;
+    case 'targetHp': return `◆敵の今のHPの${p(s.mult*.22)}を威力に足す`;
     case 'speed': return `◆相手より素早いと威力×${s.mult}`;
     case 'moveSpeed': return `◆移動の速さ×${s.mult}を威力に足す`;
     case 'targetMaxHp': return `◆回復する仲間の最大HPの${p(s.mult)}を回復に足す`;
@@ -48,6 +50,46 @@ export interface SkillStatOpts {
   swell?: number;
   /** リアルタイムのクールタイム（秒） */
   cooldown?: number;
+}
+
+/** 強化画面と召喚の数値。戦闘で組み立てた技を読み、条件つきの割引は含めない。 */
+export function valleyStats(hero:ValleyHero, index:number):string[] {
+  const m=hero.kit!.moves[index], w=m.w, a=w.warhead;
+  const energy=energyOf(hero.id,m), stats:string[]=[];
+  const times=(v:number)=>Number(v.toFixed(2));
+  const scale=m.scale, power=m.power*(index ? energy.power : 1);
+  if(w.hideSelf) stats.push('回復 '+Math.round(coverHeal(m.level)*100)+'％');
+  else if(w.carry) stats.push('着地威力 '+Math.round(tossPower(hero.power,m,energy.power)));
+  else if(w.cast==='wrathBurst') stats.push('逆鱗 ×'+times(1.5*scale));
+  else if(w.bannerCall) stats.push('軍旗の攻撃 ×'+times(1+(w.bannerCall.attack-1)*scale));
+  else if(w.lifeFlame) stats.push('次の2回 ×'+times(1+(QUIRK.life.boost+Math.max(0,w.lifeFlame.attack-1.6))*scale),'消費HP '+Math.round(w.lifeFlame.self*100)+'％');
+  else if(w.teamShield) stats.push('盾 '+Math.round((hero.kit!.unit.defense??0)*w.teamShield.mult*m.flat*.54));
+  else if(a.heal) stats.push('基本回復 '+Math.round(a.heal.amount*m.flat*.62*energy.power));
+  else if(a.buff) stats.push('攻撃 ×'+times(1+(a.buff.attack-1)*scale+(hero.id==='twilight_priest'?QUIRK.bell:0)));
+  else if(a.gate) stats.push('門の追加威力 '+Math.round(78*scale));
+  else if(a.zone?.kind==='heal') stats.push('回復 '+Math.round(a.zone.amount*m.flat*energy.power));
+  else if(a.turret) stats.push('使い魔の威力 ×'+times(scale*(w.petPower??1)));
+  else if(w.instant?.kind==='sanctuary') stats.push('回復 '+Math.round(FIELD_PULSE.sanctuaryHeal*m.flat));
+  else if(w.instant?.kind==='storm') stats.push('雷の威力 '+Math.round(FIELD_PULSE.stormDamage*m.flat/1.5));
+  else if(a.ammoMod) {
+    const bonus=(a.ammoMod.parts.find(p=>p.kind==='power')?.value??0)*scale;
+    const split=a.ammoMod.parts.find(p=>p.kind==='scatter');
+    stats.push('直進弾 ×'+times(QUIRK.mod.shot*(1+bonus)), 'ほかの攻撃 ×'+times(modPower(!!split,bonus)));
+    if(split) stats.push('甲殻 ×'+split.value);
+  }
+  else if(a.bloom) stats.push('弱体加算 '+Math.round(a.bloom.perDebuff*scale));
+  else if(w.encoreBuff) stats.push('再行動後 ×'+times(1+(w.encoreBuff-1)*scale));
+  else if(w.selfShield) stats.push('盾 '+Math.round(w.selfShield*m.flat));
+  else if(power>0) stats.push('基礎威力 '+Math.round(power));
+  else stats.push('技の補正 ×'+times(scale));
+  if(a.shield) stats.push('盾 '+Math.round(a.shield.amount*m.flat));
+  if(a.duel) stats.push('決闘 ×'+a.duel.mult+'・'+times(a.duel.turns*ACTION_SEC)+'秒');
+  if(w.bounce) stats.push('跳ね返り '+w.bounce.count+'回');
+  if(w.instant) stats.push(times(w.instant.turns*ACTION_SEC*(w.instant.kind==='storm'?1.5:1))+'秒');
+  if(w.split || w.volley || w.airstrike) stats.push((w.split?.count??w.volley?.count??w.airstrike?.bombs)+'発');
+  if(a.zone) stats.push('半径 '+Math.round(a.zone.radius)+'・'+times(a.zone.turns*ACTION_SEC)+'秒');
+  if(index) stats.push(hero.id==='gambler' && w.id==='rail' ? '消費 1〜9' : '消費 '+energy.cost);
+  return stats;
 }
 
 export function skillStats(w: WeaponDef, o: SkillStatOpts): string[] {

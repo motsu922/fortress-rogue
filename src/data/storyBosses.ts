@@ -179,20 +179,20 @@ export const BOSS_KITS: Record<BossKitId, BossKit> = {
   hero_baldo: {
     label: 'バルド（仲間）',
     weapons: {
-      bulwark: (w) => desc(wh(w, { shield: { radius: 120, amount: 300 } }), '門の大盾を建て、盾の近くの仲間にダメージを肩代わりする守りを張る。', 2),
+      bulwark: (w) => desc(wh(w, { shield: { radius: 120, amount: 300 + (w.warhead.shield?.amount ?? 0) } }), '門の大盾を建て、盾の近くの仲間にダメージを肩代わりする守りを張る。', 2),
     },
   },
   hero_olga: {
     label: 'オルガ（仲間）',
     weapons: {
-      rally: (w) => desc(wh(w, { buff: { radius: 140, attack: 1.5, actions: 1, haste: 40, cdCut: 2, blast: 1.25 } }), '着弾点から140以内の仲間の次の攻撃が1.5倍、爆発半径が1.25倍。手番が早まり、わざの待ちが2手番ぶん縮む。', 1),
+      rally: (w) => desc(wh(w, { buff: { radius: 140, attack: 1.5, actions: Math.max(1,(w.warhead.buff?.actions??2)-1), haste: 40, cdCut: 2, blast: 1.25 } }), '周囲の仲間の攻撃を強くし、爆発を広げる。', 1),
     },
   },
   hero_drax: {
     label: 'ドラクス（仲間）',
     weapons: {
       terrain: (w) => desc(wh(w, NET), '竜狩りの網を投げる。当たった敵は次の手番で歩けず、スロウになる。網にかかった敵には、ドラクスの一撃が1.3倍。', 2),
-      bulwark: (w) => desc(wh(w, { shield: { radius: 120, amount: 250 } }), '竜血の壁を建て、壁の近くの仲間にダメージを肩代わりする盾を張る。', 2),
+      bulwark: (w) => desc(wh(w, { shield: { radius: 120, amount: 250 + (w.warhead.shield?.amount ?? 0) } }), '竜血の壁を建て、壁の近くの仲間にダメージを肩代わりする盾を張る。', 2),
     },
   },
 };

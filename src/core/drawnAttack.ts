@@ -40,7 +40,7 @@ export function ballistic(reach: number, angleDeg: number, gravity: number, drop
 }
 
 export function planBasic(h: Hero, angle: number, power: number, travel: number, edge: number,
-  terrain: ValleyTerrain = EMPTY_TERRAIN): DrawnAttack {
+  terrain: ValleyTerrain = EMPTY_TERRAIN, autoRange?: number): DrawnAttack {
   const t = Math.min(1, Math.max(0, power / POWER_MAX));
   const kind = basicKind(h), move = normal(h);
   const leap = move?.w.leap && move.w.mastery ? 1.1 : 1;
@@ -52,7 +52,8 @@ export function planBasic(h: Hero, angle: number, power: number, travel: number,
   if (kind === 'arrow' || kind === 'orb') {
     const cfg = D[kind];
     gravity = cfg.gravity;
-    const flat=reach;
+    // 敵が手動の最小射程より近い時も、自動の弓と魔法はその足元まで届く弧にする。
+    const flat=autoRange===undefined || autoRange>=lerp(cfg.reach,.06) ? reach : Math.max(1,autoRange);
     const b=ballistic(flat,cfg.angle,gravity,0);
     const vx=flat/b.time, vy=gravity*b.time*.5;
     if(terrain.slope || terrain.hills.length) {
@@ -84,7 +85,7 @@ export function planBasic(h: Hero, angle: number, power: number, travel: number,
     kind, owner: h.index, from, to, strength: t, angle, power, gravity,
     damage: (move?.power ?? h.def.power) * lerp(D.damage, t),
     recovery: h.def.interval / 2.3 * lerp(D.recovery, t),
-    radius: kind === 'slash' ? D.slash.radius : kind === 'arrow' || kind === 'orb' ? lerp(D[kind].radius, t) : 4,
+    radius: kind === 'slash' ? D.slash.radius : kind === 'arrow' || kind === 'orb' ? lerp(D[kind].radius, t) * (move?.w.mastery?.radius ?? 1) : 4,
     duration,
   };
 }

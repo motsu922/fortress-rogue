@@ -32,6 +32,8 @@ interface Pet extends Point {
   post?:number;
 }
 export interface HeroState {
+  /** 命の炎の吸収を、強化を消費して放った攻撃だけに付ける。 */
+  drainShot?: number; drainActions?: number;
   barrier:number; barrierBy:number; barrierTime:number; entryReady:number; hidden:number; wrath:number; endured:boolean; twin:boolean;
   boost:number; actions:number; blast:number; last:number; nextAuto:number;
   cover?:Point; coverTime:number; prey?:Enemy; duel?:{ e:Enemy; time:number; mult:number; others:number };
@@ -128,7 +130,7 @@ export class ValleyEffects {
     h.fx.actions=Math.max(h.fx.actions,actions);
     if(this.casting && mult>1) this.g.thank('buff',this.caster,h,1);
   }
-  protected hasten(h:Hero,amount:number) {
+  hasten(h:Hero,amount:number) {
     // 技の待ち時間が縮む効果は、共有エネルギーで渡す（3人で分け合うので1/3）。
     this.g.gainEnergy(amount/this.g.energySec/3);
     h.cooldown=Math.max(0,h.cooldown-amount);
@@ -246,9 +248,12 @@ export class ValleyEffects {
     }
     if(w.id==='stab') {
       if(d.rangedHunt && e.stats.reach>=300) raw*=d.rangedHunt;
-      if(d.stabEffect?.kind==='slow') this.g.links.slow(e,.32);
+      if(d.stabEffect?.kind==='slow') {
+        this.g.links.slow(e,.32);
+        if(h.face===e.face || this.g.time<f0.sneak) raw*=1+Math.max(0,(w.leap?.backstab??1.5)-1.5);
+      }
       if(d.stabEffect?.kind==='backstab' && (h.face===e.face || this.g.time<f0.sneak)) {
-        raw*=d.stabEffect.mult;
+        raw*=d.stabEffect.mult+Math.max(0,(w.leap?.backstab??1.5)-1.5);
         if(h.def.id==='phantom' && this.g.time>=f0.backAt) { f0.backAt=this.g.time+QUIRK.back.wait; this.g.quirk(h,QUIRK.back.gain); }
       }
       if(d.hitRefundMove) h.dash=Math.max(0,h.dash-d.hitRefundMove/100);
@@ -322,7 +327,13 @@ export class ValleyEffects {
   }
   private detonate(z:Field,early:boolean) {
     this.g.emit('fire',z,z.radius*2,'#ff9845');
-    this.g.area(pos(z,25),z.radius,z.h,triggeredKeg({...z.move.w.warhead,damage:z.damage},early).damage,true);
+    const keg=z.move.w.warhead.keg!;
+    const power=triggeredKeg({...keg,damage:z.damage},early).damage;
+    this.g.area(pos(z,25),z.radius,z.h,power,true,undefined,false,e=>{
+      if(keg.knockback) this.g.fling(e,Math.sign(e.x-z.x)||1,keg.knockback);
+    });
+    const fire=keg.zone;
+    if(fire) this.place(z.h,z.move,z,fire.kind,fire.radius,fire.turns*TURN,fire.amount*z.move.flat*.36);
   }
   // 武器側の地形は持続時間と踏んでいる位置で判定。連鎖で付いた炎・氷も変身の対象。
   terrain(h:Hero,m:ValleyMove,at:Point,blast:number) {
@@ -334,7 +345,7 @@ export class ValleyEffects {
     }
     if(m.w.id==='big_magnet' && h.def.id==='magnet_tinker' && this.foes(at,wh.pull?.radius??0).length>=QUIRK.pull.foes) this.g.quirk(h,QUIRK.pull.gain);
     if(wh.keg) this.place(h,m,at,'keg',wh.keg.blastRadius,TURN*2,wh.keg.damage*m.scale*.44);
-    if(wh.wall||wh.vineWall) this.place(h,m,at,'wall',wh.vineWall?74:57,TURN*2);
+    if(wh.wall||wh.vineWall) this.place(h,m,at,'wall',wh.vineWall?74:m.w.wallRadius??57,TURN*2);
     if(wh.vineBridge) this.place(h,m,at,'bridge',wh.vineBridge.len/2,TURN*3);
     if(wh.gate) { this.place(h,m,h,'gate',48,TURN*4); this.place(h,m,at,'gate',48,TURN*4); }
     const z=wh.zone;
@@ -356,7 +367,10 @@ export class ValleyEffects {
     } else if(['miasma','fire','ice','frost','magnet'].includes(k)) {
       for(const e of this.foes(z,r)) {
         if(k==='ice'||k==='frost') this.g.links.slow(e,.5);
-        if(k==='magnet') this.g.links.pull(e,z,n);
+        if(k==='magnet') {
+          this.g.links.pull(e,z,n);
+          if(z.move.w.warhead.pullRoot) e.fx.root=Math.max(e.fx.root,TURN);
+        }
         else if(n>0) {
           this.g.pure=k==='miasma' && h.def.id==='smoke_alchemist';
           const dot=k==='miasma' || k==='fire' ? h.def.gear?.dot ?? 0 : 0;
@@ -380,9 +394,9 @@ export class ValleyEffects {
     const hp=t.hp*(m.flat/m.scale)*(1+.23*lv)+(stat?.kind==='summonHp'?h.maxHp*stat.mult:0);
     // 通常攻撃が召喚の英雄では、召喚した使い魔の攻撃に乗せる。
     const bonus=m===normal(h) ? h.def.gear?.basicDmg : h.def.gear?.skillDmg;
-    const damage=t.damage*m.scale*(1+.18*lv)/(1+.1*lv)*.36*unit(h)!.firepower*(1+(bonus??0));
+    const damage=t.damage*(m.w.petPower??1)*m.scale*(1+.18*lv)/(1+.1*lv)*.36*unit(h)!.firepower*(1+(bonus??0));
     const q=QUIRK.troupe, own=this.pets.filter(a=>a.h===h);
-    if(!this.puppeteer(h)) { this.pet(h,p,kind,hp,damage,t.range,t.turns*TURN,h.def.kit?.awakened?2:1); return; }
+    if(!this.puppeteer(h)) { this.pet(h,p,kind,hp,damage,t.range,t.turns*TURN+(m.w.petLife??0),h.def.kit?.awakened?2:1); return; }
     const life=q.life*t.turns/3;
     if(own.length>=this.troupe(h)) {
       // そろったら、いちばん傷んだ1体を直して長く残す

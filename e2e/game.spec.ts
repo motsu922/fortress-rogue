@@ -456,12 +456,12 @@ test('スキルLv5の特典を確認して解放し、振り直せる', async ({
     const sc = game.scene.getScene('Select') as Phaser.Scene & { modal: { c: Phaser.GameObjects.Container } };
     return (sc.modal.c.getByName('passive-preview') as Phaser.GameObjects.Text).text;
   });
-  expect(await preview()).toBe('予測線　×1.8 → ×1.9');
+  expect(await preview()).toBe('矢の当たり幅　＋2 → ＋3');
   for (let i = 0; i < 3; i++) await press('skill-passive');
-  expect(await preview()).toBe('予測線　×2.1 → ×2.3・判定＋1');
+  expect(await preview()).toBe('矢の当たり幅　＋5 → ＋6');
   await page.screenshot({ path: 'e2e/screenshots/passive-preview.png' });
   await press('skill-passive');
-  expect(await preview()).toBe('予測線　×2.3・判定＋1');
+  expect(await preview()).toBe('矢の当たり幅　＋6');
 });
 
 test('編成から強化と装備変更を往復し、控えは交代を選ぶまで編成を変えない', async ({ page }) => {

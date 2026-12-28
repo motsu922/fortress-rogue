@@ -24,7 +24,7 @@ export function valleyHero(save: SaveData, slot: TeamSlot, extra?: { gear?: Pilo
   const base = applyLevel(effectiveTankDef(id,slot.pilot ?? undefined,unit ? awakening(unit) : 0,0,
     gear,unit?.skills.passive),level);
   const def = extra?.def ? extra.def(base) : base;
-  const speed=(gear?.moveRangeMult??1)*(id==='shino' && (unit?.skills.passive??1)>=5 ? 1.1 : 1)*(extra?.speed??1);
+  const speed=(gear?.moveRangeMult??1)*(extra?.speed??1);
   return makeValleyHero(def,unit?.skills,unit?.stars,level,speed,!!unit && awakening(unit)>0);
 }
 

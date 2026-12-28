@@ -88,7 +88,7 @@ export function makeValleyHero(base:TankDef,levels:Levels={},stars=0,level=1,spe
     : GUNNERS.has(d.id) || GUNNERS.has(d.base ?? '') ? 'bullet' : 'arrow';
   const kit:ValleyKit={unit:d,passive:passiveOf(d,passiveLevel)?.title,passiveLevel,awakened,moves,form,swell};
   return {
-    id:d.id, base:d.base, name:d.name, level, kit, hp:d.maxHp, armor:d.armor, speed, gear:d.gearFx,
+    id:d.id, base:d.base, name:d.name, level, kit, hp:d.maxHp, armor:d.armor, speed:speed*(d.id==='shino' && passiveLevel>=5 ? 1.1 : 1), gear:d.gearFx,
     // オートは人が狙って撃つくらいの間隔（DECISIONS 717。仮）。手動の引き撃ちが主力。
     basic, power:first.power, reach:basic==='slash'?135:basic==='orb'?520:basic==='bullet'?640:600,
     interval:(first.w.warhead.turret?2.6:basic==='slash' ? 1.9:basic==='orb' ? 2.6:basic==='bullet' ? 2.0:2.3)*d.delayMult,

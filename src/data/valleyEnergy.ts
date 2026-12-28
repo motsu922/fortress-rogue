@@ -1,4 +1,5 @@
 import type { ValleyMove } from './valleyKit';
+import { SKILL_STEP } from './skillLevels';
 
 /** 見下ろし戦闘の、3人で共有するエネルギー（DECISIONS 721、数値はすべて仮）。時間でたまり、技のコストに払う。 */
 export const ENERGY = {
@@ -7,7 +8,7 @@ export const ENERGY = {
   sec: .6,
   /** 待ち時間で使うより技の回数が減る分、1回の威力と回復を上げる */
   power: 1.5,
-  /** 習熟「開幕から使える」技の英雄1人につき、始まりのエネルギーに足す量 */
+  /** Lv5の開幕特典1枠につき追加する量 */
   opening: 2,
   /** 星の紋章で、エネルギーのたまる速さに掛ける倍率 */
   star: 1.25,
@@ -143,7 +144,7 @@ export const QUIRKS: Record<string, string> = {
   olga: '「師の教え」を受けた仲間は、次の技のコスト−1',
   glen: '火竜の姿でいる間、3秒ごとにエネルギー＋1',
   marionetta: '味方の使い魔1体につき、「千の糸の号令」のコスト−1（3体まで）',
-  dragonblood: '受けたダメージの8割が逆鱗にたまり、2コストの「逆鱗解放」が大技に育つ',
+  dragonblood: 'ダメージを受けて逆鱗をためるほど「逆鱗解放」が強くなる',
   abyss_knight: '自分の影の兵1体につき、「深淵の号令」のコスト−1',
   seraph_knight: 'HPが3割以下の仲間がいる間、「天翼の救援」のコストは2',
   baldo: '自分のHPが半分以下の間、「門の大盾」のコスト−2',
@@ -157,7 +158,7 @@ export const QUIRKS: Record<string, string> = {
   firework_maker: '1回の技で4体以上を巻き込むと、エネルギー＋2',
   cat_blades: '弓や魔法で遠くから攻撃する敵を倒すと、エネルギー＋1',
   shino: '「煙幕・影渡り」の後4秒以内の「紅月一閃」で敵を倒すと、エネルギー＋2',
-  life_mage: '「燃え上がる命」はコスト0。自分のHPを1割燃やして、エネルギー＋2',
+  life_mage: '「燃え上がる命」はコスト0。自分のHPを燃やして、エネルギー＋2',
   zakar: '自分の冥府の兵が消えると、エネルギー＋1',
   powder_alchemist: '「爆薬樽」が仲間の爆発で起爆すると、エネルギー＋2',
   magnet_tinker: '「大磁石」が3体以上を引き寄せると、エネルギー＋2',
@@ -218,12 +219,24 @@ export const QUIRK = {
   lunch: 3, toss: { power: 6, stun: 1, radius: 115 },
 } as const;
 
-/** 技のコストと、その分の威力の倍率・手数。威力はコストに比例させ、費用対効果を揃える。 */
+/** 投げる本人の通常攻撃力に赤星倍率が入っているため、投げ技は技Lvの伸びだけを足す。 */
+export function tossPower(basic:number, m:ValleyMove, paid:number) {
+  return basic*QUIRK.toss.power*paid*(1+SKILL_STEP*(m.level-1))*(m.w.tossBoost?1.25:1);
+}
+
+/** 直進弾は改造時に威力が乗る。その他の攻撃にも同じ割合で薬の成長を反映する。 */
+export function modPower(split:boolean, bonus:number) {
+  return (split ? QUIRK.mod.split : QUIRK.mod.aim)*(1+bonus)/1.25;
+}
+
+/** 技のコスト・威力・手数。割引で威力が落ちないよう、元のコストを使う。 */
 export function energyOf(hero: string, m: ValleyMove) {
   const key = hero + ':' + m.w.id, set = SKILLS[key], r = RHYTHMS[rhythmOf(hero)];
   const base = Math.min(8, Math.max(2, m.reuse / 1.8)), free = !scales(m);
   const cost = set?.cost ?? (free ? COST[key] ?? Math.round(base) : Math.min(9, Math.max(2, Math.round(base * r.cost))));
   const play = set ? ROLES[set.role] : r;
-  return { cost, power: free ? ENERGY.power : ENERGY.power * (set ? 1 : r.gain) * cost / base * (TUNE[key] ?? 1),
+  const off = (m.w.energyOff ?? 0) + (m.w.mastery?.effect === 'discount' ? 1 : 0);
+  const power = free ? ENERGY.power : ENERGY.power * (set ? 1 : r.gain) * cost / base * (TUNE[key] ?? 1);
+  return { cost: cost ? Math.max(1, cost - off) : 0, power: power * (m.w.mastery?.power ?? 1),
     name: play.name, info: play.info, hits: play.hits };
 }

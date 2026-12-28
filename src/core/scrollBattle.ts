@@ -154,7 +154,7 @@ export interface ScrollEvent extends Point {
   /** 倒れた英雄と原因（kind 'down'） */
   down?: { hero: number; by: Downed };
 }
-interface Impact extends Point { delay: number; owner: number; power: number; radius: number; orb?: DrawnAttack; flight?: Flight }
+interface Impact extends Point { delay: number; owner: number; power: number; radius: number; orb?: DrawnAttack; flight?: Flight; tracking?: { target:Enemy; x:number; depth:number } }
 export const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const body = (x: number, z: number, hp: number, face: number): Body => ({
   x, z, depth: 0, hp, maxHp: hp, face, walking: false, hit: 0, swing: 0, casting: false, cooldown: .2, dead: 0,
@@ -208,6 +208,14 @@ export class ScrollBattle {
   skillAuto = true;
   /** 3人で共有するエネルギー。undefined なら技ごとの待ち時間で使う従来の決まり */
   energy?: number;
+  /** 開幕の上限超過分。技の成立後だけ空きへ移す（取り消しでは使わない）。 */
+  openingStock = 0;
+  refillOpening() {
+    if(this.energy===undefined || !this.openingStock) return;
+    const n=Math.min(this.openingStock,ENERGY.max-this.energy);
+    this.openingStock-=n;
+    this.energy+=n;
+  }
   private orderTurn = 0;
   private mendWait = 0;
   /** 直進・近接の一撃がどちら側から来たか。盾持ちの正面判定に使う */
@@ -471,8 +479,10 @@ export class ScrollBattle {
         if (this.stage?.rivals) this.rival?.input({ kind:'energy' });
         for (const h of this.heroes) {
           h.skill = 0; h.wait.fill(0);
-          if (h.def.kit?.moves.some((m, i) => i && m.w.mastery?.effect === 'opening')) this.energy = Math.min(ENERGY.max, this.energy + ENERGY.opening);
+          for (const m of h.def.kit?.moves.slice(1) ?? []) if (m.w.mastery?.effect === 'opening') this.energy += ENERGY.opening;
         }
+        this.openingStock = Math.max(0, this.energy - ENERGY.max);
+        this.energy = Math.min(ENERGY.max, this.energy);
         break;
       case 'skillAuto': this.skillAuto = action.on; break;
       case 'order': {
@@ -555,7 +565,7 @@ export class ScrollBattle {
     if (!h || !alive(h) || !this.valley || h.dash > 0 || !(n > 1e-3)) return;
     h.pending = undefined;
     if (this.holding === h.index) this.holding = -1;
-    h.dash = SWIPE_COOLDOWN; h.dashTime = DASH.duration; h.evade = DASH.invuln;
+    h.dash = SWIPE_COOLDOWN * (h.def.id==='shino' ? unit(h)?.hookCostMult ?? 1 : 1); h.dashTime = DASH.duration; h.evade = DASH.invuln;
     h.dashX = x / n; h.dashDepth = depth / n;
     if (Math.abs(h.dashX) > .2) h.face = Math.sign(h.dashX);
     this.emit('evade', h, h.face);
@@ -659,12 +669,12 @@ export class ScrollBattle {
     if (parts.length === 1) { this.deal(e, h, amount, o); return; }
     const before = h.damage, left = Math.max(0, Math.min(e.hp, amount) - parts[0]);
     // 会心の星は、重い最後の1発だけに出す
+    this.deal(e, h, parts[0], { ...o, bright:false }, amount);
     parts.slice(1).forEach((n, i) => this.powers.after(MULTI.gap * (i + 1), () => {
       if (!alive(e) || this.state !== 'play' || this.choosing) return;
       this.emit('spark', { x:e.x, depth:e.depth, z:middle(e) }, 60);
       this.deal(e, h, n, { ...o, bright:o.bright && i === parts.length - 2, tie:undefined, bloom:true });
     }));
-    this.deal(e, h, parts[0], { ...o, bright:false }, amount);
     // 吸収など、与えたダメージから決まる効果は、これから入る分も先に数える。対戦は相手の守りを通った割合で見積もる
     this.booked += this.rival ? (h.damage - before) / parts[0] * (amount - parts[0]) : left;
   }
@@ -782,13 +792,19 @@ export class ScrollBattle {
   }
 
   /** ground：地面での爆発。空を飛ぶ敵には届かない（DECISIONS 717） */
-  area(at: Point, radius: number, h: Hero, power: number, strong: boolean, move?:ValleyMove, ground = false) {
+  area(at: Point, radius: number, h: Hero, power: number, strong: boolean, move?:ValleyMove, ground = false, after?:(e:Enemy)=>void) {
+    const inside = (e:Enemy) => alive(e) && (e.awake || this.valley) && (!ground || e.air<=40)
+      && Math.hypot(e.x-at.x,ground ? 0 : middle(e)-at.z,gap(at,e)) < radius+e.stats.radius;
+    const crowd=move?.w.airstrike && unit(h)?.crowdBlast;
+    if(crowd) {
+      const n=this.enemies.filter(inside).length;
+      if(n>=2) power*=crowd[Math.min(2,n-2)];
+    }
     for (const e of this.enemies) {
-      if (!alive(e) || (!e.awake && !this.valley) || (ground && e.air > 40)) continue;
-      const height = ground ? 0 : middle(e) - at.z;
-      if (Math.hypot(e.x - at.x, height, gap(at, e)) < radius + e.stats.radius) {
+      if (inside(e)) {
         this.wake(e);
         this.strike(e, h, power, strong, undefined, move);
+        if(e.hp>0) after?.(e);
       }
     }
   }
@@ -970,20 +986,22 @@ export class ScrollBattle {
   /** オートの一撃。山なりは敵の動きを先読みし、少しだけぶれる（人が狙うくらいの精度）。 */
   private autoShot(h: Hero, target: Enemy) {
     const kind = h.def.basic;
+    // 旧引き撃ちでは手動と同じ最小射程を保つ。共有エネルギー戦では足元も狙う。
+    const closeAim = this.energy!==undefined;
     const lift = liftAt(this.terrain, h);
     let aimAt: Point = { x: target.x, depth: target.depth, z: 0 };
     let flat = distance(aimAt, h);
     if (isArc(kind)) {
       // 2回の先読みで着弾時刻の位置へ。
       for (let i = 0; i < 2; i++) {
-        const plan = planBasic(h, Math.atan2((aimAt.depth ?? 0)-h.depth, aimAt.x-h.x), powerFor(h, flat), this.travel, this.edge, this.terrain);
+        const plan = planBasic(h, Math.atan2((aimAt.depth ?? 0)-h.depth, aimAt.x-h.x), powerFor(h, flat), this.travel, this.edge, this.terrain, closeAim ? flat : undefined);
         aimAt = { x: target.x + target.vx*plan.duration, depth: target.depth + target.vd*plan.duration, z: 0 };
         flat = flatRange(kind,distance(aimAt,h),lift-liftAt(this.terrain,aimAt)+h.z+37);
       }
     }
     const angle = Math.atan2((aimAt.depth ?? 0)-h.depth, aimAt.x-h.x) + this.random.range(-.05,.05);
     const power = powerFor(h, flat) * this.random.range(.94,1.06);
-    const plan = planBasic(h, angle, power, this.travel, this.edge, this.terrain);
+    const plan = planBasic(h, angle, power, this.travel, this.edge, this.terrain, closeAim ? flat : undefined);
     plan.auto = true;
     plan.damage = h.def.power * PACE.autoDamage;
     this.attack(h, target, plan);
@@ -1704,7 +1722,18 @@ export class ScrollBattle {
     for (let i = this.impacts.length - 1; i >= 0; i--) {
       const s = this.impacts[i];
       s.delay -= DT;
-      if(s.orb && s.flight) this.links.advanceOrb(s.flight,s.orb,s.delay);
+      if(s.orb && s.flight) {
+        const track=s.tracking;
+        if(track && track.target.hp>0 && track.target.awake) {
+          // 初期の着弾点を中心に補正量を制限。移動跡が長くても射程外まで飛ばない。
+          const dx=track.target.x-track.x, dd=track.target.depth-track.depth;
+          const k=Math.min(1,s.flight.homing/Math.max(.001,Math.hypot(dx,dd)));
+          s.orb.to.x=s.x=track.x+dx*k;
+          s.orb.to.depth=s.depth=track.depth+dd*k;
+          s.orb.to.z=liftAt(this.terrain,s.orb.to);
+        }
+        this.links.advanceOrb(s.flight,s.orb,s.delay);
+      }
       if (s.delay > 0) continue;
       this.impacts.splice(i, 1);
       if(s.orb) s.z=0; // 着弾後は地表からの相対座標

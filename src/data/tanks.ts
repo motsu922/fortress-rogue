@@ -1,3 +1,4 @@
+import { skillText } from './skillText';
 import { heroTypeOf } from './heroTypes';
 import type { WeaponId } from './weapons';
 import { HEAD_FIT } from './heads';
@@ -1083,7 +1084,7 @@ const LIMITED: TankDef[] = [
     preyHunt: { mult: 0.8 },
     firepower: 1.1, weapons: ['normal', 'shadow_step', 'root_arrow'], weaponNames: { normal: '影矢', shadow_step: '影渡りの矢', root_arrow: '影縫いの矢' } }),
   limited('storm', { id: 'storm_dragoon', rarity: 'SSR', name: 'ジーク', epithet: '蒼雷の竜騎士', nameEn: 'SIEG', role: '投げ槍・雷',
-    description: '雷竜と心を通わせた若き竜騎士。真っ直ぐで負けず嫌い。雷をまとった槍を投げ、高く跳んで着地の衝撃で敵を打つ。',
+    description: '雷竜と心を通わせた若き竜騎士。真っ直ぐで負けず嫌い。雷をまとった槍を投げ、身をかわした先で衝撃波を放つ。',
     maxHp: 1500, firepower: 1.10, initiative: 11, weapons: ['normal', 'storm_cloud', 'thunder_spear'], jumpMult: 1.5, landShock: { radius: 44, damage: 80 },
     trait: { name: '竜騎の跳躍', text: 'ボス以外は頭に当てると一撃必殺・跳ぶ高さ1.5倍・跳んで着地すると周りの敵に衝撃ダメージ' },
     weaponNames: { normal: '投げ槍', storm_cloud: '蒼雷の雲', thunder_spear: '雷槍' } }),
@@ -1179,7 +1180,7 @@ const LIMITED: TankDef[] = [
     trait: { name: '錬成の印', text: '弱点の印が仲間の2回の攻撃まで効く・×1.3・強化薬で仲間の手番が早まる' },
     weaponNames: { normal: '金の薬瓶', gold_shield: '黄金の盾', gold_flask: '黄金錬成' } }),
   limited('phantom_mirage', { id: 'quick_gunner', statSkill: { weapon: 'triple_shot', kind: 'speed', mult: 1.5 }, rarity: 'SR', name: 'リリィ', epithet: '早撃ちの少女', nameEn: 'LILY', role: '連射',
-    description: '酒場で育った早撃ち娘。抜くのも撃つのも誰より速い。1回の手番に2回撃ち、手数で押し切る。',
+    description: '酒場で育った早撃ち娘。抜くのも撃つのも誰より速い。2発続けて撃ち、手数で押し切る。',
     maxHp: 1000, firepower: 0.62, weapons: ['bullet', 'triple_shot', 'flash_bomb'], doubleShot: true,
     trait: { name: '二度撃ち', text: '弾を撃つと、同じ手番のうちにもう1発撃つ（2発目は必ず撃つ・あいだに歩ける）・1発ずつは軽い' },
     weaponNames: { bullet: '早撃ち', triple_shot: '連射', flash_bomb: '目くらまし' } }),
@@ -1215,13 +1216,13 @@ const LIMITED: TankDef[] = [
     trait: { name: '千の糸', text: '通常攻撃と操り糸のたびにからくり騎士が1体増え、5体まで並ぶ（覚醒すると6体）・戦いの始めから1体前に立つ・操り糸で当てた敵へ、騎士全員が追撃する・千の糸の号令で、誰が置いたものでも味方全員の使い魔の攻撃が上がる' } }),
   // ── 組み合わせで活きる新しい4人（DECISIONS 480。数値は仮・絵は仮：職業の基本の絵） ──
   limited('vulcan', { id: 'life_mage', rarity: 'SSR', name: 'イグニス', epithet: '命燃やしの魔導士', nameEn: 'IGNIS', role: '2回行動・火力',
-    description: '自分の命を炎に変えて戦う魔導士。手番が来ると2回続けて動けるが、そのたびに命の炎が身を焦がす。旗持ちの隊長と組めば、焦がさずにもう1回。',
+    description: '自分の命を炎に変えて戦う魔導士。命の炎で自分の身を焦がし、立て続けに攻撃する。',
     maxHp: 1270, initiative: 26, firepower: 0.8, weapons: ['flame_bolt', 'life_flame', 'rekindle'], signature: 'life_flame', twinTurn: { self: 0.05 },
     barrelStyle: 'firebow', projectile: 'orb',
     palette: { dark: '#3a0a06', mid: '#7a1a10', light: '#c03a1a', hi: '#ffb070', accent: '#ff5a2a', neon: 0xff5a2a },
     trait: { name: '命の灯火', text: '手番が来ると2回続けて動ける（移動＋わざ ×2）・そのたびに最大HPの5%を失う（HPは1より下にならない）・隊長の旗でもらう「もう1回」はHPを失わない' } }),
   limited('vulcan_titan', { id: 'magnet_tinker', rarity: 'SR', name: 'マグナ', epithet: '磁石使い', nameEn: 'MAGNA', role: '引き寄せ・まとめ',
-    description: '歯車じかけの磁石を操るからくり技師の少女。置いた磁石は、次の手番まで敵を引き寄せ続ける。集めた敵を花火で吹き飛ばすのが夢。',
+    description: '歯車じかけの磁石を操るからくり技師の少女。置いた磁石で敵を引き寄せる。集めた敵を花火で吹き飛ばすのが夢。',
     maxHp: 1350, firepower: 1.25, weapons: ['magnet_shot', 'big_magnet', 'magnet_crush'], signature: 'big_magnet',
     barrelStyle: 'flask', projectile: 'potion',
     palette: { dark: '#1a1030', mid: '#3a2a6a', light: '#d04060', hi: '#ffd0e0', accent: '#5080ff', neon: 0xff5070 },
@@ -1829,7 +1830,7 @@ TANKS.vulcan_titan = {
   ...TANKS.vulcan_titan,
   firepower: 1.6,
   role: '支援・弾の改造',
-  description: '発明好きの錬金術師。改造薬を仲間に浴びせると、その仲間の次の一発が作り変わる。分裂の改造薬なら弾が3つに分かれ、追尾の改造薬なら敵へ曲がって飛ぶ。仲間の攻撃の「性質」を変える支援役。',
+  description: '発明好きの錬金術師。改造薬を仲間に渡し、次の攻撃技を強化する。まっすぐ飛ぶ弾は分裂したり、敵を追いかけたりする。仲間の攻撃の「性質」を変える支援役。',
   weapons: ['normal', 'mod_scatter', 'mod_homing'],
   trait: { name: '弾の改造', text: '改造薬を浴びた仲間（自分以外）は、次に撃つ弾が作り変わる・分裂の改造薬は弾が3つに分かれる・追尾の改造薬は弾が敵へ曲がる・どちらも威力 ×1.25' },
   markOnHit: undefined,
@@ -1901,7 +1902,7 @@ export function weaponLabel(def: TankDef, id: WeaponId, fallback: string): strin
 
 /** 共通のわざでも足元の場など英雄固有の使い方を案内する。 */
 export function weaponDescription(def: TankDef, weapon: { id: WeaponId; description: string }): string {
-  return def.weaponDescriptions?.[weapon.id] ?? weapon.description;
+  return skillText(def.id, weapon.id) ?? def.weaponDescriptions?.[weapon.id] ?? weapon.description;
 }
 
 /** 竜狩り（DECISIONS 479）の「大物」：ボスと、体の大きな魔物（当たり判定の面積がこの値以上。拡大後の画素） */
