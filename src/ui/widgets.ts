@@ -45,7 +45,7 @@ export function textJP(scene: Phaser.Scene, x: number, y: number, s: string, siz
   const style = ww?.width && !ww.callback ? { ...opts, wordWrap: { width: ww.width, callback: (t: string, o: Phaser.GameObjects.Text) => wrapJP(t, ww.width!, (x) => o.context.measureText(x).width) } } : opts;
   // 縮小される操作盤の小さな文字だけ端末のゴシック体を使う。キャラやアイコンは従来のドット表示。
   const tall = scene.scale.height >= scene.scale.width;
-  const compact = (tall || scene.scene.key === 'Select' || scene.scene.key === 'Hud') && size <= 24;
+  const compact = tall?size<=30:(scene.scene.key === 'Select' || scene.scene.key === 'Hud') && size<=24;
   const t = scene.add.text(x, y, s, {
     fontFamily: compact ? '"Hiragino Sans", "Meiryo", sans-serif' : FONT_JP,
     fontStyle: compact ? 'bold' : 'normal',
@@ -194,7 +194,9 @@ export class NeonButton extends Phaser.GameObjects.Container {
       this.plateImg = img;
       this.add(img);
     }
-    const size = opts.size ?? 20;
+    const nominal=opts.size??20;
+    const tall=scene.scale.height>=scene.scale.width;
+    const size=tall && !opts.bare ? Math.max(nominal,Math.min(27,Math.floor(opts.h*(opts.sub ? .38 : .49)),Math.ceil(nominal*1.22))) : nominal;
     const mk = opts.font === 'px' ? textPX : textJP;
     const icon = opts.icon && scene.textures.exists(opts.icon) ? opts.icon : undefined;
     if (icon && opts.bare) {
@@ -234,6 +236,13 @@ export class NeonButton extends Phaser.GameObjects.Container {
       if (opts.sub) {
         this.sub = textJP(scene, 0, Math.min(opts.h * 0.27, 26), opts.sub, opts.subSize ?? (opts.h >= 90 ? 16 : 13), COLORS.dim).setOrigin(0.5);
         this.add(this.sub);
+      }
+    }
+    if(tall && !icon) {
+      for(const t of [this.label,this.sub]){
+        if(!t) continue;
+        const room=opts.w-(opts.bare?4:20);
+        if(t.width>room && room>0) t.setScale(room/t.width);
       }
     }
     if (opts.bare && !this.iconImg) {
@@ -321,6 +330,9 @@ export class NeonButton extends Phaser.GameObjects.Container {
 
   setLabel(s: string) {
     this.label.setText(s);
+    if(this.scene.scale.height>=this.scene.scale.width && !this.opts.icon && !this.opts.bare) {
+      this.label.setScale(Math.min(1,(this.opts.w-20)/Math.max(1,this.label.width)));
+    }
     return this;
   }
 
@@ -547,9 +559,10 @@ export function headerBar(scene: Phaser.Scene, title: string, sub = '') {
   const t = textJP(scene, 42, 28, title, 29, 0xffe39b, { stroke: '#1a0e16', strokeThickness: 4 }).setOrigin(0, 0.5);
   bar.add(t);
   if (sub) {
-    const sx = 78 + t.width;
+    const tall=scene.scale.height>=scene.scale.width;
+    const sx = tall?318:78+t.width;
     g.lineStyle(1, GOLD, 0.7).lineBetween(sx - 17, 16, sx - 17, 40);
-    const desc = textJP(scene, sx, 30, sub, 18, COLORS.text).setOrigin(0, 0.5);
+    const desc = textJP(scene, sx, 30, sub, tall?19:18, COLORS.text).setOrigin(0, 0.5);
     if (desc.width > 674 - sx) desc.setScale(Math.max(0.1, (674 - sx) / desc.width));
     bar.add(desc);
   }
@@ -614,7 +627,7 @@ export function openModal(scene: Phaser.Scene, title: string, opts: { w?: number
     opts.onClose?.();
   };
   if (opts.closable !== false) {
-    const btn = new NeonButton(scene, tall?888:x + w - 78, tall?-211:y + 44, { w: tall?140:120, h: tall?66:54, label: '閉じる', size: tall?23:20, accent: COLORS.magenta, onPress: close }).setName('modal-close');
+    const btn = new NeonButton(scene, tall?880:x + w - 78, tall?-211:y + 44, { w: tall?158:120, h: tall?80:54, label: '閉じる', size: tall?26:20, accent: COLORS.magenta, onPress: close }).setName('modal-close');
     inner.add(btn);
   }
   if (!opts.instant) {

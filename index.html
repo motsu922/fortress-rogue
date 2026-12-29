@@ -21,6 +21,11 @@
         html { --top: env(safe-area-inset-top,0px); --bottom: env(safe-area-inset-bottom,0px) }
         #game { background: radial-gradient(ellipse at top, #28304a 0%, #171528 68%, #100e1c) }
         #game canvas { image-rendering: auto !important }
+        .portrait-track {
+          position: absolute; z-index: 2; right: 2px; width: 4px;
+          background: #070a1377; border-radius: 4px; pointer-events: none;
+        }
+        .portrait-track > div { background: #ffd88c; border-radius: inherit; }
         #menu-notice {
           position: fixed; z-index: 10; pointer-events: none;
           left: 50%; top: 50%; transform: translate(-50%,-50%); box-sizing: border-box;

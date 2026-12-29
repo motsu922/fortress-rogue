@@ -1,4 +1,4 @@
-import { portraitBackdrop, portraitPage, band, rosterPage, grid, row } from './portraitLayout';
+import { portraitBackdrop, portraitPage, band, rosterPage, grid, row, top, portraitOffset, revealPortraitDetail } from './portraitLayout';
 import { passiveOf } from '../data/passives';
 import { modeOpen } from '../meta/modeUnlock';
 import { gearPreview, STAT_NAMES } from './gearPreview';
@@ -118,6 +118,8 @@ export interface SelectEntry {
  * スマホで読めるよう、画面には大きな枠とキャラのカードだけを置き、
  * 性能・スキル・装備・戦闘の設定はタップで開く画面（モーダル）に大きな文字で出す。
  */
+const heroTabs=()=>top(row([55,32,438,97],[901,32,1100,97]));
+
 export class SelectScene extends Phaser.Scene {
   private slot = 0;
   private slots!: Phaser.GameObjects.Container;
@@ -184,7 +186,7 @@ export class SelectScene extends Phaser.Scene {
     else headerBar(
       this,
       '編成',
-      this.scale.height>=this.scale.width ? '上の枠へドラッグで交代・上下に払って並べ替え' : '上の枠へドラッグで交代・左右に払って並べ替え',
+      this.scale.height>=this.scale.width ? '長押しして上の枠へ移動・上下で交代' : '上の枠へドラッグで交代・左右に払って並べ替え',
     );
     menuDock(this, { returnData: () => this.returnData() });
     this.drawWallet();
@@ -834,7 +836,7 @@ export class SelectScene extends Phaser.Scene {
     c.removeAll(true);
     const cur = save.team[this.slot].unit;
     const list = this.pages[this.page];
-    portraitPage(this,rosterPage(list.length,this.editOnly));
+    portraitPage(this,rosterPage(list.length,this.editOnly,this.pages.length>1));
     list.forEach((u, i) => {
       const id = u.tank;
       const def = TANKS[id];
@@ -911,8 +913,11 @@ export class SelectScene extends Phaser.Scene {
   /** タップで開く画面（共通のモーダル）。同じ画面を描き直すときは演出なし */
   private openModal(title: string) {
     const again = !!this.modal;
+    const keep=this.modal?.root.getData('page-title')===title ? portraitOffset(this) : 0;
     this.closeModal();
     this.modal = openModal(this, title, { instant: again, onClose: () => (this.modal = null) });
+    this.modal.root.setData('page-title',title);
+    portraitOffset(this,keep);
     return this.modal;
   }
 
@@ -974,16 +979,17 @@ export class SelectScene extends Phaser.Scene {
 
   /** 強化・装備・詳細で位置と色をそろえ、開いている本人のまま切り替える。 */
   private heroNav(c: Phaser.GameObjects.Container, uid: string, active: 'grow' | 'gear' | 'info' | 'detail') {
+    const h=this.scale.height>=this.scale.width?60:50;
     const grow = new NeonButton(this, 152, 66, {
-      w: 177, h: 50, hitHeight: 64, label: 'キャラ強化', size: 20, icon: menuIconKey('forge'),
+      w: 177, h, hitHeight: 64, label: 'キャラ強化', size: 20, icon: menuIconKey('forge'),
       accent: COLORS.green, fill: 0x19392d, onPress: () => active !== 'grow' && this.openHero(uid, 'grow'),
     }).setName('hero-tab-grow').setSelected(active === 'grow');
     const gear = new NeonButton(this, 340, 66, {
-      w: 177, h: 50, hitHeight: 64, label: '装備変更', size: 20, icon: menuIconKey('shield'),
+      w: 177, h, hitHeight: 64, label: '装備変更', size: 20, icon: menuIconKey('shield'),
       accent: COLORS.cyan, fill: 0x11344a, onPress: () => active !== 'gear' && this.gearForHero(uid),
     }).setName('hero-tab-gear').setSelected(active === 'gear');
     const info = new NeonButton(this, 1004, 66, {
-      w: 172, h: 50, hitHeight: 64, label: 'キャラ詳細', size: 20, accent: COLORS.dim,
+      w: 172, h, hitHeight: 64, label: 'キャラ詳細', size: 20, accent: COLORS.dim,
       onPress: () => active !== 'info' && this.openHero(uid, 'info'),
     }).setName('hero-tab-info').setSelected(active === 'info');
     c.add([grow, gear, info]);
@@ -1006,7 +1012,7 @@ export class SelectScene extends Phaser.Scene {
     const tank = TANKS[id];
     const col = RARITY_COLOR[tank.rarity];
     const { c, x, y } = this.openModal(`${tank.name}の${tab === 'grow' ? '強化' : '詳細'}`);
-    portraitPage(this,[row([55,32,438,99],[901,32,1100,99]),band(106,682,53,425,.56),band(106,682,425,1225)],this.modal!.root);
+    portraitPage(this,[heroTabs(),band(106,682,53,425,.74),band(106,682,425,1225)],this.modal!.root);
     // 一覧を開いた時に選んでいた交代先と、この英雄が今いる枠は別。
     const owner = inTeam(save, uid);
     const equipped = owner >= 0 ? save.team[owner] : undefined;
@@ -1093,7 +1099,8 @@ export class SelectScene extends Phaser.Scene {
     const uid = u.uid;
     const tank = TANKS[u.tank];
     const rx = x + 400;
-    const W = 760;
+    const tall = this.scale.height>=this.scale.width;
+    const W = tall?480:760;
     const card = (cy: number, h: number) => {
       const g = this.add.graphics();
       drawCard(g, rx, cy, W, h, 'plain');
@@ -1109,13 +1116,13 @@ export class SelectScene extends Phaser.Scene {
     const cur = xpForLevel(lv);
     const next = xpForLevel(Math.min(cap, lv + 1));
     const bar = this.add.graphics();
-    drawBar(bar, rx + 230, y + 142, 230, 14, lv >= cap ? 1 : (u.xp - cur) / Math.max(1, next - cur), COLORS.green);
+    drawBar(bar, rx + (tall?20:230), y + (tall?176:142), tall?212:230, 14, lv >= cap ? 1 : (u.xp - cur) / Math.max(1, next - cur), COLORS.green);
     c.add(bar);
-    c.add(textJP(this, rx + 230, y + 110, lv >= cap ? '上限（覚醒で上がる）' : `あと ${next - u.xp} で Lv${lv + 1}`, 18, COLORS.dim));
+    c.add(textJP(this, rx + (tall?106:230), y + (tall?92:110), lv >= cap ? '上限（覚醒で上がる）' : `あと ${next - u.xp} で Lv${lv + 1}`, 18, COLORS.dim));
     const bookN = BOOKS.reduce((a, b) => a + materialCount(save, b), 0);
-    const tr = new NeonButton(this, rx + W - 140, y + 140, {
-      w: 250,
-      h: 72,
+    const tr = new NeonButton(this, rx + W - (tall?123:140), y + 140, {
+      w: tall?214:250,
+      h: tall?82:72,
       label: 'レベル上げ',
       icon: menuIconKey('forge'),
       sub: xpToCap(u) > 0 ? `経験の書 ${bookN}冊` : '最大レベル',
@@ -1130,17 +1137,18 @@ export class SelectScene extends Phaser.Scene {
     const sy0 = y + 208;
     const rows = tank.weapons.length;
     const passive = passiveOf(tank, u.skills.passive);
-    const step = passive ? 66 : 72;
-    const height = 66 + rows * step + (passive ? 56 : 0);
+    const step = tall?116:passive?66:72;
+    const first=tall?81:58;
+    const height = first+8 + rows * step + (passive ? tall?96:56 : 0);
     card(sy0, height);
     c.add(textJP(this, rx + 20, sy0 + 12, 'スキル', 20, COLORS.dim));
     c.add(textJP(this, rx + 96, sy0 + 8, `ポイント 残り ${left}`, 24, left > 0 ? COLORS.yellow : COLORS.text).setName('hero-sp'));
-    c.add(textJP(this, rx + W - 20, sy0 + 14, '名前を押すと説明', 17, COLORS.dim).setOrigin(1, 0));
+    c.add(textJP(this, tall?rx+20:rx+W-20, sy0+(tall?44:14), '名前を押すと説明', 17, COLORS.dim).setOrigin(tall?0:1,0));
     if (skillPointsSpent(u) > 0) {
       c.add(
-        new NeonButton(this, rx + 410, sy0 + 26, {
-          w: 130,
-          h: 42,
+        new NeonButton(this, rx + (tall?388:410), sy0 + (tall?41:26), {
+          w: tall?146:130,
+          h: tall?59:42,
           label: '振り直し',
           size: 18,
           accent: COLORS.dim,
@@ -1154,41 +1162,49 @@ export class SelectScene extends Phaser.Scene {
     }
     skillPreviews(u, base).forEach((row, k) => {
       const { wid, sig, lv: sl } = row;
-      const ry = sy0 + 58 + k * step;
+      const ry = sy0 + first + k * step;
+      const center=ry+(tall?54:32);
       const bg = this.add.graphics();
-      drawCard(bg, rx + 12, ry, W - 24, 64, sig ? 'SSR' : 'plain');
+      drawCard(bg, rx + 12, ry, W - 24, tall?106:64, sig ? 'SSR' : 'plain');
       c.add(bg);
-      const name = textJP(this, rx + 28, ry + 19, row.name, 24, sig ? COLORS.yellow : COLORS.text).setOrigin(0, 0.5);
-      if (name.width > 400) name.setScale(400 / name.width);
+      const name = textJP(this, rx + 28, ry + (tall?23:19), row.name, 24, sig ? COLORS.yellow : COLORS.text).setOrigin(0, 0.5);
+      const room=tall?270:400;
+      if (name.width > room) name.setScale(room/name.width);
       c.add(name);
       const maxed = sl >= PROGRESSION.skillMax;
 
-      const emblem = this.add.star(rx + 43, ry + 44, 5, 7, 14, maxed ? COLORS.yellow : 0x49385a)
+      const emblem = this.add.star(rx + 43, ry + (tall?83:44), 5, 7, 14, maxed ? COLORS.yellow : 0x49385a)
         .setStrokeStyle(2, maxed ? 0xfff1b2 : 0xb19973);
       c.add(emblem);
-      const note = textJP(this, rx + 65, ry + 47, `${maxed ? '発動中' : 'Lv5で解放'}　${row.perk}`, 17, maxed ? COLORS.yellow : COLORS.dim).setOrigin(0, 0.5);
-      if (note.width > 370) note.setScale(370 / note.width, 1);
+      const note = textJP(this, rx + 65, ry + (tall?83:47), `${maxed ? '発動中' : 'Lv5で解放'}　${row.perk}`, 17, maxed ? COLORS.yellow : COLORS.dim).setOrigin(0, 0.5);
+      const noteRoom=tall?292:370;
+      if(note.width>noteRoom) note.setScale(noteRoom/note.width,1);
       if (!maxed) {
-        const diff = textJP(this, rx + 450, ry + 49, row.change, 16, COLORS.green).setOrigin(0,.5);
-        if (diff.width > 172) diff.setScale(172/diff.width,1);
+        const diff = textJP(this, rx + (tall?28:450), ry + (tall?54:49), row.change, tall?19:16, COLORS.green).setOrigin(0,.5);
+        const diffRoom=tall?326:172;
+        if(diff.width>diffRoom) diff.setScale(diffRoom/diff.width,1);
         c.add(diff);
       }
       c.add(note);
       // スキルLv：■を並べて一目で（数字も添える）
       const pipX = rx + 450;
-      const pg = this.add.graphics();
-      for (let i = 0; i < PROGRESSION.skillMax; i++) {
-        pg.fillStyle(maxed ? COLORS.yellow : i < sl ? COLORS.green : 0x3a3048, 1);
-        pg.fillRoundedRect(pipX + i * 22, ry + (maxed ? 22 : 12), 18, 18, 3);
+      if(!tall){
+        const pg = this.add.graphics();
+        for (let i = 0; i < PROGRESSION.skillMax; i++) {
+          pg.fillStyle(maxed ? COLORS.yellow : i < sl ? COLORS.green : 0x3a3048, 1);
+          pg.fillRoundedRect(pipX + i * 22, ry + (maxed ? 22 : 12), 18, 18, 3);
+        }
+        c.add(pg);
+        c.add(textJP(this, pipX + PROGRESSION.skillMax * 22 + 6, ry + (maxed ? 32 : 20), `Lv${sl}`, 22, sl > 1 ? COLORS.green : COLORS.dim).setOrigin(0, 0.5));
+      } else {
+        c.add(textJP(this,rx+354,ry+23,'Lv'+sl,21,maxed?COLORS.yellow:COLORS.dim).setOrigin(1,.5));
       }
-      c.add(pg);
-      c.add(textJP(this, pipX + PROGRESSION.skillMax * 22 + 6, ry + (maxed ? 32 : 20), `Lv${sl}`, 22, sl > 1 ? COLORS.green : COLORS.dim).setOrigin(0, 0.5));
-      const rz = this.add.zone(rx + 12 + (W - 140) / 2, ry + 32, W - 140, 64).setInteractive({ useHandCursor: true }).setName(`skill-info-${k}`);
+      const rz = this.add.zone(rx + 12 + (W - 140) / 2, center, W - 140, tall?104:64).setInteractive({ useHandCursor: true }).setName(`skill-info-${k}`);
       rz.on('pointerdown', () => this.openSkillDetail(u, row));
       c.add(rz);
-      const btn = new NeonButton(this, rx + W - 70, ry + 32, {
+      const btn = new NeonButton(this, rx + W - 70, center, {
         w: 96,
-        h: 56,
+        h: tall?78:56,
         label: '＋',
         commitOnUp: true,
         size: 30,
@@ -1204,29 +1220,30 @@ export class SelectScene extends Phaser.Scene {
       c.add(btn);
     });
     if (passive) {
-      const top = sy0 + 58 + rows * step;
-      const cy = top + 29;
+      const top = sy0 + first + rows * step;
+      const cy = top + (tall?46:29);
       const bg = this.add.graphics();
-      drawCard(bg, rx + 12, top, W - 24, 58, 'passive');
+      drawCard(bg, rx + 12, top, W - 24, tall?92:58, 'passive');
       c.add(bg);
       const accent = 0x91fff0;
       const next = passive.lv < PROGRESSION.skillMax ? passiveOf(tank, passive.lv + 1) : null;
-      const title = textJP(this, rx + 28, cy - 11, passive.title, 20, accent).setOrigin(0, .5);
-      if (title.width > 410) title.setScale(410 / title.width);
+      const title = textJP(this, rx + 28, cy - (tall?17:11), passive.title, 20, accent).setOrigin(0, .5);
+      const room=tall?238:410;
+      if(title.width>room) title.setScale(room/title.width);
       c.add(title);
-      c.add(textJP(this, rx + 450, cy - 11, next ? '次 Lv' + next.lv : '最大', 18, next ? 0xc0e3e4 : COLORS.yellow).setOrigin(0, .5));
+      c.add(textJP(this, rx + (tall?276:450), cy - (tall?17:11), next ? '次 Lv' + next.lv : '最大', 18, next ? 0xc0e3e4 : COLORS.yellow).setOrigin(0, .5));
       const change = passive.label + '　' + passive.value + (next ? ' → ' + next.value : '');
-      const preview = textJP(this, rx + 28, cy + 13, change, 17, next ? COLORS.green : COLORS.yellow)
+      const preview = textJP(this, rx + 28, cy + (tall?17:13), change, 17, next ? COLORS.green : COLORS.yellow)
         .setOrigin(0, .5).setName('passive-preview');
       if (preview.width > W - 160) preview.setScale((W - 160) / preview.width, 1);
       c.add(preview);
-      const info = this.add.zone(rx + 12 + (W - 140) / 2, cy, W - 140, 52).setInteractive().setName('skill-info-passive');
+      const info = this.add.zone(rx + 12 + (W - 140) / 2, cy, W - 140, tall?90:52).setInteractive().setName('skill-info-passive');
       info.on('pointerdown', () => openZoomText(this, passive.title,
         [passive.text, ...(next ? ['', next.title, next.text] : []),
           ...(next && next.lv < PROGRESSION.skillMax ? ['', 'Lv5で最大', passiveOf(tank, PROGRESSION.skillMax)!.text] : [])].join('\n')));
       c.add(info);
       const plus = new NeonButton(this, rx + W - 70, cy, {
-        w: 96, h: 50, label: '＋', size: 30, accent, fill: 0x16545d, commitOnUp: true,
+        w: 96, h: tall?74:50, label: '＋', size: 30, accent, fill: 0x16545d, commitOnUp: true,
         onPress: () => {
           if (!raiseSkill(u, 'passive')) return;
           persist();
@@ -1238,7 +1255,8 @@ export class SelectScene extends Phaser.Scene {
     }
     // ③ 覚醒（星が増える）
     const ay = sy0 + height + 12;
-    const ah = y + 640 - ay;
+    const ah = tall?130:y+640-ay;
+    if(tall) portraitPage(this,[heroTabs(),band(106,682,53,425,.73),band(y+79,ay+ah+5,rx-6,rx+W+6)],this.modal!.root);
     card(ay, ah);
     c.add(textJP(this, rx + 20, ay + 12, '覚醒', 20, COLORS.dim));
     const maxed = u.stars >= STAR_MAX;
@@ -1247,7 +1265,8 @@ export class SelectScene extends Phaser.Scene {
       const evo = evolutionPlan(tank).some((p) => p.red === u.stars + 1 - 6);
       const gain = ['HP・攻撃力アップ', 'スキルポイント+1', ...(evo ? ['わざが進化'] : [])].join('・');
       const gt = textJP(this, rx + 20, ay + 46, gain, 20, COLORS.green);
-      if (gt.width > W - 290) gt.setScale((W - 290) / gt.width);
+      const room=tall?254:W-290;
+      if(gt.width>room) gt.setScale(room/gt.width);
       c.add(gt);
       if (ah >= 100) {
         const have = soulCount(save, u.tank), need = fusionCost(u);
@@ -1256,9 +1275,9 @@ export class SelectScene extends Phaser.Scene {
         c.add(textJP(this, rx + 58, ay + 74, `${tank.name}の魂 ${have} / ${need}　${note}`, 18, have >= need ? COLORS.yellow : COLORS.cyan));
       }
     }
-    const fz = new NeonButton(this, rx + W - 140, ay + ah / 2, {
-      w: 250,
-      h: Math.min(72, ah - 16),
+    const fz = new NeonButton(this, rx + W - (tall?105:140), ay + (tall?41:ah/2), {
+      w: tall?176:250,
+      h: tall?64:Math.min(72,ah-16),
       label: maxed ? '覚醒は最大' : '覚醒',
       sub: maxed ? `魂 ${soulCount(save, u.tank)}個` : ah < 100 ? `魂 ${soulCount(save, u.tank)} / ${fusionCost(u)}` : undefined,
       subSize: 16,
@@ -1359,7 +1378,7 @@ export class SelectScene extends Phaser.Scene {
     const tank = TANKS[u.tank];
     const { c, x, y } = this.openModal(`${tank.name}の育成`);
     this.heroNav(c, uid, 'detail');
-    portraitPage(this,[row([55,32,438,97],[901,32,1100,97]),band(98,655,67,445,.6),band(98,655,445,1225)],this.modal!.root);
+    portraitPage(this,[heroTabs(),band(98,655,67,445,.6),band(98,655,445,1225)],this.modal!.root);
     const g = this.add.graphics();
     drawCard(g, x + 40, y + 70, 360, 520, tank.rarity, { pedestal: { x: x + 220, y: y + 400, w: 200 } });
     c.add(g);
@@ -1525,7 +1544,7 @@ export class SelectScene extends Phaser.Scene {
     const tank = TANKS[u.tank];
     const { c, x, y } = this.openModal(`${tank.name}の覚醒`);
     this.heroNav(c, uid, 'detail');
-    portraitPage(this,[row([55,32,438,97],[901,32,1100,97]),band(98,655,67,445,.6),band(98,655,445,1225)],this.modal!.root);
+    portraitPage(this,[heroTabs(),band(98,655,67,445,.6),band(98,655,445,1225)],this.modal!.root);
     const need = fusionCost(u);
     const have = soulCount(save, u.tank);
     const byStone = !canFuse(save, u) && canAwakenWithStone(save, u);
@@ -1654,7 +1673,6 @@ export class SelectScene extends Phaser.Scene {
     this.heroNav(c, uid, 'gear');
     const slot = save.team[this.slot];
     const order = new Map(PILOT_LIST.map((p, i) => [p.id, i]));
-    portraitPage(this,[row([55,32,438,97],[901,32,1100,97]),band(95,684,44,625),band(95,684,625,1235)],this.modal!.root);
     const has = (g: GearItem, k: GearKey) => GEAR_MAIN[g.id].key === k || g.opts.some((o) => o.k === k) || baseBonus(g)?.k === k;
     const partAll = save.gear.filter((g) => gearSlot(g) === part);
     // 絞り込みの候補：この部位の持ち物に付いている効果（主効果・オプション）
@@ -1678,6 +1696,8 @@ export class SelectScene extends Phaser.Scene {
     // 比べる相手：今この枠のこの部位に付けている装備
     const worn = gearById(save, slotEquip(slot, part));
     const pageItems = list.slice(this.gearPage * PER, (this.gearPage + 1) * PER);
+    portraitPage(this,[heroTabs(),band(97,153,54,458),...(pages>1?[band(97,153,458,624,.55)]:[]),
+      ...grid(x+25,y+123,182,150,3,pageItems.length,2),band(603,684,47,624),band(95,684,625,1235)],this.modal!.root);
     // 絞り込みやページ送りで別のページの品を誤って装備・売却しないようにする。
     if (!pageItems.some(g => g.uid === this.gearFocus)) {
       this.gearFocus = (pageItems.find(g => g.uid === worn?.uid) ?? pageItems[0])?.uid ?? null;
@@ -1851,10 +1871,11 @@ export class SelectScene extends Phaser.Scene {
       const zone = this.add.zone(cx + cw / 2, cy + ch / 2, cw, ch).setInteractive({ useHandCursor: true });
       bindCard(zone, g, () => {
         if (gi.isNew) { delete gi.isNew; persist(); }
-        else if (this.gearFocus === gi.uid) return;
+        else if (this.gearFocus === gi.uid) return revealPortraitDetail(this);
         audio.select();
         this.gearFocus = gi.uid;
         this.openEquip();
+        revealPortraitDetail(this);
       }, turn);
       zone.setName(`gear-${gi.uid}`);
       // 種類の最初の1つには種類名でも辿れる名前（テスト・互換）

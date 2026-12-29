@@ -1,4 +1,4 @@
-import { portraitBackdrop, portraitPage, inboxPage, portraitNotice } from './portraitLayout';
+import { portraitBackdrop, portraitPage, inboxPage, portraitNotice, revealPortraitDetail } from './portraitLayout';
 /**
  * お知らせとメール（DECISIONS 267）。左に一覧、右に選んだものの中身。
  * お知らせは開くと既読。メールはプレゼントを受け取れる（まとめて受け取りも）。
@@ -43,6 +43,7 @@ abstract class InboxBase<T extends { id: string; date: string; title: string; bo
   init(data: { back?: Back; sel?: string }) {
     if (data?.back) this.back = data.back;
     this.sel = data?.sel ?? '';
+    if(this.sel) revealPortraitDetail(this);
   }
 
   protected abstract items(): T[];
@@ -78,7 +79,7 @@ abstract class InboxBase<T extends { id: string; date: string; title: string; bo
     if (!list.some((x) => x.id === this.sel)) this.sel = list[0]?.id ?? '';
     const cur = list.find((x) => x.id === this.sel);
     if (cur) this.onOpen(cur);
-    portraitPage(this,inboxPage(this.scene.key==='Mail',list.length));
+
     this.drawList(list);
     const g = this.add.graphics();
     drawCard(g, VIEW.x, VIEW.y, VIEW.w, VIEW.h, 'plain');
@@ -94,6 +95,8 @@ abstract class InboxBase<T extends { id: string; date: string; title: string; bo
       onPress: () => this.leave(),
     }).setName('inbox-back');
     this.extraButtons();
+    const button=(key:string)=>!!this.children.getByName(key);
+    portraitPage(this,inboxPage(this.scene.key==='Mail',list.length,button('body-next'),button('mail-claim'),button('mail-refresh')));
     this.rendered = this.children.list.filter((o) => !previous.has(o));
   }
 
@@ -168,16 +171,18 @@ abstract class InboxBase<T extends { id: string; date: string; title: string; bo
   /** 中身：題名・日付・本文。本文の下端の y を返す */
   protected detailText(it: T, head: string, paginate = false) {
     const x = VIEW.x + 32;
-    textJP(this, x, VIEW.y + 24, head, 16, COLORS.dim);
-    const t = textJP(this, x, VIEW.y + 50, it.title, 28, COLORS.yellow).setStroke('#140a1c', 6);
+    const tall=this.scale.height>=this.scale.width;
+    const from=textJP(this, x, VIEW.y + (tall?15:24), head, tall?23:16, COLORS.dim);
+    if(from.width>VIEW.w-64) from.setScale((VIEW.w-64)/from.width);
+    const t = textJP(this, x, VIEW.y + 50, it.title, tall?34:28, COLORS.yellow).setStroke('#140a1c', 6);
     if (t.width > VIEW.w - 64) t.setScale((VIEW.w - 64) / t.width);
     const g = this.add.graphics();
     g.lineStyle(1.5, 0x8a7050, 0.8).lineBetween(x, VIEW.y + 96, VIEW.x + VIEW.w - 32, VIEW.y + 96);
-    if (!paginate) {
+    if (!paginate && !tall) {
       textJP(this, x, VIEW.y + 112, it.body, 20, COLORS.text, { wordWrap: { width: VIEW.w - 64 }, lineSpacing: 8 });
       return;
     }
-    const body = textJP(this, x, VIEW.y + 112, 'あ', 20, COLORS.text, { lineSpacing: 5 }).setName('mail-body');
+    const body = textJP(this, x, VIEW.y + 112, 'あ', tall?30:20, COLORS.text, { lineSpacing: 5 }).setName('mail-body');
     const perPage = Math.max(1, Math.floor(200 / (body.height + 5)));
     const lines = wrapJP(it.body, VIEW.w - 92, (s) => body.context.measureText(s).width);
     const count = Math.ceil(lines.length / perPage);
@@ -293,6 +298,7 @@ export class MailScene extends InboxBase<MailItem> {
     this.chosen = true;
     this.sel = id;
     this.redraw();
+    revealPortraitDetail(this);
   }
   protected items() {
     return mailItems(

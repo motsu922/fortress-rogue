@@ -1,5 +1,5 @@
 import { readingPanel } from './readingPanel';
-import { portraitBackdrop, portraitPage, grid, band, summonPage } from './portraitLayout';
+import { portraitBackdrop, portraitPage, grid, band, bottom, summonPage } from './portraitLayout';
 import { passiveOf } from '../data/passives';
 import { modeOpen } from '../meta/modeUnlock';
 import Phaser from 'phaser';
@@ -162,7 +162,7 @@ export class GachaScene extends Phaser.Scene {
     u.add(headerBar(this, '英雄召喚', '新しい仲間を呼ぶ'));
     u.add(walletBar(this, 1256, 6, { kinds: ['gems'] }));
     u.add(menuDock(this));
-    u.add(textJP(this, 1256, 34, '所持ダイヤ', 16, COLORS.dim).setOrigin(1, 0));
+    if(this.scale.width>this.scale.height) u.add(textJP(this, 1256, 34, '所持ダイヤ', 16, COLORS.dim).setOrigin(1, 0));
 
     // 召喚は英雄だけ（装備は敵を倒すと落とす。DECISIONS 130）
     u.add(
@@ -201,7 +201,7 @@ export class GachaScene extends Phaser.Scene {
 
     // SSR確定召喚券があるときは、ボタンを詰めて券のボタンを出す（DECISIONS 421）
     const tickets = save.ssrTickets ?? 0;
-    portraitPage(this,summonPage(tickets));
+    portraitPage(this,summonPage(tickets,save.gems < pullCost(1)));
     const bw = tickets ? 260 : 300;
     const oneX = tickets ? 425 : 640 - 170;
     const tenX = tickets ? 705 : 640 + 170;
@@ -664,7 +664,7 @@ export class GachaScene extends Phaser.Scene {
   // ---------- 演出 ----------
   private showCards(results: PullResult[], o: Phaser.GameObjects.Container, cards: Phaser.GameObjects.Container[]) {
     const single = results.length === 1;
-    portraitPage(this,[...(single?[band(105,550,455,825,.75)]:[band(0,55,322,958),...grid(55,56,234,268,5,results.length,3)]),band(597,714,35,756),band(597,714,756,1245,.72)],o);
+    portraitPage(this,[...(single?[band(105,550,455,825,.75)]:[band(0,55,322,958),...grid(55,56,234,268,5,results.length,2)]),band(597,714,35,756),bottom(band(597,714,756,1245,.72))],o);
     const cw = single ? 300 : 220;
     const ch = single ? 360 : 250;
     if (!single) o.add(textJP(this, 640, 30, '英雄の札をタップして編成・強化・覚醒へ', 21, COLORS.yellow).setOrigin(0.5));

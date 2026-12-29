@@ -1,4 +1,4 @@
-import { portraitPage, band, grid, row, portraitNotice } from './portraitLayout';
+import { portraitPage, band, grid, row, bottom, portraitNotice } from './portraitLayout';
 import { grantBattle, type BattleReport } from './battleRewards';
 import { modeOpen, clearMessage } from '../meta/modeUnlock';
 import { pauseCoveredBackdrop } from './menuBg';
@@ -206,10 +206,10 @@ export class ResultScene extends Phaser.Scene {
       ...(win?[band(244,319,124,640),band(244,319,640,1156)]:grid(122,161,346,84,3,6)),
       ...grid(xpX-8,xpTop,346,108,displayTeam.length,displayTeam.length,1).map(line=>({...line,width:.69})),
       band(lootY-40,lootY+40,122,496,.67),band(lootY-40,lootY+40,496,1159),
-      band(524,615,420,860,.82),
+      bottom(band(524,615,420,860,.82)),
       ...(config.arena && live && win ? [row([117,524,420,615],[860,524,1160,615])] :
         config.arena || !win ? [band(524,615,117,420,.66)] : live ? [band(524,615,860,1160,.66)] : []),
-      band(615,695,!win||daily?190:495,1090)]);
+      ...(!win||daily?[band(615,695,190,470,.63)]:[]),band(615,695,495,1090)]);
     drawCard(g, 130, lootY - 35, 360, 70, reward > 0 ? 'SSR' : 'plain');
     textJP(this, 148, lootY, '報酬', 20, COLORS.yellow).setOrigin(0, 0.5);
     if (reward > 0 || gems > 0) {

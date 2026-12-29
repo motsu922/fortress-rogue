@@ -1,5 +1,5 @@
 import { readingPanel } from './readingPanel';
-import { portraitBackdrop } from './portraitLayout';
+import { portraitBackdrop, portraitPage, header, band, bottom } from './portraitLayout';
 import { nameDialog } from './nameDialog';
 import { playerName } from '../meta/pvp';
 import { loadMenuBg, menuBg } from './menuBg';
@@ -78,14 +78,17 @@ export class SettingsScene extends Phaser.Scene {
         persist();
       }],
     ];
+    const tall=this.scale.height>=this.scale.width;
+    if(tall) panel(this,416,800,448,rows.length*68+16,COLORS.magenta,.96);
     rows.forEach(([label, value, toggle], i) => {
-      const y = 99 + i * 47;
-      textJP(this, 360, y, label, 24, COLORS.text).setOrigin(0, 0.5);
-      const b = new NeonButton(this, 800, y, {
-        w: 300,
-        h: 44,
+      const y = tall?842+i*68:99+i*47;
+      const title=textJP(this, tall?431:360, y, label, tall?18:24, COLORS.text).setOrigin(0, 0.5);
+      if(tall && title.width>192) title.setScale(192/title.width);
+      const b = new NeonButton(this, tall?743:800, y, {
+        w: tall?218:300,
+        h: tall?58:44,
         label: value(),
-        size: 22,
+        size: tall?16:22,
         accent: COLORS.cyan,
         onPress: () => {
           toggle();
@@ -123,6 +126,12 @@ export class SettingsScene extends Phaser.Scene {
     ];
     const prov = monetizeProvider();
     if (prov?.hasPrivacyOptions?.() && prov.showPrivacyOptions) links.push(['広告のプライバシー設定', () => void prov.showPrivacyOptions!(), 'adprivacy']);
+    if(tall) portraitPage(this,[...header,band(799,817+rows.length*68,414,866),
+      ...(canUseCloud?[band(200,304,10,281,.65)]:[]),
+      ...(enabledOps?[band(306,411,10,281,.65)]:[]),
+      band(413,516,10,281,.65),
+      band(96,176+links.length*62+(crashRecords().length?28:0),1001,1269,.71),
+      band(503,612,630,970,.83),bottom(band(619,700,488,792,.68))]);
     links.forEach(([label, fn, id], i) => {
       new NeonButton(this, 1135, 130 + i * 62, { w: 250, h: 50, label, size: 15, accent: COLORS.dim, onPress: fn }).setName(`settings-legal-${id}`);
     });

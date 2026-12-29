@@ -1,4 +1,4 @@
-import { portraitBackdrop, portraitNotice } from './portraitLayout';
+import { portraitBackdrop, portraitNotice, portraitPage, portraitOffset, header, band, bottom } from './portraitLayout';
 /**
  * ミッション（DECISIONS 184）：左にログインボーナス（7日でひと回り）、右に今日のミッション。
  */
@@ -25,7 +25,8 @@ export class DailyScene extends Phaser.Scene {
     super('Daily');
   }
 
-  init(data: { back?: { scene: string; data?: object } }) {
+  init(data: { offset?: number; back?: { scene: string; data?: object } }) {
+    portraitOffset(this,data?.offset??0);
     if (data?.back) this.back = data.back;
     this.day = todayKey();
   }
@@ -80,7 +81,7 @@ export class DailyScene extends Phaser.Scene {
     audio.fx('reward');
     persist();
     this.toast(text);
-    this.time.delayedCall(650, () => this.scene.restart({}));
+    this.time.delayedCall(650, () => this.scene.restart({offset:portraitOffset(this)}));
   }
 
   private bagText(bag: ShopBag): string {
@@ -134,25 +135,29 @@ export class DailyScene extends Phaser.Scene {
   // ── 今日のミッション ──
   private drawMissions() {
     const g = this.add.graphics();
-    drawCard(g, 560, 76, 690, 560, 'plain');
-    textJP(this, 905, 98, '今日のミッション', 26, COLORS.yellow).setOrigin(0.5, 0);
+    const tall=this.scale.height>=this.scale.width;
+    const last=tall?152+MISSIONS.length*114:552;
+    const width=tall?430:650, height=tall?106:58, buttonX=tall?920:1140;
+    if(tall) portraitPage(this,[...header,band(63,641,26,546,.95),band(63,last+114,550,1040),bottom(band(640,720,6,215,.46))]);
+    drawCard(g, 560, 76, width+40, tall?last+28:560, 'plain');
+    textJP(this, tall?795:905, 98, '今日のミッション', 26, COLORS.yellow).setOrigin(0.5, 0);
     MISSIONS.forEach((m, i) => {
-      const y = 146 + i * 66;
+      const y = 146 + i * (tall?114:66);
       const st = missionStatus(save, m, this.day);
       const p = missionProgress(save, m, this.day);
       const rg = this.add.graphics();
-      rg.fillStyle(st === 'ready' ? 0x3a2a10 : 0x1c1426, st === 'claimed' ? 0.5 : 0.9).fillRoundedRect(580, y, 650, 58, 10);
-      rg.lineStyle(2, st === 'ready' ? COLORS.yellow : 0x4a3a60, st === 'claimed' ? 0.4 : 1).strokeRoundedRect(580, y, 650, 58, 10);
-      textJP(this, 600, y + 8, m.name, 19, st === 'claimed' ? COLORS.dim : COLORS.text);
+      rg.fillStyle(st === 'ready' ? 0x3a2a10 : 0x1c1426, st === 'claimed' ? 0.5 : 0.9).fillRoundedRect(580, y, width, height, 10);
+      rg.lineStyle(2, st === 'ready' ? COLORS.yellow : 0x4a3a60, st === 'claimed' ? 0.4 : 1).strokeRoundedRect(580, y, width, height, 10);
+      textJP(this, 600, y + 8, m.name, tall?20:19, st === 'claimed' ? COLORS.dim : COLORS.text);
       // 進み具合
-      const bw = 200;
+      const bw = tall?158:200;
       rg.fillStyle(0x0c0812, 1).fillRoundedRect(600, y + 38, bw, 10, 5);
       rg.fillStyle(st === 'doing' ? 0x7fe8ff : COLORS.yellow, 1).fillRoundedRect(600, y + 38, Math.max(10, (bw * p) / m.need), 10, 5);
-      textJP(this, 812, y + 43, `${p} / ${m.need}`, 15, COLORS.dim).setOrigin(0, 0.5);
-      this.bagRow(m.reward, 880, y + 29, 34);
-      const b = new NeonButton(this, 1140, y + 29, {
+      textJP(this, tall?770:812, y + 43, `${p} / ${m.need}`, 15, COLORS.dim).setOrigin(0, 0.5);
+      this.bagRow(m.reward, tall?600:880, y + (tall?78:29), 34);
+      const b = new NeonButton(this, buttonX, y + height/2, {
         w: 150,
-        h: 46,
+        h: tall?66:46,
         label: st === 'claimed' ? '受け取り済み' : st === 'ready' ? '受け取る' : '挑戦中',
         size: 18,
         accent: COLORS.yellow,
@@ -165,15 +170,15 @@ export class DailyScene extends Phaser.Scene {
     });
     // 全部達成のごほうび
     const st = allBonusStatus(save, this.day);
-    const y = 552;
+    const y = last;
     const bg = this.add.graphics();
-    bg.fillStyle(st === 'ready' ? 0x3a2a10 : 0x241a34, 0.95).fillRoundedRect(580, y, 650, 66, 12);
-    bg.lineStyle(2, 0xffd84d, st === 'claimed' ? 0.35 : 0.9).strokeRoundedRect(580, y, 650, 66, 12);
-    textJP(this, 600, y + 33, '全部受け取ると', 19, COLORS.yellow).setOrigin(0, 0.5);
-    this.bagRow(MISSION_ALL_BONUS, 760, y + 33, 40);
-    const b = new NeonButton(this, 1140, y + 33, {
+    bg.fillStyle(st === 'ready' ? 0x3a2a10 : 0x241a34, 0.95).fillRoundedRect(580, y, width, tall?96:66, 12);
+    bg.lineStyle(2, 0xffd84d, st === 'claimed' ? 0.35 : 0.9).strokeRoundedRect(580, y, width, tall?96:66, 12);
+    textJP(this, 600, y + (tall?24:33), '全部受け取ると', 19, COLORS.yellow).setOrigin(0, 0.5);
+    this.bagRow(MISSION_ALL_BONUS, tall?600:760, y + (tall?66:33), 40);
+    const b = new NeonButton(this, buttonX, y + (tall?48:33), {
       w: 150,
-      h: 50,
+      h: tall?66:50,
       label: st === 'claimed' ? '受け取り済み' : st === 'ready' ? '受け取る' : 'あと少し',
       size: 18,
       accent: COLORS.yellow,

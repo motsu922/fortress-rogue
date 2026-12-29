@@ -4,6 +4,7 @@
 @import './storyGear.css';
 @import './storyHud.css';
 @import './portraitBattle.css';
+@import './portraitControls.css';
 /* ストーリー縦画面。戦場だけを1280基準で縮め、指示と控えは端末の幅に合わせる。 */
 #bench,.relay,#stage-clear {display:none}
 .vertical #stage-clear {display:block;position:absolute;bottom:calc(100% - var(--deck) + 4px);left:50%;transform:translateX(-50%);width:max-content;max-width:96%;padding:5px 10px;border:1px solid #efbc7e;border-radius:5px;background:#21172cee;box-shadow:0 2px 5px #100a1f7a;font-size:12px;line-height:1.45;text-align:center;color:#ffe4a4;pointer-events:none}
@@ -32,7 +33,7 @@
 .vertical .camp button:disabled small {color:#ad9db6}
 #world.vertical {
   --safe:max(5px,env(safe-area-inset-top,0px)); --foot:max(6px,env(safe-area-inset-bottom,0px));
-  --head:calc(var(--safe) + 45px); --play:min(66vw,38vh);
+  --play:min(66vw,38vh);
   --deck:calc(var(--head) + var(--play)); --cards:clamp(177px,26vh,228px);
   --edge:#a58151; --honey:#ffe29a;
   background:linear-gradient(#211930,#151024 70%,#261a31); color:#fff6d8
@@ -144,23 +145,4 @@
   #world.vertical {--play:33vh;--cards:clamp(174px,30vh,203px)}
   .vertical .command .order {max-width:41px}
   .vertical .command .member .crop {top:-15px;transform:translateX(-50%) scale(.56)}
-}
-
-/* 戦場の広さを維持し、仲間の顔と交代・強化のボタンを技の上で横に並べる。 */
-#world.vertical:has(#bench[data-view]) {--cards:120px}
-.vertical:has(#bench[data-view]) .command {
-  padding-bottom:18px;
-  & .order {max-width:45px}
-  & .order small {min-width:57px}
-  & .member {height:50px;right:39px}
-  & .member .crop {left:17px;top:-6px;transform:translateX(-50%) scale(.32)}
-  & .member small {display:none}
-  & .member em {font-size:9px;top:1px;padding:0 1px}
-  & .member b {font-size:11px;text-align:right;bottom:13px}
-  & .relay {inset:5px 3px auto auto;width:34px;height:40px;padding:0;font-size:12px}
-}
-.vertical:has(#bench[data-view]) .command .relay[aria-pressed=true] {font-size:10px}
-.vertical:has(#bench[data-view]) #command .command .order small {
-  min-width:0;width:118%;bottom:-15px;line-height:13px;padding:0;font-size:clamp(9px,2.5vw,10px);
-  border:1px solid #c79e64;background:#241831f5;border-radius:3px
 }

@@ -1,0 +1,128 @@
+/* 縦持ちの操作寸法は CSS px。戦場の解像度やメニューの件数に左右されない。 */
+#world.vertical {
+  --head:calc(var(--safe) + 52px);
+  --action-row:48px;
+  & #tools {height:48px;gap:5px;right:6px}
+  & #hud #tools button:not(#mode) {height:44px;width:44px}
+  & #hud #tools #mode {height:44px;width:clamp(94px,27vw,116px);font-size:15px}
+  & #tools #mode:before {font-size:12px}
+  & #stage {height:48px;left:8px}
+  & #stage::before,& #stage #place {font-size:clamp(13px,3.9vw,17px)}
+  & #start div {font-size:14px}
+  & #go {min-width:168px;height:51px;font-size:21px}
+  & #message {font-size:14px;padding:4px 8px;line-height:1.38}
+  & #stage-clear {font-size:14px}
+  & #hud #command {
+    padding:var(--action-row) 6px 0;gap:5px;
+    height:calc(var(--cards) + var(--action-row));
+  }
+  & #command .all {top:2px;right:6px;width:100px;height:43px;font-size:15px}
+  & #command .all small {font-size:15px}
+  & #command #energy {inset:12px 116px auto 13px}
+  & #command .command .order {width:45%;max-width:54px;min-width:44px}
+  & #command .command .order small,
+  & #command .command .order small.long {
+    font-size:clamp(11px,3.25vw,13px);line-height:15px;width:111%;height:30px;bottom:-32px;
+    display:grid;grid-template-columns:minmax(0,1fr);place-items:center;padding:0;white-space:normal;text-wrap:balance;overflow-wrap:anywhere;
+    background:#0e1a2b;color:#fff5d9;border:0;min-width:0;letter-spacing:0
+  }
+  & #command .command .order small.long[data-short] {font-size:0}
+  & #command .command .order small[data-short]::before {font-size:clamp(11px,3.25vw,14px)}
+  & #command .command .order i {font-size:15px;width:23px;height:23px;line-height:23px}
+  & #command .command .member b {font-size:14px;line-height:19px}
+  & #command .command .member em {font-size:11px;line-height:16px}
+  & #bench {inset-block-start:calc(var(--deck) + var(--action-row) + var(--cards) + 6px)}
+  & #bench nav {height:52px;margin:3px 0 0}
+  & #bench nav button[data-tab] {font-size:clamp(14px,4vw,17px);letter-spacing:.02em}
+  & #bench nav button[aria-pressed=true] {color:#ffe49f;background:linear-gradient(#c2914044,#e7af3f12)}
+  & #bench .camp {
+    padding:6px 10px 12px;scroll-padding-block:6px;
+    scrollbar-width:thin;scrollbar-color:#dbb87880 transparent
+  }
+  & #bench .camp button {min-height:46px;font-size:15px}
+  & #bench .camp strong {font-size:15px}
+  & #bench .camp button small {font-size:13px}
+  & #bench[data-view=journey] {
+    & .journey-wallet {font-size:16px;gap:4px;padding-bottom:8px}
+    & .journey-wallet button {min-height:44px;width:106px}
+    & .journey-grid {gap:7px}
+    & .journey-grid button {
+      min-height:66px;gap:4px;font-size:clamp(13px,3.95vw,16px);
+      background:linear-gradient(145deg,#364d6a,#1e304b);border:1px solid #96b6d146
+    }
+    & .journey-grid button img {width:32px;height:32px}
+    & .journey-grid button small {font-size:12px}
+    & .journey-grid [data-scene=Story] {min-height:76px;gap:1px;border-color:#dcba75c9}
+    & .journey-grid [data-scene=Story] span {font-size:14px}
+    & .journey-grid [data-scene=Story] b {font-size:19px}
+    & .journey-more {margin-top:7px}
+    & .journey-more button {min-height:46px}
+    & .camp [data-count]::after {font-size:12px;line-height:18px;min-width:18px}
+  }
+  & #bench .party-filters {gap:5px;padding-inline:6px}
+  & #bench .party-filters button {min-height:44px;font-size:14px}
+  & #bench header {font-size:13px}
+  & #bench .reserves {grid-auto-columns:27%;gap:7px}
+  & #bench .reserves b {font-size:14px;line-height:22px}
+  & #bench .reserves small {font-size:12px;line-height:17px}
+  & #bench .growth {
+    font-size:15px;line-height:1.45;
+    & :is(.growth-info b,.growth-top b) {font-size:16px}
+    & :is(small,.growth-reset,.growth-support,.growth-stats,.growth-pips,.growth-info .growth-perk) {font-size:13px}
+    & .growth-diff {font-size:14px}
+    & .growth-skill {grid-template-columns:minmax(0,1fr) 52px;padding:3px;gap:4px}
+    & .growth-info {min-height:52px}
+    & .growth-plus {font-size:24px;width:50px;min-height:50px}
+    & .growth-symbol {width:40px;height:40px}
+    & .camp-skills {gap:7px}
+    & .growth-heading {margin-block:7px;min-height:44px}
+    & .growth-level {gap:4px}
+    & .growth-level button {padding:5px 2px}
+    & .growth-top {margin-bottom:7px}
+    & .growth-back {padding-inline:9px}
+  }
+  & #bench[data-view=gear] {
+    & .camp {scroll-padding-top:52px}
+    & .gear-choice {grid-template-columns:minmax(0,1fr) 72px;padding:6px}
+    & .gear-action {min-height:50px}
+    & .gear-info {font-size:16px}
+    & .gear-choice :is(.gear-grade,.gear-grade em,.gear-info small),& .gear-compare :is(span,b,.gear-effect,small),& .camp-heading small {font-size:13px}
+  }
+  & #bench[data-view=arena] :is(.arena-top,.arena-entry small) {font-size:13px}
+  & #bench[data-view=arena] .arena-entry b {font-size:15px}
+  & :is(#picker,#detail) {padding:12px;max-height:calc(100% - var(--head) - var(--foot));overflow-y:auto;touch-action:pan-y}
+  & #picker .choice {min-height:64px;gap:4px}
+  & #picker .choice span,& #detail :is(p,small,em),& #picker .choice small,& #panel :is(p,.kit) {font-size:14px}
+  & #picker p,& #picker .choice,& #detail b,& #panel button {font-size:17px}
+  & #panel button {min-height:48px}
+}
+#world.vertical:has(#bench[data-view]) {
+  --cards:clamp(143px,36vw,157px);
+  --play:min(66vw,34dvh);
+  & .command {padding:0 0 33px}
+  & .command .relay {inset:3px 2px auto auto;width:44px;height:46px;font-size:14px}
+  & .command .relay[aria-pressed=true] {font-size:12px}
+  & .command .member {height:51px;left:0;right:47px}
+  & .command .member small {display:none}
+  & .command .member em {font-size:11px;max-width:calc(100% - 2px);padding-inline:2px}
+  & .command .member b {font-size:clamp(12px,3.5vw,15px);bottom:12px;text-align:center}
+  & .command .member .crop {left:18px;transform:translateX(-50%) scale(.38)}
+}
+@media(max-height:715px) {
+  #world.vertical:has(#bench[data-view]) {--play:30dvh}
+  #world.vertical:has(#bench[data-view=party]) {--play:clamp(130px,100dvh - var(--safe) - var(--foot) - 455px,29dvh)}
+}
+@media(max-height:620px) {
+  #world.vertical:has(#bench[data-view]) {--play:27dvh;--cards:clamp(137px,39vw,143px)}
+  #world.vertical #bench nav {height:47px}
+  #world.vertical #bench[data-view=party] header {display:none}
+  #world.vertical #bench .party-filters button {min-height:38px}
+}
+@media(max-width:359px) {
+  #world.vertical #tools {gap:3px;right:4px}
+  #world.vertical #hud #tools #mode {width:84px;font-size:13px}
+  #world.vertical #stage::before,#world.vertical #stage #place {font-size:12px}
+  #world.vertical #bench .party-filters canvas {display:none}
+  #world.vertical #bench .growth .growth-info b {font-size:14px}
+  #world.vertical #bench .growth .growth-level button {font-size:13px}
+}

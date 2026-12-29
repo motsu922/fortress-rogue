@@ -16,6 +16,7 @@ export function partyTabs(scene: Phaser.Scene, active: 'Select' | 'Training', ch
         .setName(training ? 'training-select' : 'select-training');
     }
   }
-  textJP(scene, 316, 28, training ? 'アプリを閉じても成長　Lv1から3日でLv30' : 'ドラッグで交代・左右に払って並べ替え',
+  textJP(scene, 316, 28, training ? 'アプリを閉じても成長　Lv1から3日でLv30' :
+    scene.scale.height>=scene.scale.width?'長押しで移動・上下に並べ替え':'ドラッグで交代・左右に払って並べ替え',
     17, COLORS.text).setOrigin(0, .5);
 }

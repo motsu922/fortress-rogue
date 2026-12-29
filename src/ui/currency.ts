@@ -65,6 +65,10 @@ export function walletBar(scene: Phaser.Scene, right: number, y: number, opts: {
     c.add([icon, t]);
     x -= t.width + size * 2.4 + 14;
   }
+  if(scene.scale.height>=scene.scale.width && right===1256) {
+    const factor=Math.min(1.16,188/Math.max(1,right-x-14));
+    c.setScale(factor).setPosition(right*(1-factor),28-(y+size*.7)*factor);
+  }
   return c;
 }
 

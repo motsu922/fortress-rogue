@@ -5,7 +5,7 @@
   --cards:clamp(174px,27vh,235px);
   & #start div {padding-inline:12px;text-align:center}
   & #battle-totals {
-    display:grid;position:absolute;inset:calc(var(--deck) + var(--cards) + 50px) 10px calc(var(--foot) + 7px);
+    display:grid;position:absolute;inset:calc(var(--deck) + var(--cards) + var(--action-row) + 10px) 10px calc(var(--foot) + 7px);
     grid-template-rows:repeat(4,1fr);max-height:195px;
     border:1px solid #bd9f74;border-radius:9px;background:linear-gradient(145deg,#253953,#11192e);
     padding:3px 12px;overflow:hidden;font-size:clamp(12px,3.7vw,17px);

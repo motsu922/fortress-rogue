@@ -1,4 +1,4 @@
-import { portraitBackdrop, portraitPage, band, shopPage, portraitNotice } from './portraitLayout';
+import { portraitBackdrop, portraitPage, band, shopPage, portraitNotice, portraitOffset } from './portraitLayout';
 /**
  * ショップ（DECISIONS 182）：日替わり（広告で品ぞろえアップ）・強化パック（ダイヤ）・ダイヤ（広告・購入）。
  * 広告と購入は platform/monetize の差し込み口を通す。差し込まれていなければテスト用の仮の画面（本物のお金は動かない）。
@@ -72,7 +72,8 @@ export class ShopScene extends Phaser.Scene {
     super('Shop');
   }
 
-  init(data: { tab?: Tab; back?: { scene: string; data?: object }; say?: string }) {
+  init(data: { offset?: number; tab?: Tab; back?: { scene: string; data?: object }; say?: string }) {
+    portraitOffset(this,data.offset??0);
     this.tab = data.tab ?? this.tab ?? 'daily';
     this.say = data.say;
     if (data.back) this.back = data.back;
@@ -143,7 +144,7 @@ export class ShopScene extends Phaser.Scene {
 
   private refresh(say?: string) {
     persist();
-    this.scene.restart({ tab: this.tab, say });
+    this.scene.restart({ tab: this.tab, say, offset:portraitOffset(this) });
   }
 
   private toast(text: string, color: number = COLORS.yellow) {
