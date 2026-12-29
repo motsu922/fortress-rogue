@@ -1,13 +1,8 @@
-import { BOOKS, MATERIALS } from '../data/materials';
-import { passiveOf } from '../data/passives';
+import { storyGrowth } from './storyGrowth';
 import { GEAR_SLOTS, GEAR_SLOT_LABEL, PILOTS } from '../data/pilots';
 import type { ValleyHero } from '../data/scroll';
-import { TANKS } from '../data/tanks';
-import type { WeaponId } from '../data/weapons';
-import { equipGear, equippedBy, materialCount, slotEquip } from '../meta/collection';
-import { canUseBook, useBooks } from '../meta/enhance';
+import { equipGear, equippedBy, slotEquip } from '../meta/collection';
 import { gearLv, gearRarity, gearScore, gearSlot, mainText, optText, plusLabel } from '../meta/gear';
-import { PROGRESSION, canRaise, maxLevel, raiseSkill, skillLevelOf, skillPointsLeft, unitLevel, xpForLevel } from '../meta/progression';
 import { persist, save } from '../meta/store';
 import type { StorySession } from '../scroll/storyRoster';
 
@@ -30,39 +25,11 @@ export function storyCamp(panel:HTMLElement, session:StorySession, hero:ValleyHe
   const t=save.team[slot];
   if(!u || !t) return;
   const commit=()=>{ persist(); refresh(); };
+  if(tab==='upgrade') return storyGrowth(panel,session,u,commit);
   const head=document.createElement('strong');
   const row=document.createElement('div');
   row.className='camp-options';
   panel.append(head,row);
-  if(tab==='upgrade') {
-    const lv=unitLevel(u);
-    const xp=lv>=maxLevel(u)?'レベル上限':'次まで '+(xpForLevel(lv+1)-u.xp)+' XP';
-    head.textContent=hero.name+'　Lv.'+lv+'　'+xp+'　技ポイント '+skillPointsLeft(u);
-    for(const book of BOOKS) {
-      const m=MATERIALS[book];
-      const b=button(m.name+' ×'+materialCount(save,book),()=>{
-        if(canUseBook(save,u,book) && useBooks(save,u,book).used) commit();
-      },'1冊使う　+'+m.xp+' XP');
-      b.dataset.book=book;
-      b.disabled=!canUseBook(save,u,book);
-      row.append(b);
-    }
-    const moves=document.createElement('div');
-    moves.className='camp-skills';
-    panel.append(moves);
-    const d=TANKS[u.tank];
-    const skill=(key:WeaponId|'passive',name:string)=>{
-      const level=skillLevelOf(u,key);
-      const b=button(name,()=>{ if(raiseSkill(u,key)) commit(); },
-        'Lv.'+level+(level<PROGRESSION.skillMax?' → '+(level+1)+'　1pt':'　MAX'));
-      b.dataset.skill=key;
-      b.disabled=!canRaise(u,key);
-      moves.append(b);
-    };
-    d.weapons.forEach((key,i)=>skill(key,hero.kit!.moves[i].name));
-    if(passiveOf(d)) skill('passive','パッシブ・'+d.trait.name);
-    return;
-  }
   head.textContent=hero.name+'　'+(slot+1)+'枠目の装備　・　装備中と未装備を表示';
   for(const p of GEAR_SLOTS) {
     const b=button(GEAR_SLOT_LABEL[p],()=>{

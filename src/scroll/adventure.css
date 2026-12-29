@@ -32,7 +32,7 @@
 #world.journey:not(.vertical,.started) #place {font-size:20px}
 #world.journey:not(.vertical) #stage-clear {display:block;position:absolute;left:50%;translate:-50% 0;bottom:198px;max-width:75%;color:#ffe0a1;background:#191027ec;border:2px solid #bc9965;border-radius:9px;padding:7px 16px;font-size:19px;text-align:center}
 #read-story {position:absolute;left:var(--left);bottom:calc(var(--bottom) + 9px);font-size:22px;min-width:180px;min-height:68px;color:#ffe5b0;border:2px solid #ccac76;border-radius:5px;background:#321f39c9}
-#world:is(.started,.vertical,.browsing) #read-story,#world.started #tools #journey-toggle {display:none}
+#world:is(.started,.vertical,.browsing) #read-story {display:none}
 #world.journey:not(.vertical) #overlay {grid-template-rows:minmax(0,1fr)}
 #world.journey:not(.vertical) #panel {display:flex;flex-direction:column;width:960px;max-width:96%;max-height:calc(100% - 48px)}
 #panel .pause-help {overflow-y:auto;overscroll-behavior:contain}
@@ -41,6 +41,8 @@
 #world.journey:not(.vertical) #panel footer {flex:none;gap:12px;margin-top:14px}
 #world.journey:not(.vertical) #panel footer button {min-width:190px;min-height:66px}
 #world.journey:not(.started) #tools #journey-toggle {width:148px;height:60px;position:relative;display:flex;gap:10px;align-items:center;justify-content:center;background:linear-gradient(#473653f5,#22172fee);border:2px solid #e6bd78;border-radius:10px;color:#ffe3aa;font-size:24px;box-shadow:0 3px 0 #1f152b}
+#world.started #journey-toggle {position:relative}
+#world.started #journey-toggle :is(img,span),#world:not(.started) #journey-toggle svg {display:none}
 #journey-toggle img {width:40px;height:40px;image-rendering:pixelated}
 #journey-toggle:is([data-state=fighting],[data-state=result])::after {content:'';position:absolute;right:-4px;top:-4px;border:2px solid #29162c;width:16px;height:16px;border-radius:50%;background:#73f1f5}
 #journey-toggle[data-state=result]::after {background:#ffe07a}

@@ -1,5 +1,6 @@
 @import './storyArena.css';
 @import './adventure.css';
+@import './storyGrowth.css';
 /* ストーリー縦画面。戦場だけを1280基準で縮め、指示と控えは端末の幅に合わせる。 */
 #bench,.relay,#stage-clear {display:none}
 .vertical #stage-clear {display:block;position:absolute;bottom:calc(100% - var(--deck) + 4px);left:50%;transform:translateX(-50%);width:max-content;max-width:96%;padding:5px 10px;border:1px solid #efbc7e;border-radius:5px;background:#21172cee;box-shadow:0 2px 5px #100a1f7a;font-size:12px;line-height:1.45;text-align:center;color:#ffe4a4;pointer-events:none}
@@ -22,8 +23,7 @@
 .vertical #bench,.vertical .camp,.vertical .camp * {touch-action:pan-y}
 .vertical .camp {flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 9px;scrollbar-width:none}
 .vertical .camp strong {display:block;color:#ffe6bb;font-size:13px;line-height:23px;margin:0 3px 4px}
-.vertical .camp-options,.vertical .camp-skills {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-bottom:6px}
-.vertical .camp-skills {grid-template-columns:repeat(2,minmax(0,1fr))}
+.vertical .camp-options {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-bottom:6px}
 .vertical .camp button {font-size:12px;line-height:1.4;min-height:38px;padding:5px 2px}
 .vertical .camp button small {display:block;color:#93f2e0;font-size:11px;line-height:1.45}
 .vertical .camp button:disabled {background:#221b30;border-color:#56445c;color:#c7b8c9}
@@ -96,6 +96,7 @@
 .vertical #command .command .member small {border-image:none}
 .vertical #hud #message {left:50%;translate:-50% 0}
 .vertical .command .order.queued:before {font-size:11px;top:-9px}
+.vertical #command .order.tie:after {top:0;left:17px;height:5px;border-width:1px}
 .vertical .command .order:is(.aim-foe,.aim-mate) small:after {display:none}
 .vertical .command .order.aim-foe {outline:2px solid #ff7569}
 .vertical .command .order.aim-mate {outline:2px solid #60f1be}
@@ -149,9 +150,9 @@
   .vertical .command .member .crop {top:-15px;transform:translateX(-50%) scale(.56)}
 }
 
-/* 冒険と闘技場でも戦場の広さを維持。仲間の顔と交代を技の上で横に並べる。 */
-#world.vertical:has(#bench:is([data-view=arena],[data-view=journey])) {--cards:120px}
-.vertical:has(#bench:is([data-view=arena],[data-view=journey])) .command {
+/* 戦場の広さを維持し、仲間の顔と交代・強化のボタンを技の上で横に並べる。 */
+#world.vertical:has(#bench:is([data-view=arena],[data-view=journey],[data-view=upgrade])) {--cards:120px}
+.vertical:has(#bench:is([data-view=arena],[data-view=journey],[data-view=upgrade])) .command {
   padding-bottom:18px;
   & .order {max-width:45px}
   & .order small {min-width:57px}
@@ -161,4 +162,9 @@
   & .member em {font-size:9px;top:1px;padding:0 1px}
   & .member b {font-size:11px;text-align:right;bottom:13px}
   & .relay {inset:5px 3px auto auto;width:34px;height:40px;padding:0;font-size:12px}
+}
+.vertical:has(#bench[data-view=upgrade]) .command .relay[aria-pressed=true] {font-size:10px}
+.vertical:has(#bench[data-view=upgrade]) #command .command .order small {
+  min-width:0;width:118%;bottom:-15px;line-height:13px;padding:0;font-size:clamp(9px,2.5vw,10px);
+  border:1px solid #c79e64;background:#241831f5;border-radius:3px
 }

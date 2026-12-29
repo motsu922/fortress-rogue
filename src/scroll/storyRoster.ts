@@ -9,6 +9,7 @@ import type { MeadowArt } from './assets';
 export interface StorySession {
   chain:boolean;
   expanded?:boolean;
+  books?:{uid:string; startLevel:number};
   tab:'journey'|'party'|'upgrade'|'gear'|'arena';
   slot:number;
   part:import('../data/pilots').GearSlot;
@@ -38,6 +39,7 @@ type Options = {
   world:HTMLElement;
   art:MeadowArt;
   roster:StoryRoster;
+  cancelGesture:()=>void;
   leave:(destination:()=>void)=>void;
   active:()=>readonly ValleyHero[];
   request:(index:number,id:TankId)=>void;
@@ -92,6 +94,7 @@ export class StoryBench {
           session.chain=!session.chain;
           this.refresh();
         } else {
+          session.books=undefined;
           session.tab=key;
           this.cancel();
         }
@@ -116,7 +119,9 @@ export class StoryBench {
     this.drawer.append(this.tray,close,backdrop);
     this.drawer.onclick=e=>{if(e.target===this.drawer) this.close();};
     this.toggle.id='journey-toggle';
-    this.toggle.innerHTML='<img alt="" src="sprites/icons/icon_ui_compass.png">冒険';
+    this.toggle.setAttribute('aria-label','冒険メニューを開く');
+    this.toggle.innerHTML='<img alt="" src="sprites/icons/icon_ui_compass.png"><span>冒険</span>'+
+      '<svg aria-hidden="true" viewBox="0 0 32 32"><path d="M2 4h28v5H2zM2 14h28v5H2zM2 24h28v5H2z"/></svg>';
     this.toggle.setAttribute('aria-controls',this.drawer.id);
     this.toggle.onclick=()=>{
       if(!this.drawer.hidden) { this.close(); return; }
@@ -127,6 +132,7 @@ export class StoryBench {
   }
   open(){
     if(this.portrait) return;
+    this.o.cancelGesture();
     this.drawer.hidden=false;
     this.o.world.classList.add('browsing');
     this.o.roster.session.expanded=true;
@@ -142,6 +148,7 @@ export class StoryBench {
     this.endDrag();
     this.dispose();
   }
+  get isOpen() { return !this.drawer.hidden; }
   get busy() { return this.pending; }
   get picking() { return this.to!==undefined; }
   show(portrait:boolean) {
@@ -275,6 +282,8 @@ export class StoryBench {
       session.tab=this.o.roster.members.length<=this.slots.length ? 'upgrade' : 'party';
     }
     if(session.tab!=='party') {
+      session.books=undefined;
+      this.camp.scrollTop=0;
       session.slot=i;
       this.refresh();
       return;

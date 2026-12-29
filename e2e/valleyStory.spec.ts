@@ -297,11 +297,13 @@ test('縦の連戦で育成と装備をその場で反映し、次の戦場へ�
   await expect(chain).toHaveText('連戦 ON');
   await el('[data-tab=upgrade]').tap();
   await el('.relay').nth(1).tap();
+  await el('.growth-train').tap();
   await el('[data-book=book_l]').tap();
   await expect(el('.member[data-hero=guardian] small')).not.toHaveText('Lv.1');
+  await el('.growth-back').tap();
   await expect(el('.camp strong')).toContainText('アルト');
-  await el('.camp-skills button').first().tap();
-  await expect(el('.camp-skills button').first()).toContainText('Lv.2');
+  await el('.camp-skills [data-skill]').first().tap();
+  await expect(el('.camp-skills [data-info]').first().locator('.growth-pips')).toHaveText('Lv2');
   await page.screenshot({path:'e2e/screenshots/portrait-upgrade.png'});
   await el('[data-tab=gear]').tap();
   await el('[data-part=armor]').tap();

@@ -127,6 +127,8 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
   const developments=new Set<number>();
   const bench=roster && stage?.roster && !duel ? new StoryBench({
     world, roster, art, active:()=>party,
+    // 二本目の指でメニューを開いても、先に触れた技や回避を指を離した時に発動させない。
+    cancelGesture:()=>{ touch=undefined; bar?.cancel(); },
     leave:destination=>{
       if(!roster.journey || !home || !playing() || signal.aborted) return;
       roster.journey.suspend(battle,started,destination);
@@ -435,7 +437,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
       }
       // 対戦はやり直せない
       if (!duel) buttons.push(['最初から', restart]);
-      // 戦闘中は従来の操作だけを常設。冒険を開くとオート戦闘も再開する。
+      // 一時停止から開いた場合も、冒険の操作中は戦闘を続ける。
       if (bench && roster?.journey && !vertical) {
         const help=document.createElement('div');
         help.className='pause-help';
@@ -681,6 +683,10 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
     ArrowDown: 'down', KeyZ: 'attack', KeyX: 'skill', KeyC: 'dash' };
   window.addEventListener('keydown', e => {
     if (e.repeat) return;
+    if (bench?.isOpen) {
+      if (e.code === 'Escape') bench.close();
+      return;
+    }
     if (e.code === 'Escape') pause();
     else if (e.code === 'Enter' && !started) start();
     else if (valley) { if (/^Digit[1-6]$/.test(e.code)) bar?.press(Number(e.code.slice(-1)) - 1); }
@@ -871,7 +877,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
     wireMembers();
     for(const el of members) el.querySelector('em')?.remove();
     bar = new CommandBar({
-      root: byId('command'), battle: () => battle, ready: playing,
+      root: byId('command'), battle: () => battle, ready: () => playing() && !bench?.isOpen,
       member: i => members[i],
       icon: (canvas, move) => drawIcon(canvas, move.icon),
       style: (index, style) => {

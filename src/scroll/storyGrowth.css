@@ -1,0 +1,80 @@
+/* 横の仲間画面と同じ順にレベル・スキル・覚醒。幅が足りない場合も「＋」を右端に固定。 */
+#world #bench .growth {
+  --gold:#ffdb7f; --green:#a5f181; --muted:#dfd6ea;
+  color:#fff6ff;font-size:13px;line-height:1.32;font-variant-numeric:tabular-nums;
+  text-shadow:0 1px 2px #180e26;container-type:inline-size;
+  & strong {display:block;color:#fff1cf;line-height:1.35;font-size:14px;margin:0}
+  & small {font-size:11px;line-height:1.3;color:var(--muted);display:block}
+  & button {
+    font:inherit;font-weight:bold;line-height:1.25;min-height:40px;color:#fff8e9;
+    background:linear-gradient(#494162de,#201831f0);border:1px solid #dcb67d;
+    box-shadow:inset 0 0 0 2px #23142ac7,inset 0 0 0 3px #fbd48328;
+    border-radius:6px;padding:3px 6px;text-shadow:0 1px 2px #190c25
+  }
+  & button:disabled {color:#c4baca;background:#31283db3;border-color:#695a77;box-shadow:none}
+  & button:not(:disabled,.growth-info) small {color:var(--green)}
+  & .growth-level,& .growth-awake,& .growth-skill,& .growth-book {
+    display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;
+    padding:4px 6px;border:1px solid #896f9a;border-radius:7px;
+    background:linear-gradient(135deg,#403355c9,#20172ddb);box-shadow:inset 0 0 0 2px #1b142466
+  }
+  & .growth-level progress {
+    display:block;width:100%;height:7px;margin:2px 0;appearance:none;border:1px solid #b2966f;
+    color:#8bdd65;border-radius:3px;background:#20182b;overflow:hidden
+  }
+  & progress::-webkit-progress-bar {background:#20182b}
+  & progress::-webkit-progress-value {background:linear-gradient(#bdff8b,#66ba42)}
+  & progress::-moz-progress-bar {background:#8bdd65}
+  & .growth-train,& .growth-fuse {width:108px}
+  & .growth-train:not(:disabled),& .growth-confirm:not(:disabled) {border-color:#a9d889;background:linear-gradient(#354f4b,#183039)}
+  & .growth-heading,& .growth-top {display:flex;align-items:center;gap:7px;min-height:33px;padding:1px 3px}
+  & .growth-heading span,& .growth-awake b,& .growth-rank,& .growth-top b {color:var(--gold)}
+  & .growth-heading small {margin-left:auto}
+  & .growth-reset {font-size:11px;min-height:30px;padding:2px 8px}
+  & .camp-skills {display:grid;gap:3px;margin:0 0 5px}
+  & .growth-skill {gap:2px;padding:1px 3px 1px 5px}
+  & .growth-skill.signature {border-color:#e8b968;background:linear-gradient(105deg,#604225ce,#35203bd9)}
+  & .growth-skill.passive {border-color:#4dd8c7;background:linear-gradient(105deg,#124850dc,#142238df)}
+  & .growth-info {
+    display:grid;grid-template-columns:minmax(0,1fr) auto;justify-items:start;text-align:left;
+    border:0;background:none;box-shadow:none;gap:1px 3px;padding:2px;min-width:0
+  }
+  & .growth-info b {max-width:100%;font-size:13px;overflow-wrap:anywhere}
+  & .signature .growth-info b {color:var(--gold)}
+  & .passive .growth-info b {color:#88fce9}
+  & .growth-info small {font-weight:normal;overflow-wrap:anywhere;line-height:1.2}
+  & .growth-info.maxed small {color:var(--gold)}
+  & .growth-next {color:var(--green)}
+  & .growth-diff {font-size:11px;color:var(--green);text-align:right;justify-self:end;max-width:41cqw;overflow-wrap:anywhere}
+  & .growth-pips {display:flex;align-items:center;gap:2px;font-size:11px;justify-self:end}
+  & .growth-pips i {display:block;width:8px;height:8px;border-radius:1px;background:#625475}
+  & .growth-pips i:last-child {margin-right:4px}
+  & .growth-pips .lit {background:#8ddd6a}
+  & .growth-plus {font-size:21px;color:#efffe9;min-height:38px;width:45px;padding:0;border-color:#8ddb87}
+  & .growth-plus:disabled {font-size:15px}
+  & .growth-stats {text-align:center;font-size:12px;color:var(--green);padding:5px 0}
+  & .growth-book {grid-template-columns:32px minmax(0,1fr) 23% 25%;gap:4px;margin-bottom:4px}
+  & .growth-book img {width:100%;image-rendering:pixelated}
+  & .growth-book button {font-size:12px;padding:3px 0}
+  & .growth-book:has([data-book=book_s]) b {color:#82c6ff}
+  & .growth-book:has([data-book=book_m]) b {color:#dca9ff}
+  & .growth-book:has([data-book=book_l]) b {color:var(--gold)}
+  & .growth-top {justify-content:space-between;position:sticky;top:0;background:#281d38f5;border-bottom:1px solid #bf9f65;padding-bottom:4px}
+  & .growth-back {white-space:nowrap;min-height:35px}
+  & p {font-weight:500;white-space:pre-line;line-height:1.55;margin:6px 2px}
+  & .growth-confirm {width:100%;margin-bottom:5px}
+}
+#world #adventure-drawer #bench[data-view=upgrade] .lineup>div {height:50px}
+#world #adventure-drawer #bench[data-view=upgrade] .lineup b {bottom:0}
+#world #adventure-drawer #bench[data-view=upgrade] .lineup .relay {background:none;font-size:0}
+#world #adventure-drawer #bench[data-view=upgrade] .lineup .relay[aria-pressed=true] {box-shadow:inset 0 0 0 2px #60e1cc}
+@container (max-width:335px) {
+  #world #bench .growth .growth-book {grid-template-columns:24px minmax(0,1fr) 22% 25%;padding:3px}
+  #world #bench .growth .growth-heading {gap:4px}
+  #world #bench .growth .growth-reset {padding-inline:5px}
+}
+@media (max-height:425px) {
+  #world #adventure-drawer #bench[data-view=upgrade] .lineup>div {height:46px}
+  #world #bench .growth .growth-level {padding-block:2px}
+  #world #bench .growth .growth-heading {min-height:30px}
+}
