@@ -1,3 +1,4 @@
+import { portraitPage, band } from './portraitLayout';
 /**
  * 対戦の「VS」の幕（DECISIONS 468・471・477）。
  * 編成を済ませて出陣を押したあと、戦闘が始まる直前に出す（DECISIONS 477。前は相手を選んだ直後に出て、そのあと編成の画面になっていた）。
@@ -42,19 +43,26 @@ export function showVsCurtain(scene: Phaser.Scene, info: VsInfo, go: () => void)
   const cx = 640;
   const cy = 360;
   const layer = scene.add.container(0, 0).setDepth(D);
+  const tall=scene.scale.height>=scene.scale.width;
+  if(tall) portraitPage(scene,[band(-316,1036,296,984)],layer);
   const shade = scene.add.rectangle(cx, cy, 2560, 1440, 0x000000, 0.85).setInteractive();
   layer.add(shade);
   const back = arenaImage(scene, 'arena_vs', cx, cy, 1280, 720);
-  if (back) layer.add(back);
+  if (back) {
+    if(tall) back.setScale(back.scaleX*1.9);
+    layer.add(back);
+  }
   // 左は青、右は赤の光（斜めに割る）
   const split = scene.add.graphics().setBlendMode(blend.glow).setAlpha(0);
   split.fillStyle(0x3a7aff, 0.22).fillTriangle(-640, -400, 700, -400, 560, 1120).fillTriangle(-640, -400, 560, 1120, -640, 1120);
   split.fillStyle(0xff3a3a, 0.22).fillTriangle(700, -400, 1920, -400, 1920, 1120).fillTriangle(700, -400, 1920, 1120, 560, 1120);
+  if(tall) split.setAngle(90).setPosition(1000,-280);
   layer.add(split);
   scene.tweens.add({ targets: split, alpha: 1, duration: 300 });
   const FOOT = 600;
   const sideLayer = (ids: TankId[], left: boolean) => {
-    const box = scene.add.container(left ? -260 : 260, 0);
+    const dx=tall?(left?340:-340):0;
+    const box = scene.add.container(dx+(left?-260:260), tall?(left?348:-393):0);
     layer.add(box);
     const spots = [
       { x: left ? 300 : 980, h: 470, w: 330, tint: 0xffffff },
@@ -86,15 +94,21 @@ export function showVsCurtain(scene: Phaser.Scene, info: VsInfo, go: () => void)
       else if (scene.textures.exists(portraitKey(id))) place(portraitKey(id));
       else loadPortrait(scene, id, place);
     });
-    scene.tweens.add({ targets: box, x: 0, duration: 260, ease: 'Cubic.Out' });
+    scene.tweens.add({ targets: box, x: dx, duration: 260, ease: 'Cubic.Out' });
   };
   sideLayer(info.myIds, true);
   sideLayer(info.opIds, false);
-  const band = scene.add.rectangle(cx, 664, 1280, 128, 0x000000, 0.55);
+  const nameBar = scene.add.rectangle(cx, 664, 1280, 128, 0x000000, 0.55);
   const myName = textJP(scene, 300, 616, info.myName, 26, COLORS.cyan).setOrigin(0.5, 0).setStroke('#1a0e06', 6);
   const opName = textJP(scene, 980, 616, info.opName, 26, info.gate ? COLORS.yellow : COLORS.red).setOrigin(0.5, 0).setStroke('#1a0e06', 6);
   for (const n of [myName, opName]) if (n.width > 420) n.setScale(420 / n.width);
-  layer.add([band, myName, opName]);
+  if(tall){
+    nameBar.setY(988);
+    myName.setPosition(cx,963);
+    opName.setPosition(cx,-304);
+    layer.add(scene.add.rectangle(cx,-276,688,80,0x000000,.55));
+  }
+  layer.add([nameBar, myName, opName]);
 
   // ── 真ん中の VS ──
   const vy = cy - 20;

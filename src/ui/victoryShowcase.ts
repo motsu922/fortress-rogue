@@ -6,7 +6,8 @@ import { PORTRAIT_FOCUS } from '../data/portraitFocus';
 import { PORTRAIT_H, PORTRAIT_W, portraitKey } from '../data/portraits';
 import { TANKS } from '../data/tanks';
 import { PORTRAIT_SCALE, unitImage } from '../rendering/sprites';
-import { loadPortrait } from './portrait';
+import { loadPortrait, portraitInBox } from './portrait';
+import { band, portraitPage } from './portraitLayout';
 import { uiOffset } from './services';
 import { COLORS, sparkles, textJP } from './widgets';
 
@@ -216,11 +217,49 @@ function statX(cuts: number[], i: number) {
   return (cuts[i] + cuts[i + 1]) / 2 - (i === 0 || i === cuts.length - 2 ? 14 : 28);
 }
 
-/** 結果を表示するまで入力を1か所で受け、2回目以降のタップでは報酬を描き直さない。 */
-export function showVictory(scene: Phaser.Scene, team: readonly Pick<ResultUnit, 'id' | 'defId'>[], rows: PerformanceRow[], hasRewards: boolean, next: () => void, blocked: () => boolean) {
-  const heroes = team.map(t => ({ ...rows.find(r => r.id === t.id)!, defId: t.defId }));
+type Counter={text:Phaser.GameObjects.Text;value:number};
+
+function drawPortraitVictory(scene:Phaser.Scene, heroes:Hero[], root:Phaser.GameObjects.Container, counters:Counter[]) {
+  portraitPage(scene,[band(-290,1010,280,1000)]);
+  root.add(textJP(scene,640,-210,'VICTORY',76,0xffe398,{
+    fontFamily:'Georgia, serif',fontStyle:'bold italic',padding:{right:10},
+  }).setOrigin(.5).setStroke('#572f27',9));
+  heroes.forEach((hero,i)=>{
+    const y=360+(i-(heroes.length-1)/2)*337;
+    const card=scene.add.container(640,y);
+    root.add(card);
+    const g=scene.add.graphics();
+    g.fillStyle(hero.mvp?0x523044:0x1f2845).fillRoundedRect(-346,-159,692,318,14);
+    g.fillStyle(hero.mvp?0x885942:0x354265).fillRoundedRect(-337,-150,283,300,10);
+    g.lineStyle(hero.mvp?5:2,hero.mvp?0xffdc80:0x8d94c5).strokeRoundedRect(-346,-159,692,318,14);
+    card.add(g);
+    portraitInBox(scene,card,hero.defId,-337,-150,283,300,{zoom:1.18,focusY:.025});
+    const name=textJP(scene,-32,-125,TANKS[hero.defId].name,32,0xffe8b5).setOrigin(0,.5);
+    if(name.width>205) name.setScale(205/name.width);
+    card.add(name);
+    if(hero.mvp) {
+      const medal=scene.add.container(253,-125).setName('victory-mvp').setScale(1.45);
+      if(scene.textures.exists('banner_victory')) medal.add(scene.add.image(0,0,'banner_victory').setDisplaySize(164,58));
+      medal.add(textJP(scene,0,0,'MVP',28,0xffe393,{fontFamily:'Georgia, serif',fontStyle:'bold italic'}).setOrigin(.5).setStroke('#53281c',4));
+      sparkles(scene,medal,-80,-26,160,52,0xffeb99,5);
+      card.add(medal);
+      scene.tweens.add({targets:medal,scale:1,delay:330,duration:350,ease:'Back.out'});
+    }
+    METRICS.forEach(([field,label,color],j)=>{
+      const lineY=-64+j*58;
+      g.lineStyle(1,0xffffff,.15).lineBetween(-32,lineY-28,324,lineY-28);
+      const value=textJP(scene,324,lineY,'0',29,COLORS.text,{fontFamily:TYPE,fontStyle:'bold',color})
+        .setOrigin(1,.5).setName(`victory-${hero.id}-${field}`);
+      card.add([textJP(scene,-32,lineY,label,23,COLORS.text,{fontFamily:TYPE}).setOrigin(0,.5),value]);
+      counters.push({text:value,value:hero[field]});
+    });
+    card.setAlpha(0).setX(i%2?710:570);
+    scene.tweens.add({targets:card,x:640,alpha:1,delay:i*75,duration:300,ease:'Cubic.out'});
+  });
+}
+
+function drawWideVictory(scene:Phaser.Scene, heroes:Hero[], root:Phaser.GameObjects.Container, counters:Counter[]) {
   const cuts = heroes.length === 3 ? [0, 410, 870, 1280] : heroes.map((_, i) => 1280 * i / heroes.length).concat(1280);
-  const root = scene.add.container(0, 0).setName('victory-team');
   const key = 'result-victory';
   const extra = Math.max(0, uiOffset(scene).x);
   const texture = scene.textures.createCanvas(key, 1280 + 2 * extra, 720)!;
@@ -243,7 +282,6 @@ export function showVictory(scene: Phaser.Scene, team: readonly Pick<ResultUnit,
     c.restore();
     texture.refresh();
   };
-  const counters: { text: Phaser.GameObjects.Text; value: number }[] = [];
   heroes.forEach((hero, i) => {
     const x = statX(cuts, i);
     if (!scene.textures.exists(portraitKey(hero.defId))) {
@@ -277,17 +315,27 @@ export function showVictory(scene: Phaser.Scene, team: readonly Pick<ResultUnit,
     scene.events.off(Phaser.Scenes.Events.PRE_RENDER, redraw);
     scene.textures.remove(key);
   });
+}
+
+/** 結果を表示するまで入力を1か所で受け、2回目以降のタップでは報酬を描き直さない。 */
+export function showVictory(scene: Phaser.Scene, team: readonly Pick<ResultUnit, 'id' | 'defId'>[], rows: PerformanceRow[], hasRewards: boolean, next: () => void, blocked: () => boolean) {
+  const heroes = team.map(t => ({ ...rows.find(r => r.id === t.id)!, defId: t.defId }));
+  const root=scene.add.container(0,0).setName('victory-team');
+  const counters:Counter[]=[];
+  const tall=scene.scale.height>=scene.scale.width;
+  if(tall) drawPortraitVictory(scene,heroes,root,counters);
+  else drawWideVictory(scene,heroes,root,counters);
   scene.tweens.addCounter({
     from: 0, to: 1, delay: 200, duration: 640, ease: 'Cubic.out',
     onUpdate: t => {
       for (const { text, value } of counters) {
         if (value === 0) continue;
         text.setText(Math.round(value * (t.getValue() ?? 1)).toLocaleString('ja-JP'));
-        text.setScale(Math.min(1, 112 / text.width), 1);
+        text.setScale(Math.min(1, (tall?154:112) / text.width), 1);
       }
     },
   });
-  const cue = textJP(scene, 640, 673, hasRewards ? 'タップで報酬へ  ▶' : 'タップで結果へ  ▶', 24, 0xffe297,
+  const cue = textJP(scene, tall?475:640, tall?935:673, hasRewards ? 'タップで報酬へ  ▶' : 'タップで結果へ  ▶', 24, 0xffe297,
     { fontFamily: TYPE, fontStyle: 'bold' }).setOrigin(.5);
   root.add(cue);
   const pulse = scene.tweens.add({ targets: cue, alpha: .58, duration: 880, yoyo: true, repeat: -1 });

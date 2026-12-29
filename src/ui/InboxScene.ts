@@ -1,3 +1,4 @@
+import { portraitBackdrop, portraitPage, inboxPage, portraitNotice } from './portraitLayout';
 /**
  * お知らせとメール（DECISIONS 267）。左に一覧、右に選んだものの中身。
  * お知らせは開くと既読。メールはプレゼントを受け取れる（まとめて受け取りも）。
@@ -60,6 +61,7 @@ abstract class InboxBase<T extends { id: string; date: string; title: string; bo
     fadeIn(this);
     if (!menuBg(this, 'guild')) services.bg?.setTheme('twilightHighland');
     this.add.graphics().fillStyle(0x140a1c, 0.45).fillRect(-640, -360, 2560, 1440);
+    portraitBackdrop(this);
     this.rendered = [];
     this.input.keyboard?.on('keydown-ESC', () => this.leave());
     this.redraw();
@@ -76,6 +78,7 @@ abstract class InboxBase<T extends { id: string; date: string; title: string; bo
     if (!list.some((x) => x.id === this.sel)) this.sel = list[0]?.id ?? '';
     const cur = list.find((x) => x.id === this.sel);
     if (cur) this.onOpen(cur);
+    portraitPage(this,inboxPage(this.scene.key==='Mail',list.length));
     this.drawList(list);
     const g = this.add.graphics();
     drawCard(g, VIEW.x, VIEW.y, VIEW.w, VIEW.h, 'plain');
@@ -187,6 +190,7 @@ abstract class InboxBase<T extends { id: string; date: string; title: string; bo
   }
 
   protected toast(text: string) {
+    if(portraitNotice(this,text,COLORS.yellow)) return;
     const t = textJP(this, 640, 360, text, 30, COLORS.yellow, { align: 'center' })
       .setOrigin(0.5)
       .setStroke('#140a1c', 8)

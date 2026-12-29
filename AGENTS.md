@@ -4,7 +4,7 @@ AI の開発エージェント（Codex など）が最初に読むファイル�
 
 ## 1. このゲーム
 
-- **ウィンクルクロニクル**：iPhone 向けの、見下ろしの戦場でオートで戦う仲間に、作戦と技を指示するファンタジーRPG。3人パーティ、ガチャで英雄を集めて育てる。横画面。
+- **ウィンクルクロニクル**：iPhone 向けの、見下ろしの戦場でオートで戦う仲間に、作戦と技を指示するファンタジーRPG。3人パーティ、ガチャで英雄を集めて育てる。iPhone は全画面を縦持ちで遊ぶ（DECISIONS 789）。
 - **戦闘の前提は見下ろし**（DECISIONS 739）。基本オートで、作戦と技を指示する（`src/scroll/`・`src/core/scrollBattle.ts`・`src/core/valley*.ts`）。横視点の戦闘と混戦・陣取りは廃止し、コードも削除した（DECISIONS 750〜752）。対戦はオート専用で、技も作戦も指示できない。強さは `data/duel.ts` と `data/pvp.ts`、測定は `tools/balance/duel.sh`。新しい技・説明・調整は見下ろしだけを考える。技の説明は `src/data/skillText.ts`。戦闘の背景（`src/scroll/threeField.ts`）は粗く描いて拡大し、コマ落ちすると自動でさらに粗くする。視野は `src/scroll/valleyCamera.ts` の `FIT`。
 - モード：ストーリー（2部＋第四部）、遠征（ローグライク）、ランク戦（AIライバル＋オンラインの守り）、デイリー・週替わりイベント、レア敵の大発生など。
 - リポジトリ名・内部の型名（`Tank`・`Pilot` など）は旧タイトル FORTRESS ROGUE（戦車ゲーム）の名残。互換のため据え置き。
@@ -35,7 +35,7 @@ AI の開発エージェント（Codex など）が最初に読むファイル�
 
 ```bash
 npm ci           # package-lock.json どおりに入れる（Node 20 以上、22 推奨）
-npm run dev      # 開発サーバー（ブラウザで横画面）
+npm run dev      # 開発サーバー（ブラウザは縦画面で確認。例 390×844）
 npm test         # Vitest
 npx tsc --noEmit # 型チェックだけ
 npm run build    # 型チェック + 本番ビルド（dist/）

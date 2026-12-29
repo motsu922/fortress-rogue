@@ -29,7 +29,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
 final class GameViewController: CAPBridgeViewController {
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
-        .landscape
+        .portrait
     }
 
     override func capacitorDidLoad() {

@@ -1,3 +1,4 @@
+import { portraitPage, band, grid, row, portraitNotice } from './portraitLayout';
 import { grantBattle, type BattleReport } from './battleRewards';
 import { modeOpen, clearMessage } from '../meta/modeUnlock';
 import { pauseCoveredBackdrop } from './menuBg';
@@ -62,7 +63,8 @@ export class ResultScene extends Phaser.Scene {
     const statsButton = (intro: boolean) => {
       if (!opponent) return;
       const enemyMvp = opponent.rows.find(row => row.mvp);
-      return new NeonButton(this, intro ? 1020 : 272, intro ? 675 : 570, {
+      const tall=this.scale.height>=this.scale.width;
+      return new NeonButton(this, intro ? tall?802:1020 : 272, intro ? tall?935:675 : 570, {
         w: 268, h: intro ? 58 : 72, accent: COLORS.cyan, label: '敵味方の戦績', size: 23,
         sub: !intro && enemyMvp ? '敵MVP　' + combatantName(battle, enemyMvp.id) : undefined, subSize: 16,
         commitOnUp: true, onPress: () => {
@@ -129,10 +131,10 @@ export class ResultScene extends Phaser.Scene {
     this.tweens.add({ targets: title, scale: 1, alpha: 1, delay: 120, duration: 260, ease: 'Back.out' });
     const advice = config.arena ? '編成・装備・技の育て方を見直して、また挑もう'
       : '技を出す相手とタイミングを見直し、赤い予告を避けよう';
-    if (!win && !story) {
+    if (!win && !story && this.scale.width>this.scale.height) {
       textJP(this, 144, 63, advice, 18, COLORS.yellow, {lineSpacing: 4}).setName('defeat-advice');
     }
-    const subLine = textJP(this, 640, 140, win ? '' : 'パーティが全滅した', 22, COLORS.text).setOrigin(0.5);
+    const subLine = textJP(this, 640, 140, win ? '' : this.scale.height>=this.scale.width?advice:'パーティが全滅した', 22, COLORS.text).setOrigin(0.5);
     // ストーリー：取った★と条件。対戦：ポイントの増減とランク
     if (story && config.story) {
       const labels = ['勝利', '誰も倒れず', battle.valley.goal+'秒以内'];
@@ -198,6 +200,16 @@ export class ResultScene extends Phaser.Scene {
     });
     // 報酬：金貨（左）と戦利品（右：装備・素材）
     const lootY = win ? 476 : 375;
+    const xpTop=win?320:418;
+    const xpX=475-(displayTeam.length-1)*173;
+    portraitPage(this,[band(0,win?244:161,110,1190),
+      ...(win?[band(244,319,124,640),band(244,319,640,1156)]:grid(122,161,346,84,3,6)),
+      ...grid(xpX-8,xpTop,346,108,displayTeam.length,displayTeam.length,1).map(line=>({...line,width:.69})),
+      band(lootY-40,lootY+40,122,496,.67),band(lootY-40,lootY+40,496,1159),
+      band(524,615,420,860,.82),
+      ...(config.arena && live && win ? [row([117,524,420,615],[860,524,1160,615])] :
+        config.arena || !win ? [band(524,615,117,420,.66)] : live ? [band(524,615,860,1160,.66)] : []),
+      band(615,695,!win||daily?190:495,1090)]);
     drawCard(g, 130, lootY - 35, 360, 70, reward > 0 ? 'SSR' : 'plain');
     textJP(this, 148, lootY, '報酬', 20, COLORS.yellow).setOrigin(0, 0.5);
     if (reward > 0 || gems > 0) {
@@ -332,6 +344,7 @@ export class ResultScene extends Phaser.Scene {
     const m = openModal(this, `戦利品の比較　${index + 1} / ${items.length}`, {
       w: 1120, h: 628, instant: true, onClose: () => (this.comparing = false),
     });
+    portraitPage(this,[band(102,235,112,1168),...grid(108,239,355,337,3,save.team.length),band(578,661,257,1023)],m.root);
     const { c } = m;
     const redraw = (i: number) => {
       m.close();
@@ -420,6 +433,7 @@ export class ResultScene extends Phaser.Scene {
   }
 
   private note(text: string, color: number) {
+    if(portraitNotice(this,text,color)) return;
     const t = textJP(this, 0, 0, text, 22, color).setOrigin(0.5).setStroke('#1a0e06', 5);
     const bg = this.add.rectangle(0, 0, t.width + 48, 52, 0x140c1c, 0.92).setStrokeStyle(2, color, 0.8);
     const c = this.add.container(640, 375, [bg, t]).setDepth(6000).setName('result-ad-note');
@@ -429,6 +443,7 @@ export class ResultScene extends Phaser.Scene {
   /** テスト用の広告（ブラウザ版・本物の広告が無いとき）：数秒数えて終わる。途中で閉じると受け取れない */
   private fakeAd(done: (ok: boolean) => void) {
     const root = this.add.container(0, 0).setDepth(6500).setName('result-fake-ad');
+    portraitPage(this,[band(78,644,195,1085)],root);
     const dim = this.add.rectangle(640, 360, 2560, 1440, 0x050308, 0.94).setInteractive();
     const box = this.add.graphics();
     box.fillStyle(0x1c1426, 1).fillRoundedRect(240, 140, 800, 440, 16).lineStyle(3, 0xff9a40, 1).strokeRoundedRect(240, 140, 800, 440, 16);

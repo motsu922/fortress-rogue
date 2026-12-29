@@ -64,7 +64,6 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
   const resume=roster?.journey?.resume;
   const party:ValleyHero[] = resume ? resume.battle.heroes.map(h=>h.def) : [...(stage?.party ?? PARTY)];
   if(roster && stage) {
-    byId('turn').hidden=true;
     byId('loading').textContent=stage.name+'　読み込み中…';
     if(roster.session.cleared) {
       const receipt=document.createElement('p');
@@ -116,6 +115,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
   let requestId=0, prepared:{index:number; hero:ValleyHero}|undefined;
   const world=byId('world');
   world.classList.toggle('journey',!!roster?.journey);
+  world.classList.toggle('standalone',!roster);
   let receipt:HTMLElement|undefined;
   if(roster?.session.cleared) {
     receipt=document.createElement('div');
@@ -237,6 +237,21 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
   };
   const members = party.map((p, i) => card(p, i));
   const rivals = (stage?.rivals ?? []).map((p, i) => card(p, i, true));
+  const record=!roster && valley && !duel ? document.createElement('section') : null;
+  const totals=record?party.map(p=>{
+    const line=document.createElement('div');
+    line.textContent=p.name;
+    const dealt=document.createElement('b'), taken=document.createElement('span');
+    line.append(dealt,taken); record.append(line);
+    return {dealt,taken};
+  }):[];
+  if(record){
+    record.id='battle-totals';
+    const head=document.createElement('div');
+    head.innerHTML='<strong>戦績</strong><b>与ダメージ</b><span>被ダメージ</span>';
+    record.prepend(head);
+    byId('hud').append(record);
+  }
   (byId('attack').firstElementChild as HTMLImageElement).src = art.images.sword.src;
   // 小画面で闘技場を開閉した時も、上の戦場を縦につぶさず足元とタップ位置を揃える。
   function fitField() {
@@ -244,7 +259,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
     const height = clamp(Math.round(h * 1280 / window.innerWidth), 570, 870);
     if (field.height !== height) field.height = height;
   }
-  if (bench) {
+  {
     const observer = new ResizeObserver(() => { if (vertical && !signal.aborted) fitField(); });
     observer.observe(field);
     signal.addEventListener('abort', () => observer.disconnect(), { once: true });
@@ -252,9 +267,8 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
   function size() {
     bar?.cancel();
     cancelRelay();
-    vertical=!!bench && window.innerHeight>window.innerWidth;
+    vertical=window.innerHeight>=window.innerWidth;
     world.classList.toggle('vertical',vertical);
-    byId('turn').hidden=vertical;
     bench?.show(vertical);
     const factor = window.innerWidth / 1280;
     fitField();
@@ -265,7 +279,6 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
     const style = byId('world').style;
     for (const side of ['left', 'right', 'bottom']) style.setProperty('--' + side,
       'max(' + (side === 'bottom' ? 21 : 30) + 'px, calc(env(safe-area-inset-' + side + ',0px) / ' + factor + '))');
-    if (!vertical && window.innerHeight > window.innerWidth && started && !paused) pause();
   }
   function announce(text: string, duration = 2) {
     message = text; until = battle.time + duration;
@@ -526,6 +539,10 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
     bar?.update(g.focus);
     [...members, ...rivals].forEach((el, i) => {
       const h = i < members.length ? g.heroes[i] : g.rival!.heroes[i - members.length];
+      if(vertical && totals[i]) {
+        setText(totals[i].dealt,String(h.damage));
+        setText(totals[i].taken,String(h.hurt));
+      }
       el.disabled = !h.hp;
       el.classList.toggle('selected', g.manual && i === g.selected);
       el.classList.toggle('ready', !valley && !h.skill);

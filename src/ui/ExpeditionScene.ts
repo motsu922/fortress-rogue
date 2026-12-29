@@ -1,3 +1,4 @@
+import { portraitBackdrop, portraitPage, band, grid } from './portraitLayout';
 import { passiveOf } from '../data/passives';
 import { modeOpen } from '../meta/modeUnlock';
 import Phaser from 'phaser';
@@ -102,6 +103,7 @@ export class ExpeditionScene extends Phaser.Scene {
     veil.fillStyle(0x0e0a16, 0.35);
     veil.fillRect(-640, -360, 2560, 1440);
     const run = this.run;
+    portraitBackdrop(this, 'ui/menu_bg_camp.webp');
     headerBar(this, `遠征 ─ 深度 ${run.depth}`);
     menuDock(this);
     // 遠征の金貨：金貨のアイコン＋数（DECISIONS 681）
@@ -373,6 +375,14 @@ export class ExpeditionScene extends Phaser.Scene {
       : openModal(this, kindLabel(n.kind), { w: 820, h: 440, onClose: () => (this.modal = null) });
     const { c, x, y } = this.modal;
     const col = KIND_COLOR[n.kind];
+    // マスの絵 → 説明・敵情報 → 決定。ボタンだけ独立させて押せる幅を確保。
+    portraitPage(this,art?[
+      band(y+55,y+377,x+12,x+510),band(y+54,y+340,x+510,x+950),
+      band(y+355,y+448,x+563,x+885,.73),
+    ]:[
+      band(y+85,y+298,x+24,x+236,.48),band(y+50,y+317,x+240,x+810),
+      band(y+322,y+418,477,803,.73),
+    ],this.modal.root);
     // 文の左端・幅
     let tx = x + 250;
     let tw = 530;
@@ -442,7 +452,8 @@ export class ExpeditionScene extends Phaser.Scene {
   }
 
   private showChoices(choices: BlessingId[]) {
-    const { c } = openModal(this, '祝福を1つ選ぶ', { w: 1060, h: 560, closable: false });
+    const { c,root } = openModal(this, '祝福を1つ選ぶ', { w: 1060, h: 560, closable: false });
+    portraitPage(this,[band(96,171,300,980),...grid(190,198,300,312,3,choices.length),band(511,610,485,795,.66)],root);
     c.add(textJP(this, 640, 128, 'この遠征の間、パーティ全員に効く（重ねて取ると重なる）', 20, COLORS.dim).setOrigin(0.5));
     choices.forEach((id, i) => {
       const b = BLESSINGS[id];
@@ -487,6 +498,7 @@ export class ExpeditionScene extends Phaser.Scene {
     if (!id) {
       const m = openModal(this, '秘宝を1つ選ぶ', { w: 1060, h: 560, closable: false });
       const c = m.c;
+      portraitPage(this,[band(100,185,198,1082),...grid(640-choices.length*150,186,300,324,3,choices.length),band(512,610,460,820,.62)],m.root);
       modalBackdrop(this, m, 'ev_relic_altar', 0.5);
       c.add(textJP(this, 640, 128, '仲間の1人に持たせると、遠征の間その仲間の戦い方が変わる（1人2つまで）', 20, COLORS.dim).setOrigin(0.5));
       choices.forEach((rid, i) => {
@@ -524,6 +536,9 @@ export class ExpeditionScene extends Phaser.Scene {
     const r = RELICS[id];
     const m = openModal(this, `${r.name}を誰に持たせる？`, { w: 1060, h: 560, closable: false });
     const c = m.c;
+    const count=this.run.party.length;
+    portraitPage(this,[band(82,166,127,1123),...grid(640-count*160,166,320,336,3,count),
+      ...(!bought||choices.length>1?[band(515,605,505,775,.58)]:[])],m.root);
     c.add(relicIcon(this, 180, 126, id, 76));
     c.add(textJP(this, 660, 128, r.text, 20, COLORS.text, { wordWrap: { width: 840, useAdvancedWrap: true }, align: 'center' }).setOrigin(0.5));
     const run = this.run;
@@ -575,6 +590,7 @@ export class ExpeditionScene extends Phaser.Scene {
   private overlay(title: string, sub: string, art?: Parameters<typeof modalBackdrop>[2]) {
     const m = openModal(this, title, { w: 1000, h: 600, closable: false });
     const { c, y } = m;
+    if(art==='ev_merchant') portraitPage(this,[band(98,186,360,920),...grid(175,195,310,150,3,6),band(522,650,395,885,.75)],m.root);
     if (art) modalBackdrop(this, m, art, 0.38);
     c.add(textJP(this, 640, y + 60, sub, 21, COLORS.text, { wordWrap: { width: 900, useAdvancedWrap: true }, align: 'center', lineSpacing: 4 }).setOrigin(0.5, 0));
     return c;
@@ -679,6 +695,7 @@ export class ExpeditionScene extends Phaser.Scene {
     const lo = legendOdds(st);
     const L = EXPEDITION_REWARDS.legend;
     const m = openModal(this, peek ? `今回の目玉 ─ 深度 ${run.depth}` : `出発前 ─ 深度 ${run.depth}`, { w: 1180, h: 640, closable: peek, onClose: () => (this.modal = null) });
+    portraitPage(this,[band(80,573,60,472,.65),band(80,573,472,1216),...(peek?[]:[band(573,671,62,839)])],m.root);
     this.modal = m;
     const { c, x, y } = m;
     // 左：目玉の伝説の装備

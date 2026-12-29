@@ -1,3 +1,4 @@
+import { portraitPage, band } from './portraitLayout';
 /**
  * 会話の場面（ストーリーの戦闘の前後）：一枚絵を左右に立たせ、下の枠に名前とせりふ。タップで次へ、「スキップ」で終わり。
  * 一枚絵の無いキャラ（モンスター）はドット絵を大きく出す。DECISIONS 176。
@@ -17,7 +18,7 @@ import { loadPortraitFile, loadPortrait, loadStoryFace, portraitBox } from './po
 import { storyBackdrop } from './storyArt';
 import { COLORS, NeonButton, drawCard, textJP } from './widgets';
 
-const BOX = { x: 40, y: 520, w: 1200, h: 180 };
+const wideBox = { x: 40, y: 520, w: 1200, h: 180 };
 
 export function speakerName(l: StoryLine): string {
   if (l.name) return l.name;
@@ -28,12 +29,16 @@ export function speakerName(l: StoryLine): string {
 
 /** 会話を流す。終わったら onDone（スキップでも） */
 export function playDialogue(scene: Phaser.Scene, lines: readonly StoryLine[], onDone: () => void, stageId?: string): Phaser.GameObjects.Container {
+  const tall=scene.scale.height>=scene.scale.width;
+  const BOX=tall?{x:303,y:622,w:674,h:342}:wideBox;
   const root = scene.add.container(0, 0).setDepth(6000).setName('dialogue');
+  if(tall) portraitPage(scene,[band(-272,990,290,990)],root);
   // 後ろの画面（章のカードなど）が透けてごちゃつかないよう、しっかり暗くする（DECISIONS 477。前は 0.55）
   const dim = scene.add.rectangle(640, 360, 2560, 1440, 0x08060c, 0.8).setInteractive();
   root.add(dim);
   // 一枚絵の背景（行の cg で切り替え。'none' で消す）
   const cgLayer = scene.add.container(0, 0).setName('dialogue-art');
+  if(tall) cgLayer.setPosition(290,-194).setScale(700/1280);
   root.add(cgLayer);
   let cgNow = '';
   const setCg = (id: StoryLine['cg']) => {
@@ -51,6 +56,7 @@ export function playDialogue(scene: Phaser.Scene, lines: readonly StoryLine[], o
     scene.time.delayedCall(320, () => old.forEach((o) => o.active && o.destroy()));
   };
   const stage = scene.add.container(0, 0);
+  if(tall) stage.setY(80);
   root.add(stage);
   const g = scene.add.graphics();
   drawCard(g, BOX.x, BOX.y, BOX.w, BOX.h, 'plain');
@@ -58,7 +64,7 @@ export function playDialogue(scene: Phaser.Scene, lines: readonly StoryLine[], o
   const plate = scene.add.graphics();
   root.add(plate);
   const name = textJP(scene, BOX.x + 40, BOX.y - 2, '', 24, COLORS.yellow).setOrigin(0, 0.5).setStroke('#1a0e06', 6);
-  const body = textJP(scene, BOX.x + 40, BOX.y + 34, '', 26, COLORS.text, { wordWrap: { width: BOX.w - 236, useAdvancedWrap: true }, lineSpacing: 10 }).setName('dialogue-text');
+  const body = textJP(scene, BOX.x + 40, BOX.y + 34, '', tall?28:26, COLORS.text, { wordWrap: { width: BOX.w - (tall?80:236), useAdvancedWrap: true }, lineSpacing: 10 }).setName('dialogue-text');
   const next = textJP(scene, BOX.x + BOX.w - 30, BOX.y + BOX.h - 18, '▼', 22, COLORS.yellow).setOrigin(1, 1);
   scene.tweens.add({ targets: next, y: next.y + 6, duration: 420, yoyo: true, repeat: -1 });
   root.add([name, body, next]);
@@ -73,7 +79,7 @@ export function playDialogue(scene: Phaser.Scene, lines: readonly StoryLine[], o
     s.obj?.destroy();
     s.who = tag;
     s.obj = null;
-    const x = k === 'l' ? 250 : 1030;
+    const x = tall ? (k==='l'?470:810) : k === 'l' ? 250 : 1030;
     const load = boss ? (cb: (key: string) => void) => loadPortraitFile(scene, tag, 'bosses/' + stageId + '.webp', cb)
       : face ? (cb: (key: string) => void) => loadStoryFace(scene, face, cb) : who && hasPortrait(who) ? (cb: (key: string) => void) => loadPortrait(scene, who, cb) : null;
     if (load) {
@@ -122,7 +128,12 @@ export function playDialogue(scene: Phaser.Scene, lines: readonly StoryLine[], o
       speaking = k;
     } else speaking = null;
     tint();
-    cgLayer.setAlpha(side.l.who || side.r.who ? 0.3 : 1);
+    const cast=!!(side.l.who || side.r.who);
+    cgLayer.setAlpha(cast?0.46:1);
+    if(tall){
+      cgLayer.setY(cast?-210:180);
+      portraitPage(scene,[band(cast?-222:168,990,290,990)],root);
+    }
     const n = speakerName(l);
     name.setText(n);
     plate.clear();
@@ -132,7 +143,8 @@ export function playDialogue(scene: Phaser.Scene, lines: readonly StoryLine[], o
     }
     // 名前つきの語り（一枚絵がまだ無い人。DECISIONS 413）は、ふつうのセリフと同じ字にする
     const narration = l.who === 'narr' && !l.name;
-    body.setText(l.text).setColor(narration ? '#e8dcc0' : '#ffffff').setFontStyle(narration ? 'italic' : 'normal');
+    body.setScale(1).setText(l.text).setColor(narration ? '#e8dcc0' : '#ffffff').setFontStyle(narration ? 'italic' : 'normal');
+    if(tall && body.height>211) body.setScale(211/body.height);
   };
   let done = false;
   const finish = () => {
@@ -146,7 +158,7 @@ export function playDialogue(scene: Phaser.Scene, lines: readonly StoryLine[], o
     show();
   });
   // 挿絵の顔や紋章を隠さないように、せりふ枠の右側をボタン用に空ける（DECISIONS 760）。
-  const skip = new NeonButton(scene, BOX.x + BOX.w - 96, BOX.y + 48, { w: 140, h: 48, label: 'スキップ', size: 18, accent: COLORS.dim, onPress: finish }).setName('dialogue-skip');
+  const skip = new NeonButton(scene, BOX.x + BOX.w - 96, tall?BOX.y+BOX.h-50:BOX.y + 48, { w: 140, h: tall?64:48, label: 'スキップ', size: tall?23:18, accent: COLORS.dim, onPress: finish }).setName('dialogue-skip');
   root.add(skip);
   scene.input.keyboard?.on('keydown-ENTER', () => !done && show());
   if (!lines.length) {

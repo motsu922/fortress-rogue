@@ -1,3 +1,4 @@
+import { portraitBackdrop, portraitPage, band, shopPage, portraitNotice } from './portraitLayout';
 /**
  * ショップ（DECISIONS 182）：日替わり（広告で品ぞろえアップ）・強化パック（ダイヤ）・ダイヤ（広告・購入）。
  * 広告と購入は platform/monetize の差し込み口を通す。差し込まれていなければテスト用の仮の画面（本物のお金は動かない）。
@@ -97,10 +98,12 @@ export class ShopScene extends Phaser.Scene {
 
   create() {
     fadeIn(this);
+    portraitPage(this,shopPage(this.tab));
     services.bg?.setTheme('twilightHighland');
     if (this.textures.exists(BG_KEY)) coverScreen(this, this.add.image(640, 360, BG_KEY));
     const veil = this.add.graphics();
     veil.fillStyle(0x140a1c, this.textures.exists(BG_KEY) ? 0.5 : 0.6).fillRect(-640, -360, 2560, 1440);
+    portraitBackdrop(this, 'shop/bg.webp');
     headerBar(this, 'ショップ', '毎日0時に回数と品ぞろえが新しくなる');
     menuDock(this);
     walletBar(this, 1256, 6, { size: 18 });
@@ -144,6 +147,7 @@ export class ShopScene extends Phaser.Scene {
   }
 
   private toast(text: string, color: number = COLORS.yellow) {
+    if(portraitNotice(this,text,color)) return;
     const t = textJP(this, 640, 360, text, 30, color, { align: 'center' }).setOrigin(0.5).setStroke('#140a1c', 8).setDepth(7000);
     this.tweens.add({ targets: t, y: 320, alpha: 0, delay: 900, duration: 500, onComplete: () => t.destroy() });
   }
@@ -236,6 +240,11 @@ export class ShopScene extends Phaser.Scene {
     g.lineStyle(2, 0xd8b060, 1).strokeRoundedRect(-135, -37, 270, 74, 14);
     b.add([g, textJP(this, 0, 0, line, 17, 0x2a1606, { align: 'center' }).setOrigin(0.5).setName('keeper-line')]);
     this.bubble = b;
+    if(this.scale.height>=this.scale.width){
+      // 商品と干渉しない専用の段。リアクションは元の座標のまま動かす。
+      if(this.keeper) this.add.container(145,-266,[this.keeper]).setScale(.32);
+      b.setPosition(706,-133);
+    }
   }
 
   /** 店主がひとこと言って、ぴょんと跳ねる（日替わりのタブのとき） */
@@ -451,6 +460,7 @@ export class ShopScene extends Phaser.Scene {
   /** テスト用の広告：数秒数えて終わる。途中で閉じると受け取れない */
   private fakeAd(done: (ok: boolean) => void) {
     const root = this.add.container(0, 0).setDepth(6500).setName('shop-fake-ad');
+    portraitPage(this,[band(78,644,195,1085)],root);
     const dim = this.add.rectangle(640, 360, 2560, 1440, 0x050308, 0.94).setInteractive();
     const box = this.add.graphics();
     box.fillStyle(0x1c1426, 1).fillRoundedRect(240, 140, 800, 440, 16).lineStyle(3, 0xff9a40, 1).strokeRoundedRect(240, 140, 800, 440, 16);

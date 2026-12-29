@@ -1,4 +1,5 @@
 import './meadow.css';
+import './storyPortrait.css';
 import '@fontsource/mochiy-pop-one/latin-400.css';
 import '@fontsource/dotgothic16';
 import { MeadowSound } from './assets';

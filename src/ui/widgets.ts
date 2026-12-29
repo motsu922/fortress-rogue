@@ -1,3 +1,5 @@
+import { readingPanel } from './readingPanel';
+import { portraitPage, band } from './portraitLayout';
 import Phaser from 'phaser';
 import { buttonSkin, starStrip } from './menuTrim';
 import { wrapJP } from './wrapJP';
@@ -42,13 +44,14 @@ export function textJP(scene: Phaser.Scene, x: number, y: number, s: string, siz
   const ww = opts.wordWrap;
   const style = ww?.width && !ww.callback ? { ...opts, wordWrap: { width: ww.width, callback: (t: string, o: Phaser.GameObjects.Text) => wrapJP(t, ww.width!, (x) => o.context.measureText(x).width) } } : opts;
   // 縮小される操作盤の小さな文字だけ端末のゴシック体を使う。キャラやアイコンは従来のドット表示。
-  const compact = (scene.scene.key === 'Select' || scene.scene.key === 'Hud') && size <= 24;
+  const tall = scene.scale.height >= scene.scale.width;
+  const compact = (tall || scene.scene.key === 'Select' || scene.scene.key === 'Hud') && size <= 24;
   const t = scene.add.text(x, y, s, {
     fontFamily: compact ? '"Hiragino Sans", "Meiryo", sans-serif' : FONT_JP,
     fontStyle: compact ? 'bold' : 'normal',
     fontSize: `${Math.max(MIN_JP, size)}px`, color: css(color), ...style, resolution: 2,
   });
-  if (compact) t.texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
+  if (compact || tall) t.texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
   return t;
 }
 
@@ -582,6 +585,9 @@ export function openModal(scene: Phaser.Scene, title: string, opts: { w?: number
   c.add(body);
   const x = (1280 - w) / 2;
   const y = (720 - h) / 2;
+  const tall=scene.scale.height>=scene.scale.width;
+  if(tall)c.setData('portrait-heading',true);
+  portraitPage(scene,[band(y-5,y+h+8,x-8,x+w+8)],c);
   const inner = scene.add.container(-640, -360);
   body.add(inner);
   const g = scene.add.graphics();
@@ -595,17 +601,24 @@ export function openModal(scene: Phaser.Scene, title: string, opts: { w?: number
   pg.fillStyle(GOLD, 1);
   diamond(pg, 640 - plateW / 2, y + 3, 7);
   diamond(pg, 640 + plateW / 2, y + 3, 7);
-  inner.add([g, pg, textJP(scene, 640, y + 3, title, 28, COLORS.yellow).setOrigin(0.5).setStroke('#1a0e06', 6)]);
+  const label=textJP(scene,640,y+3,title,28,COLORS.yellow).setOrigin(.5).setStroke('#1a0e06',6);
+  if(tall){
+    pg.clear();
+    drawFrame(pg,304,-254,672,86,.99,0x241c34);
+    const room=opts.closable===false?614:464;
+    label.setPosition(323+room/2,-211).setScale(Math.min(1,room/label.width));
+  }
+  inner.add([g,pg,label]);
   const close = () => {
     c.destroy(true);
     opts.onClose?.();
   };
   if (opts.closable !== false) {
-    const btn = new NeonButton(scene, x + w - 78, y + 44, { w: 120, h: 54, label: '閉じる', size: 20, accent: COLORS.magenta, onPress: close }).setName('modal-close');
+    const btn = new NeonButton(scene, tall?888:x + w - 78, tall?-211:y + 44, { w: tall?140:120, h: tall?66:54, label: '閉じる', size: tall?23:20, accent: COLORS.magenta, onPress: close }).setName('modal-close');
     inner.add(btn);
   }
   if (!opts.instant) {
-    body.setScale(0.9).setAlpha(0);
+    body.setScale(tall?1:0.9).setAlpha(0);
     dim.setAlpha(0);
     scene.tweens.add({ targets: body, scale: 1, alpha: 1, duration: 180, ease: 'Back.out' });
     scene.tweens.add({ targets: dim, alpha: 1, duration: 150 });
@@ -644,7 +657,8 @@ export function fadeIn(scene: Phaser.Scene, ms = 220) {
  */
 export function openZoomText(scene: Phaser.Scene, title: string, body: string) {
   audio.select();
-  const layer = scene.add.container(0, 0).setDepth(2000).setScrollFactor(0).setName('zoom-text');
+  if(scene.scale.height>=scene.scale.width) return readingPanel(scene,title,[['',body]]);
+  const layer = scene.add.container(0, 0).setDepth(2000).setName('zoom-text');
   const dim = scene.add.graphics();
   dim.fillStyle(0x07040c, 0.78);
   dim.fillRect(-640, -360, 2560, 1440);

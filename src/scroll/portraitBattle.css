@@ -1,0 +1,49 @@
+/* 編成パネルのないイベント、遠征、風車の丘は下に戦績を置く。 */
+#battle-totals {display:none}
+#world.standalone.vertical {
+  --play:min(67vw,37vh);
+  --cards:clamp(174px,27vh,235px);
+  & #start div {padding-inline:12px;text-align:center}
+  & #battle-totals {
+    display:grid;position:absolute;inset:calc(var(--deck) + var(--cards) + 50px) 10px calc(var(--foot) + 7px);
+    grid-template-rows:repeat(4,1fr);max-height:195px;
+    border:1px solid #bd9f74;border-radius:9px;background:linear-gradient(145deg,#253953,#11192e);
+    padding:3px 12px;overflow:hidden;font-size:clamp(12px,3.7vw,17px);
+    & div {display:grid;align-items:center;grid-template-columns:repeat(3,1fr);border-bottom:1px solid #b7c4ed25}
+    & div:last-child {border:0}
+    & div:first-child {color:#fae5b8;font-size:12px}
+    & b,& span {text-align:right}
+    & div:not(:first-child) b {color:#ffdc82}
+    & div:not(:first-child) span {color:#b5d6ff}
+  }
+  &:not(.started) #battle-totals {bottom:calc(var(--foot) + 52px)}
+  & #loot {top:calc(var(--head) + 4px);right:10px;font-size:14px;gap:4px}
+  & #loot i {width:15px;height:15px}
+  & #panel .result {grid-template-columns:42px 1fr 1.1fr 1fr;font-size:12px;min-height:48px}
+  & #panel .result img {width:40px;height:44px;object-fit:cover;object-position:50% 14%}
+  & #stage #place {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:calc(100vw - 209px)}
+  &.duel {
+    --team:clamp(100px,19vh,194px);
+    --head:calc(var(--safe) + 50px + var(--team) + max(0px,(100dvh - var(--safe) - var(--foot) - 50px - var(--play) - var(--team)*2)/2));
+    & #stage #place {max-width:calc(100vw - 111px)}
+    & :is(#rivals,#party) {inset:auto 0;height:var(--team);align-items:flex-end;justify-content:space-evenly;gap:0;
+      padding-bottom:30px;border-block:1px solid #dcb5817a;background:linear-gradient(#162041,#21385b)}
+    & #rivals {top:calc(var(--head) - var(--team));background:linear-gradient(#301933,#5a2639)}
+    & #party {top:var(--deck)}
+    & .member {height:55%;width:26vw}
+    & .member .crop {inset:auto auto 0 50%;width:190px;height:168px;translate:-50% 0;scale:.74;transform-origin:bottom center}
+    & .member b {font-size:13px;bottom:-22px}
+    & #hud #command {display:none}
+  }
+}
+@media (max-height:810px) {
+  #world.standalone.vertical.duel .member .crop {scale:.56}
+}
+@media (max-height:635px) {
+  #world.standalone.vertical.duel .member .crop {scale:.42}
+  #world.standalone.vertical #battle-totals {display:none}
+}
+@media (max-height:700px) {
+  #world.standalone.vertical:not(.started) #battle-totals {display:none}
+  #world.standalone.vertical {--play:min(66vw,34vh)}
+}

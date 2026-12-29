@@ -32,7 +32,7 @@ export function playValley(stage?: ValleyStage, backLabel = 'ホームへ', loot
   const page = new DOMParser().parseFromString(html, 'text/html');
   page.body.querySelector('script')?.remove();
   const style = document.createElement('style');
-  style.textContent = css + (roster ? portraitCss : '');
+  style.textContent = css + portraitCss;
   const back = document.createElement('button');
   back.id = 'trial-back';
   back.textContent = '‹ '+backLabel;
@@ -88,7 +88,7 @@ export function openValleySession(backLabel: string, extraCss = ''): ValleySessi
   host.id = 'valley-trial';
   const root = host.attachShadow({ mode: 'open' });
   const style = document.createElement('style');
-  style.textContent = css + extraCss;
+  style.textContent = css + portraitCss + extraCss;
   const layer = document.createElement('div');
   layer.id = 'route-layer';
   layer.hidden = true;

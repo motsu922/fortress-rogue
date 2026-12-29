@@ -1,3 +1,4 @@
+import { portraitPage, band } from './portraitLayout';
 import Phaser from 'phaser';
 import { heroTypeIcon } from './heroType';
 import { PORTRAIT_H, PORTRAIT_W, hasPortrait, portraitKey, portraitUrl, storyFaceKey, storyFaceUrl, type StoryFace } from '../data/portraits';
@@ -120,6 +121,12 @@ export function showPortraitFull(scene: Phaser.Scene, id: TankId) {
     root.add([dim, frame, img, name, role, hint]);
     heroTypeIcon(scene, id, 640 - PORTRAIT_W * s / 2, 60, 64, root);
     root.setName('portrait-full');
+    if(scene.scale.height>=scene.scale.width){
+      name.setOrigin(.5,0).setPosition(640,738);
+      role.setOrigin(.5,0).setPosition(640,752+name.height).setWordWrapWidth(600,true);
+      hint.setY(998);
+      portraitPage(scene,[band(-90,1020,311,969)],root);
+    }
     scene.tweens.add({ targets: img, alpha: 1, scale: s, duration: 220, ease: 'Quad.out' });
     dim.on('pointerdown', () => root.destroy(true));
   });

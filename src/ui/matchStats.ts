@@ -1,3 +1,4 @@
+import { portraitPage, band, row } from './portraitLayout';
 import type Phaser from 'phaser';
 import { PLAYER_TEAM } from '../core/types';
 import type { ResultBattle as Battle } from '../core/battleResult';
@@ -23,6 +24,7 @@ export function showMatchStats(scene: Phaser.Scene, battle: Battle, allies: Perf
   enemy: NonNullable<ReturnType<typeof matchOpponent>>, onClose: () => void) {
   const m = openModal(scene, '敵味方の戦績', { w: 1120, h: 634, onClose });
   m.root.setName('match-modal');
+  portraitPage(scene,[band(75,128,268,1012),band(128,664,100,795),row([100,128,455,664],[795,128,1165,664])],m.root);
   const content = scene.add.container(0, 0).setName('match-table');
   m.c.add(content);
   const label = (x: number, y: number, s: string, size: number, color: number, width: number, origin = .5) => {

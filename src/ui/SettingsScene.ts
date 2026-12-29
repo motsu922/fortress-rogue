@@ -1,3 +1,5 @@
+import { readingPanel } from './readingPanel';
+import { portraitBackdrop } from './portraitLayout';
 import { nameDialog } from './nameDialog';
 import { playerName } from '../meta/pvp';
 import { loadMenuBg, menuBg } from './menuBg';
@@ -40,6 +42,7 @@ export class SettingsScene extends Phaser.Scene {
     fadeIn(this);
     menuBg(this, 'guild');
     // どの画面からでも開ける（DECISIONS 267）：上の帯・所持・メニューのアイコン
+    portraitBackdrop(this);
     headerBar(this, '設定', '音・画質・データ');
     walletBar(this, 1256, 6, { size: 18 });
     menuDock(this);
@@ -132,9 +135,11 @@ export class SettingsScene extends Phaser.Scene {
   }
 
   private showCrashes() {
-    const modal = openModal(this, '不具合の記録', { w: 1180, h: 640 });
+
     const text = crashRecords().slice(-4).reverse().map((r) =>
       `${new Date(r.at).toLocaleString('ja-JP')}　${r.where} ${r.scene}　${r.count}回\n${r.message.slice(0, 160)}\n${r.stack.split('\n').slice(1, 4).map((l) => l.trim().slice(0, 100)).join('\n')}`).join('\n\n');
+    if(this.scale.height>=this.scale.width) return readingPanel(this,'不具合の記録',[['',text]]);
+    const modal = openModal(this, '不具合の記録', { w: 1180, h: 640 });
     modal.c.add(textJP(this, 640, 130, text, 16, COLORS.text, { wordWrap: { width: 1080, useAdvancedWrap: true }, lineSpacing: 3 }).setOrigin(0.5, 0).setName('crash-text'));
   }
 

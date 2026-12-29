@@ -1,0 +1,21 @@
+.reading-panel {
+  padding:0;background:linear-gradient(150deg,#232a45,#14182d);
+  color:#f9f3e5;border:1px solid #d4b477;border-radius:15px;
+  width:min(92vw,560px);font:15px/1.75 system-ui,sans-serif;
+  box-shadow:0 12px 30px #05051890;overflow:hidden;
+}
+.reading-panel::backdrop {background:#080817bc}
+.reading-panel header {
+  padding:12px 14px;display:flex;align-items:center;justify-content:space-between;
+  gap:10px;border-bottom:1px solid #efe3ff26;color:#ffde94;font-size:17px
+}
+.reading-panel button {
+  padding:8px 12px;min-height:42px;white-space:nowrap;color:#ffedcd;font:14px system-ui;
+  border:1px solid #b09463;border-radius:8px;background:#323552;touch-action:manipulation
+}
+.reading-panel article {
+  padding:0 18px 8px;max-height:calc(84dvh - 94px);overflow:auto;
+  touch-action:pan-y;overscroll-behavior:contain;white-space:pre-line;overflow-wrap:anywhere
+}
+.reading-panel h3 {font-size:16px;color:#ffda8c;margin:18px 0 4px}
+.reading-panel p {margin:6px 0 18px}

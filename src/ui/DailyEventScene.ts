@@ -1,3 +1,4 @@
+import { portraitBackdrop, portraitPage, header, band, grid, portraitNotice } from './portraitLayout';
 /**
  * 日替わりの収集イベント（DECISIONS 470）：今日のイベントの3段（初級・中級・上級）を選んで挑む。土日は5つのポスターから選ぶ。
  * 入場は1日 DAILY_EVENT.perDay 回（段・種類で共通。戦闘が始まったときに1回使う）。広告1回で +1 回（1日 adPerDay 回まで）。
@@ -61,6 +62,7 @@ export class DailyEventScene extends Phaser.Scene {
     veil.fillStyle(0x10081a, ev ? 0.62 : 0.7);
     veil.fillRect(-640, -360, 2560, 1440);
 
+    portraitBackdrop(this, 'events/'+(ev?.poster??'daily_weekend')+'.webp');
     const left = dailyEventLeft(save);
     headerBar(this, 'イベント', `今日の収集イベント・今日あと${left}回`);
     menuDock(this);
@@ -78,6 +80,7 @@ export class DailyEventScene extends Phaser.Scene {
   /** 土日：5つのポスターから選ぶ */
   private drawChooser(kinds: DailyEventKind[]) {
     textJP(this, 640, 84, `週末は${kinds.length}つ全部の扉が開いています。今日の回数はどれに使っても同じです`, 19, COLORS.text).setOrigin(0.5, 0).setStroke('#1a0e06', 4);
+    portraitPage(this,[...header,band(61,126,165,1115),...grid(25,131,410,242,3,6),band(629,720,406,1265),band(629,720,0,219,.38)]);
     const W = 380;
     const H = 214;
     // 6つ（宝晶の大発生を足した。DECISIONS 478）なら 3つずつ2段
@@ -214,6 +217,7 @@ export class DailyEventScene extends Phaser.Scene {
   }
 
   private toast(text: string, color: number) {
+    if(portraitNotice(this,text,color)) return;
     const t = textJP(this, 640, 360, text, 30, color, { align: 'center' }).setOrigin(0.5).setStroke('#140a1c', 8).setDepth(7000);
     this.tweens.add({ targets: t, y: 320, alpha: 0, delay: 900, duration: 500, onComplete: () => t.destroy() });
   }
@@ -221,6 +225,7 @@ export class DailyEventScene extends Phaser.Scene {
   /** テスト用の広告：数秒数えて終わる。途中で閉じると受け取れない（ショップと同じ） */
   private fakeAd(done: (ok: boolean) => void) {
     const root = this.add.container(0, 0).setDepth(6500).setName('daily-fake-ad');
+    portraitPage(this,[band(78,644,195,1085)],root);
     const dim = this.add.rectangle(640, 360, 2560, 1440, 0x050308, 0.94).setInteractive();
     const box = this.add.graphics();
     box.fillStyle(0x1c1426, 1).fillRoundedRect(240, 140, 800, 440, 16).lineStyle(3, 0xff9a40, 1).strokeRoundedRect(240, 140, 800, 440, 16);

@@ -1,3 +1,4 @@
+import { portraitBackdrop, portraitPage, band, rosterPage, grid, row } from './portraitLayout';
 import { passiveOf } from '../data/passives';
 import { modeOpen } from '../meta/modeUnlock';
 import { gearPreview, STAT_NAMES } from './gearPreview';
@@ -178,11 +179,12 @@ export class SelectScene extends Phaser.Scene {
     const veil = this.add.graphics();
     veil.fillStyle(0x1a0e06, 0.45);
     veil.fillRect(-640, -360, 2560, 1440);
+    portraitBackdrop(this);
     if (this.editOnly) partyTabs(this, 'Select', () => this.scene.start('Training', { back: this.returnData() }));
     else headerBar(
       this,
       '編成',
-      '上の枠へドラッグで交代・左右に払って並べ替え',
+      this.scale.height>=this.scale.width ? '上の枠へドラッグで交代・上下に払って並べ替え' : '上の枠へドラッグで交代・左右に払って並べ替え',
     );
     menuDock(this, { returnData: () => this.returnData() });
     this.drawWallet();
@@ -639,8 +641,11 @@ export class SelectScene extends Phaser.Scene {
     let label: Phaser.GameObjects.Text;
     let over: number | null = null;
     const position = (p: Phaser.Input.Pointer) => {
-      const { x, y } = this.cameras.main.getWorldPoint(p.x, p.y);
-      const i = teamDrop(x, y, p.x - p.downX, p.y - p.downY, from, TEAM_SIZE);
+      const camera = this.cameras.getCamerasBelowPointer(p)[0];
+      const { x, y } = camera?.getWorldPoint(p.x,p.y) ?? {x:-1,y:-1};
+      const tall = this.scale.height>=this.scale.width;
+      const dx=p.x-p.downX, dy=p.y-p.downY;
+      const i = teamDrop(x, y, tall?dy:dx, tall?dx:dy, from, TEAM_SIZE);
       return { x, y, target: i !== null && save.team[i].unit !== u.uid ? i : null };
     };
     bindCard(zone, plate, tap, from === null ? this.turnRoster : undefined, {
@@ -660,7 +665,11 @@ export class SelectScene extends Phaser.Scene {
           floating.add([frame, unitImage(this, -76, 37, u.tank, 0, 2.6 * PORTRAIT_SCALE), name, label]);
           haptic('light');
         }
-        floating.setPosition(Phaser.Math.Clamp(x, 130, 1150), Phaser.Math.Clamp(y + 110, 264, 656));
+        if(this.scale.height>=this.scale.width) {
+          floating.setVisible(x>=0).setPosition(x,y);
+        } else {
+          floating.setPosition(Phaser.Math.Clamp(x, 130, 1150), Phaser.Math.Clamp(y + 110, 264, 656));
+        }
         if (over === target) return;
         over = target;
         outline.clear();
@@ -825,6 +834,7 @@ export class SelectScene extends Phaser.Scene {
     c.removeAll(true);
     const cur = save.team[this.slot].unit;
     const list = this.pages[this.page];
+    portraitPage(this,rosterPage(list.length,this.editOnly));
     list.forEach((u, i) => {
       const id = u.tank;
       const def = TANKS[id];
@@ -933,6 +943,7 @@ export class SelectScene extends Phaser.Scene {
     if (!u) return;
     const name = TANKS[u.tank].name;
     const { c, x, y } = this.openModal(equip ? `${name}の装備変更` : `${name}を編成`);
+    portraitPage(this,[band(92,165,298,982),...grid(76,175,376,366,3,3),band(556,660,423,857,.72)],this.modal!.root);
     c.add(textJP(this, 640, y + 104, '装備は枠に残ります。交代する相手を選んでください。', 23, COLORS.text).setOrigin(0.5));
     save.team.forEach((slot, i) => {
       const cx = x + 224 + i * 376;
@@ -995,6 +1006,7 @@ export class SelectScene extends Phaser.Scene {
     const tank = TANKS[id];
     const col = RARITY_COLOR[tank.rarity];
     const { c, x, y } = this.openModal(`${tank.name}の${tab === 'grow' ? '強化' : '詳細'}`);
+    portraitPage(this,[row([55,32,438,99],[901,32,1100,99]),band(106,682,53,425,.56),band(106,682,425,1225)],this.modal!.root);
     // 一覧を開いた時に選んでいた交代先と、この英雄が今いる枠は別。
     const owner = inTeam(save, uid);
     const equipped = owner >= 0 ? save.team[owner] : undefined;
@@ -1347,6 +1359,7 @@ export class SelectScene extends Phaser.Scene {
     const tank = TANKS[u.tank];
     const { c, x, y } = this.openModal(`${tank.name}の育成`);
     this.heroNav(c, uid, 'detail');
+    portraitPage(this,[row([55,32,438,97],[901,32,1100,97]),band(98,655,67,445,.6),band(98,655,445,1225)],this.modal!.root);
     const g = this.add.graphics();
     drawCard(g, x + 40, y + 70, 360, 520, tank.rarity, { pedestal: { x: x + 220, y: y + 400, w: 200 } });
     c.add(g);
@@ -1470,6 +1483,7 @@ export class SelectScene extends Phaser.Scene {
     dim.fillRect(-640, -360, 2560, 1440);
     const block = this.add.zone(640, 360, 2560, 1440).setInteractive().setName('skill-detail-close');
     block.on('pointerdown', () => layer.destroy(true));
+    portraitPage(this,[band(0,720,153,1127)],layer);
     const W = 940;
     const x = 640 - W / 2;
     const title = textJP(this, x + 34, 0, row.name, 30, sig ? COLORS.yellow : COLORS.text).setStroke('#1a0e06', 5);
@@ -1511,6 +1525,7 @@ export class SelectScene extends Phaser.Scene {
     const tank = TANKS[u.tank];
     const { c, x, y } = this.openModal(`${tank.name}の覚醒`);
     this.heroNav(c, uid, 'detail');
+    portraitPage(this,[row([55,32,438,97],[901,32,1100,97]),band(98,655,67,445,.6),band(98,655,445,1225)],this.modal!.root);
     const need = fusionCost(u);
     const have = soulCount(save, u.tank);
     const byStone = !canFuse(save, u) && canAwakenWithStone(save, u);
@@ -1639,6 +1654,7 @@ export class SelectScene extends Phaser.Scene {
     this.heroNav(c, uid, 'gear');
     const slot = save.team[this.slot];
     const order = new Map(PILOT_LIST.map((p, i) => [p.id, i]));
+    portraitPage(this,[row([55,32,438,97],[901,32,1100,97]),band(95,684,44,625),band(95,684,625,1235)],this.modal!.root);
     const has = (g: GearItem, k: GearKey) => GEAR_MAIN[g.id].key === k || g.opts.some((o) => o.k === k) || baseBonus(g)?.k === k;
     const partAll = save.gear.filter((g) => gearSlot(g) === part);
     // 絞り込みの候補：この部位の持ち物に付いている効果（主効果・オプション）
@@ -2105,6 +2121,7 @@ export class SelectScene extends Phaser.Scene {
     const PH = Math.min(680, 150 + rows * (BH + 8) + 70);
     const px = 640 - PW / 2;
     const py = 360 - PH / 2;
+    portraitPage(this,[band(py+4,py+108,px+18,px+717),...grid(px+20,py+116,BW+10,BH+8,COLS,keys.length),band(py+PH-80,py+PH,340,940)],root);
     const g = this.add.graphics();
     drawFrame(g, px, py, PW, PH, 0.98, 0x241c34);
     root.add(g);
@@ -2138,6 +2155,7 @@ export class SelectScene extends Phaser.Scene {
     const dim = this.add.graphics();
     dim.fillStyle(0x07040c, 0.72).fillRect(-640, -360, 2560, 1440);
     root.add([dim, this.add.zone(640, 360, 2560, 1440).setInteractive()]);
+    portraitPage(this,[band(78,456,161,465,.61),band(78,456,465,1122),band(456,562,161,1122),band(562,655,161,1122)],root);
     const PW = 984;
     const px = 640 - PW / 2;
     const py = 60;
@@ -2255,6 +2273,7 @@ export class SelectScene extends Phaser.Scene {
     const dim = this.add.graphics();
     dim.fillStyle(0x07040c, 0.7).fillRect(-640, -360, 2560, 1440);
     root.add([dim, this.add.zone(640, 360, 2560, 1440).setInteractive()]);
+    portraitPage(this,[band(150,570,328,952)],root);
     const px = 340;
     const py = 170;
     const g = this.add.graphics();

@@ -18,7 +18,8 @@ import { SettingsScene } from './ui/SettingsScene';
 import { TrainingScene } from './ui/TrainingScene';
 import { TitleScene } from './ui/TitleScene';
 import { MailScene, NewsScene } from './ui/InboxScene';
-import { centerUi, LOGICAL_H, LOGICAL_W, services } from './ui/services';
+import { LOGICAL_H, LOGICAL_W, services } from './ui/services';
+import { fitPage, watchLayout } from './ui/portraitLayout';
 import { settings } from './ui/settings';
 import { installLifecycle } from './platform/lifecycle';
 import { installCrashGuard } from './ui/crashGuard';
@@ -51,11 +52,11 @@ export async function startGame(): Promise<void> {
   const game = new Phaser.Game({
     type: Phaser.WEBGL,
     parent: 'game',
-    width: LOGICAL_W,
+    width: window.innerHeight>=window.innerWidth ? 880 : LOGICAL_W,
     height: LOGICAL_H,
     transparent: true,
     pixelArt: true,
-    // 画面いっぱい：縦横比に合わせて 1280×720 より広げる（DECISIONS 201）
+    // 縦持ちでは画面幅に合わせて描画バッファを抑える。
     scale: { mode: Phaser.Scale.EXPAND, autoCenter: Phaser.Scale.CENTER_BOTH },
     input: { activePointers: 3 },
     // Phaser の音（使っていない）を作らない。作ると音の箱（AudioContext）が2つになり、
@@ -66,15 +67,13 @@ export async function startGame(): Promise<void> {
   (window as unknown as { __game: Phaser.Game }).__game = game;
   // 1コマのエラーで画面が固まらないように（DECISIONS 492）
   installCrashGuard(game);
-  // どの画面も 1280×720 の枠を画面の真ん中へ
-  const fit = centerUi;
   game.events.once(Phaser.Core.Events.READY, () => {
     for (const s of game.scene.scenes) {
-      s.events.on(Phaser.Scenes.Events.CREATE, () => fit(s));
-      if (s.sys.isActive()) fit(s);
+      s.events.on(Phaser.Scenes.Events.CREATE, () => watchLayout(s));
+      if (s.sys.isActive()) watchLayout(s);
     }
   });
-  game.scale.on(Phaser.Scale.Events.RESIZE, () => game.scene.getScenes(true).forEach(fit));
+  game.scale.on(Phaser.Scale.Events.RESIZE, () => game.scene.getScenes(true).forEach(fitPage));
   installLifecycle();
   installPowerSave(game);
 }

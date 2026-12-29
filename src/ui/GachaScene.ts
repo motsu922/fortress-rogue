@@ -1,3 +1,5 @@
+import { readingPanel } from './readingPanel';
+import { portraitBackdrop, portraitPage, grid, band, summonPage } from './portraitLayout';
 import { passiveOf } from '../data/passives';
 import { modeOpen } from '../meta/modeUnlock';
 import Phaser from 'phaser';
@@ -102,6 +104,7 @@ export class GachaScene extends Phaser.Scene {
     const veil = this.add.graphics();
     veil.fillStyle(0x1a0e06, 0.4);
     veil.fillRect(-640, -360, 2560, 1440);
+    portraitBackdrop(this);
     this.fx = new Effects(this, 600);
     this.ui = this.add.container(0, 0);
     this.drawUi();
@@ -198,6 +201,7 @@ export class GachaScene extends Phaser.Scene {
 
     // SSR確定召喚券があるときは、ボタンを詰めて券のボタンを出す（DECISIONS 421）
     const tickets = save.ssrTickets ?? 0;
+    portraitPage(this,summonPage(tickets));
     const bw = tickets ? 260 : 300;
     const oneX = tickets ? 425 : 640 - 170;
     const tenX = tickets ? 705 : 640 + 170;
@@ -355,6 +359,7 @@ export class GachaScene extends Phaser.Scene {
     const tw = 96;
     const th = 118;
     const ah = 84;
+    portraitPage(this,[band(87,135,64,1216),...grid(88,135,100,124,11,list.length,6),band(631,683,69,1190)],m.root);
     list.forEach((t, i) => {
       const tx = x + 40 + (i % COLS) * (tw + 4);
       const ty = y + 108 + Math.floor(i / COLS) * (th + 6);
@@ -405,14 +410,24 @@ export class GachaScene extends Phaser.Scene {
   private openRates() {
     if (this.overlay) return;
     audio.select();
-    const m = openModal(this, '提供割合と天井', { w: 900, h: 580, onClose: () => (this.modal = null) });
-    this.modal = m;
-    const { c, x, y } = m;
     const rows: [string, string, number][] = [
       ['SSR', `${(GACHA.rates.SSR * 100).toFixed(0)}%`, RARITY_COLOR.SSR],
       ['SR', `${(GACHA.rates.SR * 100).toFixed(0)}%`, RARITY_COLOR.SR],
       ['R', `${(GACHA.rates.R * 100).toFixed(0)}%`, RARITY_COLOR.R],
     ];
+    const lines = [
+      '・10連は SR 以上が1枠確定',
+      `・SSR が出たら ${Math.round(GACHA.featuredShare * 100)}% で目玉の3体（${FEATURED.map((f) => TANKS[f].name).join('・')}）のどれか`,
+      save.pickup ? `・ピックアップ：${TANKS[save.pickup].name}（${TANKS[save.pickup].rarity} が出たら ${Math.round(GACHA.pickupShare * 100)}% でこのキャラ）` : '・ピックアップ：画面上の「ピックアップを選ぶ」で好きなキャラを1人選ぶと、同じレアリティの半分がそのキャラに',
+      `・${GACHA.pity} 回引くと SSR 確定（天井）。今の召喚はあと ${GACHA.pity - save.pity[this.banner]} 回`,
+      this.banner === 'tank' ? '・初回は英雄、2回目からはその英雄の魂1個。魂は覚醒に使います。赤★6の再召喚は設定で自動的に欠片にできます。' : '・同じ装備が出ると限界突破（最大 +4）。それ以降は金貨に変わる',
+    ];
+    if(this.scale.height>=this.scale.width) return readingPanel(this,'提供割合と天井',[
+      ['出る確率',rows.map(([r,p])=>r+'　'+p).join('　　')],['おまけ',lines.join('\n\n')],
+    ]);
+    const m = openModal(this, '提供割合と天井', { w: 900, h: 580, onClose: () => (this.modal = null) });
+    this.modal = m;
+    const { c, x, y } = m;
     c.add(sectionTitle(this, x + 50, y + 70, '出る確率', 800));
     rows.forEach(([r, p, col], i) => {
       const g = this.add.graphics();
@@ -422,13 +437,6 @@ export class GachaScene extends Phaser.Scene {
       c.add(textJP(this, x + 280 + i * 265, y + 136, p, 30, COLORS.text).setOrigin(1, 0));
     });
     c.add(sectionTitle(this, x + 50, y + 230, 'おまけ', 800));
-    const lines = [
-      '・10連は SR 以上が1枠確定',
-      `・SSR が出たら ${Math.round(GACHA.featuredShare * 100)}% で目玉の3体（${FEATURED.map((f) => TANKS[f].name).join('・')}）のどれか`,
-      save.pickup ? `・ピックアップ：${TANKS[save.pickup].name}（${TANKS[save.pickup].rarity} が出たら ${Math.round(GACHA.pickupShare * 100)}% でこのキャラ）` : '・ピックアップ：画面上の「ピックアップを選ぶ」で好きなキャラを1人選ぶと、同じレアリティの半分がそのキャラに',
-      `・${GACHA.pity} 回引くと SSR 確定（天井）。今の召喚はあと ${GACHA.pity - save.pity[this.banner]} 回`,
-      this.banner === 'tank' ? '・初回は英雄、2回目からはその英雄の魂1個。魂は覚醒に使います。赤★6の再召喚は設定で自動的に欠片にできます。' : '・同じ装備が出ると限界突破（最大 +4）。それ以降は金貨に変わる',
-    ];
     lines.forEach((l, i) => c.add(textJP(this, x + 60, y + 280 + i * 44, l, 22, COLORS.text)));
   }
 
@@ -482,6 +490,7 @@ export class GachaScene extends Phaser.Scene {
     const { c, x, y } = m;
     // 左：全身絵（押すと全画面）。絵が無ければドット絵
     const lx = x + 30;
+    portraitPage(this,[band(72,689,38,425,.61),band(72,689,425,1250)],m.root);
     const aw = 360;
     const ah = 372;
     const g = this.add.graphics();
@@ -655,6 +664,7 @@ export class GachaScene extends Phaser.Scene {
   // ---------- 演出 ----------
   private showCards(results: PullResult[], o: Phaser.GameObjects.Container, cards: Phaser.GameObjects.Container[]) {
     const single = results.length === 1;
+    portraitPage(this,[...(single?[band(105,550,455,825,.75)]:[band(0,55,322,958),...grid(55,56,234,268,5,results.length,3)]),band(597,714,35,756),band(597,714,756,1245,.72)],o);
     const cw = single ? 300 : 220;
     const ch = single ? 360 : 250;
     if (!single) o.add(textJP(this, 640, 30, '英雄の札をタップして編成・強化・覚醒へ', 21, COLORS.yellow).setOrigin(0.5));

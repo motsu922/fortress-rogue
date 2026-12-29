@@ -68,6 +68,18 @@ const CSS = `
 #route-layer .rp-map img {width:1.6em;height:1.6em}
 #route-layer .rp-bless {width:clamp(58px,13vh,110px);height:clamp(58px,13vh,110px);border-radius:50%;display:grid;place-items:center;font-size:clamp(26px,6vh,50px);
   background:radial-gradient(#fff6c8,#ffbf45 55%,#c66b12);color:#5a2a06;text-shadow:none;border:3px solid #fff1bd}
+@media(orientation:portrait){
+  #route-layer .rp-box{max-height:calc(96dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));padding:12px;overscroll-behavior:contain}
+  #route-layer .rp-box *{touch-action:pan-y}
+  #route-layer h2{font-size:19px;margin-inline:5px}
+  #route-layer .rp-map{position:static;margin:0 auto 7px;min-height:38px;font-size:14px}
+  #route-layer .rp-card,#route-layer .rp-card.wide{min-height:120px;width:48%;padding:10px 4px}
+  #route-layer .rp-ic,#route-layer .rp-bless{width:60px;height:60px}
+  #route-layer .rp-card b{font-size:16px}
+  #route-layer .rp-card small,#route-layer p{font-size:13px}
+  #route-layer footer,#route-layer .rp-gain{flex-wrap:wrap;font-size:14px}
+  #route-layer footer button{min-width:110px;font-size:16px}
+}
 `;
 
 /** 遠征の戦闘のマスから、見下ろしで続けて進める。閉じたら遠征の地図（勝敗が付いていれば結果）へ */

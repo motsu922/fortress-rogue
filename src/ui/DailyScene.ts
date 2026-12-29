@@ -1,3 +1,4 @@
+import { portraitBackdrop, portraitNotice } from './portraitLayout';
 /**
  * ミッション（DECISIONS 184）：左にログインボーナス（7日でひと回り）、右に今日のミッション。
  */
@@ -37,6 +38,7 @@ export class DailyScene extends Phaser.Scene {
     fadeIn(this);
     if (!menuBg(this, 'guild')) services.bg?.setTheme('twilightHighland');
     this.add.graphics().fillStyle(0x140a1c, 0.45).fillRect(-640, -360, 2560, 1440);
+    portraitBackdrop(this);
     headerBar(this, 'ミッション', '毎日0時に新しくなる');
     menuDock(this);
     walletBar(this, 1256, 6, { size: 18 });
@@ -69,6 +71,7 @@ export class DailyScene extends Phaser.Scene {
   }
 
   private toast(text: string) {
+    if(portraitNotice(this,text,COLORS.yellow)) return;
     const t = textJP(this, 640, 360, text, 30, COLORS.yellow, { align: 'center' }).setOrigin(0.5).setStroke('#140a1c', 8).setDepth(7000);
     this.tweens.add({ targets: t, y: 320, alpha: 0, delay: 800, duration: 500, onComplete: () => t.destroy() });
   }

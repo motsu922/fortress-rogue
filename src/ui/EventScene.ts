@@ -1,3 +1,4 @@
+import { portraitBackdrop } from './portraitLayout';
 /**
  * 週替わりイベント：今週のイベント（月曜に入れ替わる）の3段（初級・中級・上級）。
  * それぞれ、その週の初めてのクリアで報酬。3段とも勝つとボーナス。DECISIONS 193。
@@ -42,6 +43,7 @@ export class EventScene extends Phaser.Scene {
     const veil = this.add.graphics();
     veil.fillStyle(0x10081a, 0.55);
     veil.fillRect(-640, -360, 2560, 1440);
+    portraitBackdrop(this, "story/"+ev.art+".webp");
     headerBar(this, 'イベント', this.special ? '期間限定・' + new Date(this.special.end).toLocaleString('ja-JP') + 'まで' : `今週のイベント・あと${eventDaysLeft()}日で入れ替わり`);
     menuDock(this);
     walletBar(this, 1256, 6, { size: 16 });

@@ -3,6 +3,7 @@
 @import './storyGrowth.css';
 @import './storyGear.css';
 @import './storyHud.css';
+@import './portraitBattle.css';
 /* ストーリー縦画面。戦場だけを1280基準で縮め、指示と控えは端末の幅に合わせる。 */
 #bench,.relay,#stage-clear {display:none}
 .vertical #stage-clear {display:block;position:absolute;bottom:calc(100% - var(--deck) + 4px);left:50%;transform:translateX(-50%);width:max-content;max-width:96%;padding:5px 10px;border:1px solid #efbc7e;border-radius:5px;background:#21172cee;box-shadow:0 2px 5px #100a1f7a;font-size:12px;line-height:1.45;text-align:center;color:#ffe4a4;pointer-events:none}

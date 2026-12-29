@@ -1,3 +1,4 @@
+import { portraitBackdrop } from './portraitLayout';
 /**
  * イベントの入口（DECISIONS 470）：今週のイベント（週替わり・DECISIONS 193）と、今日の収集イベント（日替わり）のポスターを並べる。
  * ポスターをタップすると、それぞれのイベントの画面へ。
@@ -43,6 +44,7 @@ export class EventHubScene extends Phaser.Scene {
     const veil = this.add.graphics();
     veil.fillStyle(0x10081a, 0.45);
     veil.fillRect(-640, -360, 2560, 1440);
+    portraitBackdrop(this, 'ui/menu_bg_dusk.webp');
     headerBar(this, 'イベント', 'ポスターをタップして入場');
     menuDock(this);
     walletBar(this, 1256, 6, { size: 16 });

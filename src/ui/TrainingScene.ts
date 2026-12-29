@@ -1,3 +1,4 @@
+import { portraitBackdrop, portraitPage, grid, band } from './portraitLayout';
 import Phaser from 'phaser';
 import { heroTypeOf } from '../data/heroTypes';
 import { growthBurst } from './growthFx';
@@ -57,6 +58,7 @@ export class TrainingScene extends Phaser.Scene {
       pauseCoveredBackdrop(this);
       this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.textures.remove('training_yard'));
     }
+    portraitBackdrop(this, 'ui/training_yard.webp');
     partyTabs(this, 'Training', () => this.scene.start('Select', data?.back ?? { edit: true }));
     textJP(this, 1242, 28, '訓練中も出撃できます', 20, COLORS.yellow).setOrigin(1, 0.5);
     const footer = this.add.graphics();
@@ -198,6 +200,7 @@ export class TrainingScene extends Phaser.Scene {
   private choose(slot: number, page = 0, instant = false) {
     const pages = Math.ceil(save.units.length / PAGE);
     const c = this.dialog('訓練する英雄を選択', 1210, 638, instant);
+    portraitPage(this,[band(78,122,309,971),...grid(60,122,290,148,4,Math.min(PAGE,save.units.length-page*PAGE)),...(pages>1?[band(568,664,315,965)]:[])],this.modal!.root);
     this.label(c, 640, 100, '訓練枠 ' + (slot + 1) + '　　交代しても経験値と閃きは残ります', 20, COLORS.dim, 800);
     save.units.slice(page * PAGE, (page + 1) * PAGE).forEach((u, j) => {
       const x = 205 + (j % 4) * 290, y = 196 + Math.floor(j / 4) * 148;

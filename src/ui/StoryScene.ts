@@ -1,3 +1,4 @@
+import { portraitBackdrop, portraitPage, band } from './portraitLayout';
 /**
  * ストーリーモード：章を選び、ステージ（6つずつ）を順に攻略する。ステージを押すと詳しい中身（敵・★の条件・報酬）→
  * 会話 → 編成 → 戦闘。勝つと戦闘の後の会話が流れて、ここへ戻る。DECISIONS 176。
@@ -122,6 +123,7 @@ export class StoryScene extends Phaser.Scene {
     const veil = this.add.graphics();
     veil.fillStyle(0x0e1129, 0.6);
     veil.fillRect(-640, -360, 2560, 1440);
+    portraitBackdrop(this, ch.art ? 'story/'+ch.art+'.webp' : 'ui/menu_bg_day.webp');
     headerBar(this, 'ストーリー', ch.subtitle);
     menuDock(this);
     walletBar(this, 1256, 6, { size: 16 });
@@ -407,6 +409,7 @@ export class StoryScene extends Phaser.Scene {
     this.closeModal();
     const m = openModal(this, `${s.id} ${s.name}`, { w: 1000, h: 600, onClose: () => (this.modal = null) });
     this.modal = m;
+    portraitPage(this,[band(104,660,146,640,.81),band(104,660,640,1138,.81)],m.root);
     const { c, x, y } = m;
     // 下地：古びた地図の紙（DECISIONS 297）。題名の札・閉じるボタンより下に敷く
     // 四角い窓の枠は描かず、ちぎれた紙だけを見せる（紙の縁の外は後ろの暗い幕が透ける）

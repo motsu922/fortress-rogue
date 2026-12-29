@@ -1,3 +1,4 @@
+import { portraitPage, portraitTip, band } from './portraitLayout';
 /**
  * はじめての案内の指さし（DECISIONS 260）：名前の付いたボタン・枠を探して、金の輪と矢印でここを押すと示す。
  * 段（steps）は「いま画面にある、いちばん先の段」を出す。モーダルを閉じて戻れば前の段に戻る。
@@ -93,6 +94,7 @@ export class Guide {
     private opts: { title: string; steps: GuideStep[]; done: () => boolean; onDone: () => void; onSkip: () => void; depth?: number },
   ) {
     this.root = scene.add.container(0, 0).setDepth(opts.depth ?? 1500);
+    this.root.once('destroy',()=>portraitTip(scene));
     this.mark = pointerMark(scene);
     this.bubble = scene.add.container(0, 0);
     this.bubbleBg = scene.add.graphics();
@@ -148,9 +150,11 @@ export class Guide {
       }
     }
     if (!rect) {
+      if(this.root.visible) portraitTip(this.scene);
       this.root.setVisible(false);
       return;
     }
+    if(!this.root.visible) this.stepIdx=-1;
     this.root.setVisible(true);
     // いつも一番上に
     this.scene.children.bringToTop(this.root);
@@ -169,6 +173,7 @@ export class Guide {
     const W = this.bw;
     const H = this.bubbleText.height + 74;
     this.bh = H;
+    portraitTip(this.scene,H);
     this.bubbleBg.clear();
     const g = this.bubbleBg;
     g.fillStyle(0x140a1c, 0.94).fillRoundedRect(0, 0, W, H, 12);
@@ -180,6 +185,10 @@ export class Guide {
   }
 
   private positionBubble(r: Phaser.Geom.Rectangle) {
+    if(this.scene.scale.height>=this.scene.scale.width){
+      this.bubble.setPosition(400,805);
+      return;
+    }
     const W = this.bw;
     const H = this.bh;
     const cam = this.scene.cameras.main;
@@ -201,6 +210,7 @@ export class Guide {
 /** 文の札（はじめ・おわりの説明）。「OK」で閉じる。贈り物の行も出せる */
 export function guideCard(scene: Phaser.Scene, o: { title: string; text: string; gift?: string; ok?: string; skip?: () => void; onOk: () => void; depth?: number }) {
   const c = scene.add.container(0, 0).setDepth(o.depth ?? 1600);
+  portraitPage(scene,[band(0,720,284,996)],c);
   const block = scene.add.zone(640, 360, 2560, 1440).setInteractive();
   const veil = scene.add.graphics();
   veil.fillStyle(0x000000, 0.45).fillRect(-640, -360, 2560, 1440);

@@ -5,7 +5,7 @@ import { installNativeMonetize } from './platform/nativeMonetize';
  * 起動。iPhone アプリでは端末に写した保存を先に戻してから、ゲーム本体（保存を読む）を読み込む。
  */
 /**
- * iPhone の横向きで左右に余白が出ないよう、画面いっぱい（ノッチの下まで）に描く（DECISIONS 268）。
+ * iPhone では画面いっぱい（ノッチの下まで）に描く（DECISIONS 268）。
  * 埋め込み先（Artifact など）の HTML に viewport-fit=cover が無いときも、ここで足す。
  */
 function fillScreen(): void {

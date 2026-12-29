@@ -1,3 +1,4 @@
+import { portraitBackdrop, portraitPage, portraitNotice, band } from './portraitLayout';
 /**
  * 対戦モード（ランク戦）：ライバルの冒険者パーティ（英雄3人。AIが操作）を3組から選んで挑む。
  * 勝つとランクポイントとダイヤ、負けるとポイントが減る。DECISIONS 177。
@@ -72,6 +73,7 @@ export class ArenaScene extends Phaser.Scene {
     // シーズン（月ごと）の切り替え：前のシーズンの報酬を渡す（DECISIONS 192）
     ensureSeason(save);
     persist();
+    portraitBackdrop(this, 'ui/arena/arena_bg.webp');
     this.drawHeader();
     new NeonButton(this, 680, 36, {
       w: 210, h: 50, label: 'ランキング', size: 20, accent: COLORS.yellow,
@@ -101,7 +103,7 @@ export class ArenaScene extends Phaser.Scene {
           persist();
           audio.select();
           this.drawOpponents();
-        } else {
+        } else if(!portraitNotice(this,'広告が完了しなかったため、対戦相手はそのままです',COLORS.text)) {
           const t = textJP(this, 640, 355, '広告が完了しなかったため、対戦相手はそのままです', 22, COLORS.text)
             .setOrigin(.5).setStroke('#151026', 8).setDepth(7000);
           this.time.delayedCall(2000, () => t.destroy());
@@ -132,6 +134,7 @@ export class ArenaScene extends Phaser.Scene {
     // ブラウザでの動作確認用。実機では広告SDKからの完了通知のみを使う。
     return new Promise(resolve => {
       const root = this.add.container(0, 0).setDepth(6500);
+      portraitPage(this,[band(78,644,195,1085)],root);
       const dim = this.add.rectangle(640, 360, 2560, 1440, 0x050308, .94).setInteractive();
       const label = textJP(this, 640, 300, '広告（テスト）', 32, COLORS.text).setOrigin(.5);
       const close = new NeonButton(this, 640, 430, {

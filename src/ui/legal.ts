@@ -1,3 +1,4 @@
+import { readingPanel } from './readingPanel';
 /**
  * 法律の表示・プライバシーポリシー・利用規約を出す窓（DECISIONS 299）。長い文はページに分け、前へ・次へでめくる。
  */
@@ -15,6 +16,7 @@ const HEAD_W = 230;
 
 export function openLegal(scene: Phaser.Scene, id: LegalId): void {
   const doc = LEGAL[id];
+  if(scene.scale.height>=scene.scale.width) return readingPanel(scene,doc.title,doc.sections);
   const m = openModal(scene, doc.title, { w: W, h: H });
   const { c, x, y } = m;
   const items: Phaser.GameObjects.GameObject[][] = [[]];

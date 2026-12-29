@@ -1,3 +1,4 @@
+import { portraitPage, band } from './portraitLayout';
 import Phaser from 'phaser';
 import { heroTypeIcon } from './heroType';
 import { requestSheets } from '../rendering/sheetLoader';
@@ -123,6 +124,8 @@ export class SummonScene extends Phaser.Scene {
       if (k.startsWith('summon_')) this.textures.get(k).setFilter(Phaser.Textures.FilterMode.LINEAR);
     }
     this.add.rectangle(640, 360, 2560, 1440, 0x09081c).setDepth(-1);
+    const tall=this.scale.height>=this.scale.width;
+    if(tall) portraitPage(this,[band(-175,895,314,966)]);
     this.altar = new SummonAltar(this);
     this.altar.draw(0, this.ritual);
     audio.crystalChord(false);
@@ -132,9 +135,9 @@ export class SummonScene extends Phaser.Scene {
     }
     const count = this.results.length;
     const label = this.results[0].banner === 'tank' ? '英雄召喚' : '装備召喚';
-    textJP(this, 640, 22, count > 1 ? label + ' ×' + count : label, 23, COLORS.text).setOrigin(0.5, 0).setStroke('#0c0923', 5).setDepth(50);
-    this.hint = textJP(this, 640, 696, 'タップで早送り', 18, COLORS.text).setOrigin(0.5, 1).setStroke('#0c0923', 5).setDepth(50);
-    new NeonButton(this, 1186, 40, { w: 168, h: 52, label: 'スキップ', tapHaptic: false, size: 18, accent: COLORS.dim, onPress: () => this.finish() }).setName('summon-skip').setDepth(2000);
+    textJP(this, 640, tall?-96:22, count > 1 ? label + ' ×' + count : label, 23, COLORS.text).setOrigin(0.5, 0).setStroke('#0c0923', 5).setDepth(50);
+    this.hint = textJP(this, 640, tall?785:696, 'タップで早送り', 18, COLORS.text).setOrigin(0.5, 1).setStroke('#0c0923', 5).setDepth(50);
+    new NeonButton(this, tall?857:1186, tall?-78:40, { w: 168, h: 52, label: 'スキップ', tapHaptic: false, size: 18, accent: COLORS.dim, onPress: () => this.finish() }).setName('summon-skip').setDepth(2000);
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (!over.some(o => o.name === 'summon-skip')) this.tap(p);
     });
@@ -211,14 +214,21 @@ export class SummonScene extends Phaser.Scene {
     o.add(dim);
     this.tweens.add({ targets: dim, fillAlpha: 0.52, duration: 300 });
     const n = this.results.length;
-    const cols = Math.min(5, n);
-    const rows = Math.ceil(n / 5);
+    const tall=this.scale.height>=this.scale.width;
+    const across=tall?3:5;
+    const cols = Math.min(across, n);
+    const rows = Math.ceil(n / across);
+    if(tall){
+      portraitPage(this,[band(-344,1036,290,990)],o);
+      this.hint.setY(1000);
+      (this.children.getByName("summon-skip") as Phaser.GameObjects.Container).setY(-283);
+    }
     this.results.forEach((result, i) => {
-      const col = i % 5;
-      const row = Math.floor(i / 5);
-      const inRow = row === rows - 1 ? n - row * 5 : cols;
+      const col = i % across;
+      const row = Math.floor(i / across);
+      const inRow = row === rows - 1 ? n - row * across : cols;
       const x = 640 + (col - (inRow - 1) / 2) * (GRID_W + 30);
-      const y = rows === 1 ? 360 : row === 0 ? 212 : 500;
+      const y = tall ? 360+(row-(rows-1)/2)*286 : rows === 1 ? 360 : row === 0 ? 212 : 500;
       const c = this.add.container(640, 334).setScale(0.15).setAngle((i - (n - 1) / 2) * 7).setAlpha(0)
         .setName('summon-slot-' + i).setData('resultId', result.id);
       c.add(this.cardBack());
@@ -411,6 +421,10 @@ export class SummonScene extends Phaser.Scene {
     const o = this.add.container(0, 0).setDepth(1000);
     o.setName('summon-card').setData('resultId', r.id).setData('rarity', r.rarity);
     this.card = o;
+    if(this.scale.height>=this.scale.width){
+      const skip=this.children.getByName('summon-skip') as Phaser.GameObjects.Container;
+      portraitPage(this,[band(skip.y-38,skip.y+38,742,970,.38),band(0,720,68,730,.84),band(5,710,728,1265,.79)],o);
+    }
     o.add(this.add.rectangle(640, 360, 2560, 1440, 0x08081e));
     o.add(this.rays(SUMMON_COLORS[r.rarity], ssr ? 0.2 : 0.11));
     const isTank = r.banner === 'tank';

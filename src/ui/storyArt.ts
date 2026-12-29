@@ -42,7 +42,8 @@ export function storyBackdrop(scene: Phaser.Scene, id: StoryArt, opts: { alpha?:
   loadStoryArt(scene, id, (key) => {
     if (!box.active) return;
     const img = scene.add.image(640, 360, key).setAlpha(0);
-    coverScreen(scene, img);
+    if(opts.dialogue && scene.scale.height>=scene.scale.width) img.setScale(Math.max(1280/img.width,720/img.height));
+    else coverScreen(scene, img);
     // 横長の端末で会話中に見切れる分を、絵の構図に合わせて上下に配分する（DECISIONS 760・761）。
     if (opts.dialogue) {
       const overflow = Math.max(0, img.displayHeight - Math.max(scene.scale.height, LOGICAL_H));
