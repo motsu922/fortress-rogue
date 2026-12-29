@@ -88,6 +88,8 @@ test('出撃後に交代・育成・装備・闘技場とメールを開き、�
   await page.screenshot({path:'e2e/screenshots/adventure-battle.png'});
   await page.locator('#command .all').tap();
   await expect(page.locator('#picker')).toBeVisible();
+  await expect(page.getByRole('button',{name:'作戦　守る',exact:true})).toContainText('被ダメ 65%');
+  await page.screenshot({path:'e2e/screenshots/adventure-orders.png'});
   await menu.tap();
   const drawer=page.locator('#adventure-drawer');
   await expect(drawer).toBeVisible();
@@ -118,6 +120,10 @@ test('出撃後に交代・育成・装備・闘技場とメールを開き、�
   await expect(page.locator('#command')).toBeVisible();
   const panel=await destinations(page);
   await panel.locator('[data-tab=party]').tap();
+  await panel.locator('[data-role=guard]').tap();
+  await expect(panel.locator('[data-unit=setsuna]')).toBeVisible();
+  await expect(panel.locator('[data-unit=shino]')).toBeHidden();
+  await panel.locator('[data-role=all]').tap();
   await panel.locator('.lineup button').first().tap();
   await panel.locator('[data-unit=shino]').tap();
   await expect(panel.locator('.lineup b').first()).toContainText('シノ');
@@ -130,14 +136,23 @@ test('出撃後に交代・育成・装備・闘技場とメールを開き、�
   await expect(panel.locator('.lineup b').first()).not.toHaveText('シノ Lv.1');
   await panel.locator('.growth-back').tap();
   await expect(panel.locator('.growth-level')).toContainText('シノ');
+  await expect(panel.locator('.growth-plus').last()).toBeInViewport({ratio:1});
+  await expect(panel.locator('.lineup-hp').first()).toBeVisible();
+  expect(await panel.locator('canvas.growth-symbol').evaluateAll(icons=>icons.length===3 && icons.every(canvas=>
+    (canvas as HTMLCanvasElement).getContext('2d')!.getImageData(0,0,96,96).data.some(channel=>channel>0)))).toBe(true);
   await page.screenshot({path:'e2e/screenshots/adventure-growth.png'});
   await panel.locator('[data-info=iai]').tap();
   await expect(panel.locator('.growth-next')).toContainText('次 Lv2');
+  await page.screenshot({path:'e2e/screenshots/adventure-skill.png',animations:'disabled'});
   await panel.locator('.growth-back').tap();
   await panel.locator('.lineup button').nth(1).tap();
   await expect(panel.locator('.growth-level')).toContainText('グレン');
   await panel.locator('.lineup button').first().tap();
   await panel.locator('[data-tab=gear]').tap();
+  await panel.locator('.gear-info').first().tap();
+  await expect(panel.locator('.gear-compare')).toContainText('攻撃力');
+  await expect(panel.locator('[data-gear=g1]')).toHaveAttribute('aria-pressed','false');
+  await page.screenshot({path:'e2e/screenshots/adventure-gear.png'});
   await panel.locator('[data-gear=g1]').tap();
   await expect(panel.locator('[data-gear=g1]')).toHaveAttribute('aria-pressed','true');
   await panel.locator('[data-tab=arena]').tap();
@@ -184,7 +199,7 @@ test('縦のキャラ強化でも名前は説明、＋は強化。書・振り�
   await expect(info).toContainText('Lv5で解放');
   await info.tap();
   await expect(grow).toContainText('次 Lv2');
-  await page.screenshot({path:'e2e/screenshots/portrait-skill.png'});
+  await page.screenshot({path:'e2e/screenshots/portrait-skill.png',animations:'disabled'});
   await back();
   await expect(info.locator('.growth-pips')).toHaveText('Lv1');
   for(let i=0;i<4;i++) await grow.locator('[data-skill=normal]').tap();
@@ -208,6 +223,54 @@ test('縦のキャラ強化でも名前は説明、＋は強化。書・振り�
   for(const [width,height] of [[320,568],[430,932]]) {
     await page.setViewportSize({width,height});
     await expect.poll(()=>grow.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  }
+  expect(errors).toEqual([]);
+});
+
+test('小画面でも役割で絞り、装備の能力を比べてから変更できる',async({page})=>{
+  const errors:string[]=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.addInitScript(()=>{
+    const units=['glen','guardian','medic','shino','storm','setsuna','marionetta','vulcan','firework_maker'].map((tank,i)=>({tank,uid:'u'+i,stars:5,xp:0,skills:{}}));
+    localStorage.setItem('fortress-rogue.save.v1',JSON.stringify({version:1,units,team:units.slice(0,3).map((u,i)=>({unit:u.uid,tank:u.tank,pilot:null,weapon:i===0?'s1':null})),
+      xpRule:2,starRule:2,gearRule:2,gear:[
+        {id:'w_sword',uid:'s1',lv:1,q:.2,opts:[]},
+        {id:'w_axe',uid:'a2',lv:4,q:.9,opts:[]},
+        {id:'l_scythe',uid:'l3',lv:5,q:.9,opts:[]},
+        {id:'a_robe',uid:'r4',lv:2,q:.5,opts:[]},
+      ]}));
+  });
+  await page.goto('/');
+  const panel=await destinations(page);
+  await panel.locator('[data-tab=gear]').tap();
+  const axe=panel.locator('.gear-choice:has([data-gear=a2])');
+  const selected=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('fortress-rogue.save.v1')!).team[0].weapon);
+  await axe.locator('.gear-info').tap();
+  await expect(axe.locator('.gear-compare')).toContainText('付け替え');
+  await expect(axe.locator('.gear-effect')).toContainText('会心ダメージ');
+  expect(await selected()).toBe('s1');
+  await page.screenshot({path:'e2e/screenshots/gear-comparison.png',animations:'disabled'});
+  await axe.locator('button[data-gear]').tap();
+  await expect.poll(selected).toBe('a2');
+  await panel.locator('[data-tab=upgrade]').tap();
+  await expect(panel.locator('.growth-level')).toContainText('グレン');
+  await panel.locator('[data-info]').first().tap();
+  await expect(panel.locator('.growth-detail')).toContainText('変身中');
+  await panel.locator('.growth-back').tap();
+  for(const [width,height] of [[932,430],[667,375],[568,320],[320,568],[375,667],[430,932]]) {
+    await page.setViewportSize({width,height});
+    const bench=page.locator('#bench');
+    await expect(page.locator('#world.vertical')).toHaveCount(width<height?1:0);
+    await bench.locator('[data-tab=party]').tap();
+    await expect(bench.locator('.reserves')).toBeVisible();
+    await expect.poll(()=>bench.locator('.reserves').evaluate(el=>el.clientHeight)).toBeGreaterThan(56);
+    await bench.locator('[data-role=guard]').tap();
+    await expect(bench.locator('[data-unit=setsuna]')).toBeInViewport();
+    await bench.locator('[data-role=all]').tap();
+    await bench.locator('[data-tab=upgrade]').tap();
+    await expect.poll(()=>bench.locator('.growth').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+    await expect(bench.locator('[data-tab=gear]')).toBeInViewport({ratio:1});
+    if(width===320 || width===667) await page.screenshot({path:'e2e/screenshots/growth-'+width+'.png',animations:'disabled'});
   }
   expect(errors).toEqual([]);
 });

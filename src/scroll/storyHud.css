@@ -1,0 +1,81 @@
+/* 元の戦場・カメラ・指示の座標を保ち、同じ配色と操作状態を使う。 */
+#world.journey {
+  --hud-text:#fff5df;--hud-edge:#e8c687b5;--hud-mint:#9debd9;
+  --hud-plate:linear-gradient(135deg,#263852f5,#132035f0);
+  --hud-bevel:inset 0 0 0 2px #0c1a2ca3,inset 0 0 0 3px #ffebad1f,0 3px 5px #0b142d42;
+  & #tools button:not(#mode) {
+    border-radius:50%;border:2px solid var(--hud-edge);background:var(--hud-plate);
+    box-shadow:var(--hud-bevel);
+  }
+  & #tools button:not(#mode) svg {width:48%;color:var(--hud-text);filter:none}
+  & #tools #mode,& #go,& #panel button,& #read-story,& #command .all,& #tools #journey-toggle {
+    border:2px solid var(--hud-edge);border-image:none;
+    background:var(--hud-plate);box-shadow:var(--hud-bevel);
+    border-radius:9px;text-shadow:0 1px 2px #061223;color:var(--hud-text);-webkit-text-stroke:0
+  }
+  & #tools #mode {
+    color:#cdfff3;background:linear-gradient(145deg,#245968f7,#163441f5);border-color:#8ad4bf;
+    &.manual {color:var(--hud-text);background:linear-gradient(135deg,#7e3641f5,#491f36f5);border-color:#f1c493}
+  }
+  & #go {
+    background:linear-gradient(#b44244,#7f2636);color:#fff3db;letter-spacing:.1em;
+    border-color:#f7cf7f;box-shadow:inset 0 0 0 3px #581627,inset 0 0 0 4px #fdd8987d,0 4px 0 #391931c9;
+    text-shadow:0 2px 2px #481c20
+  }
+  & #command .order small {padding-inline:4px}
+  & #start>div {color:#ffebc1}
+  & #panel,& #detail,& #picker {
+    background:linear-gradient(125deg,#233852f7,#101c30fa);
+    border:2px solid var(--hud-edge);border-image:none;border-radius:10px;
+    box-shadow:var(--hud-bevel),0 12px 26px #04091c52;color:#f7eedc
+  }
+  & #panel h1,& #picker p,& #detail b {color:#ffda85}
+  & #picker .choice {
+    display:grid;grid-template-columns:auto 1fr;align-content:center;gap:4px;
+    background:#32455fa8;border:1px solid #6a7f97;border-left:4px solid var(--ink);border-radius:7px;padding-inline:11px;
+    & span {display:flex;justify-self:end;gap:8px;font-size:16px}
+    & i {color:#c7d2e1;font-style:normal}
+    & .better {color:#a0f7d6}
+    & .worse {color:#ffb49f}
+    & small {grid-column:1/-1;margin:0;justify-self:start;line-height:1.35;text-wrap:balance}
+  }
+  & #picker .choice b {color:var(--hud-text)}
+  & #picker .choice small,& #detail small,& #panel .kit {color:#c5d2e6}
+  & #picker .choice.on {border-color:#85dec9;background:#20515b;box-shadow:inset 0 0 0 1px #9ce7cf}
+  & #picker .choice.on b {color:var(--hud-mint)}
+  & #panel button.gold {background:linear-gradient(135deg,#31777c,#1c4859);border-color:#86d9c6}
+  & #overlay {background:#091427aa}
+}
+#world.journey:not(.vertical) {
+  & #go {height:76px;min-width:258px;font-size:30px}
+  & #start {gap:15px}
+  & #stage {padding:4px 0 6px 15px;border-left:4px solid #f4cf89;
+    background:linear-gradient(90deg,#09152bcb,transparent 85%)}
+  & #stage::before,& #place {-webkit-text-stroke:0;text-shadow:0 2px 4px #071124}
+  & #panel {padding:25px 36px}
+  & #panel .pause-help {border-block:1px solid #e4c37d57;padding:6px 0}
+  & #panel summary {color:var(--hud-mint)}
+  & #message:not(.warning) {background:#112340eb;border:1px solid var(--hud-edge);border-radius:6px;line-height:1.4}
+  & #tools #journey-toggle {background:var(--hud-plate);border:2px solid var(--hud-edge);box-shadow:var(--hud-bevel)}
+  & #panel h1::before,& #panel h1::after {content:'✦';font-size:.58em;margin-inline:22px;vertical-align:middle}
+  & #picker,& #detail {padding:14px 18px}
+  & #command .order small {border:1px solid var(--hud-edge);border-radius:4px;background:#142137ee;line-height:20px}
+  & .command .member :is(small,em) {border:1px solid var(--hud-edge);border-radius:4px;background:#142137ee;padding:3px 4px;color:#ffe2a9}
+  & .command .member em {color:#c6e5ff}
+}
+#world.journey.vertical {
+  background:linear-gradient(#1c2b42,#0e182e);
+  & #hud #command {background:linear-gradient(#1e2e44,#101b30);border-color:#b69461}
+  & .command {background:linear-gradient(#354962,#1a2a40);border-color:#889dbd70;box-shadow:none}
+  & .command.drop,& .command:has(.relay[aria-pressed=true]) {border-color:#ffdb92;box-shadow:inset 0 0 0 1px #edc777}
+  & .command .relay {background:var(--hud-plate);border:1px solid #91afc36b;color:#e7efff}
+  & .command .relay[aria-pressed=true],& .command .relay.waiting {background:#795435;border-color:var(--hud-edge);color:#fff3ca}
+  & #command .order small {padding:0}
+  & #command .all,& #tools #mode {border-width:1px;border-radius:5px}
+  & #tools button:not(#mode) {width:38px;height:38px}
+  & #tools #mode {width:90px;height:37px}
+  & #picker .choice {display:flex;flex-direction:column;align-items:flex-start;padding:5px 7px;gap:2px}
+  & #picker .choice span {font-size:11px}
+  & #panel button {padding:8px}
+}
+#world.journey.started:not(.vertical) #tools #journey-toggle {border-radius:50%}

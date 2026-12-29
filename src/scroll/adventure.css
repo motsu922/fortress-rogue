@@ -3,29 +3,6 @@
 #world.vertical.journey #bench nav {grid-template-columns:repeat(4,minmax(0,1fr)) 1.23fr}
 #world.vertical.journey #bench nav button {white-space:nowrap;font-size:clamp(12px,3.5vw,15px);padding:0}
 #world.vertical.journey #bench[data-view=journey] .camp {padding:0 10px 9px;color:#ffe7b5}
-.vertical .journey-wallet,.vertical .journey-wallet span,.vertical .journey-more {display:flex;gap:6px;align-items:center}
-.vertical .journey-wallet {justify-content:space-between;font-size:14px;padding:4px 3px 6px;font-variant-numeric:tabular-nums}
-.vertical .journey-wallet img {width:24px;height:24px;image-rendering:pixelated}
-.vertical #bench .journey-wallet button {min-width:85px;min-height:35px;font-weight:bold}
-.vertical #bench .journey-wallet button[aria-pressed=true] {color:#9bf5d5;border-color:#5ea395;background:#143538}
-.vertical .journey-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.vertical .journey-note:not(:empty) {padding:4px 6px 8px;font-size:13px;text-align:center}
-.vertical #bench .journey-grid button {
-  position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
-  font-size:clamp(11px,3.15vw,14px);font-weight:bold;line-height:1.3;padding:5px 0 6px;
-  border-radius:9px;background:linear-gradient(150deg,#47324d,#2b213e);border-color:#715469;
-  box-shadow:inset 0 2px 0 #ffdfaf11,0 2px 2px #15091a;
-}
-.vertical #bench .journey-grid button:nth-child(-n+4) {background:linear-gradient(145deg,#3a485c,#27253f);border-color:#756978}
-.vertical #bench .journey-grid button:first-child {background:linear-gradient(145deg,#36595f,#233647);border-color:#76b3a4}
-.vertical #bench .journey-grid button:active,.vertical #bench .journey-more button:active {border-color:#ffc982;transform:translateY(1px)}
-.vertical .journey-grid img {width:clamp(32px,4.8vh,51px);aspect-ratio:1;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 2px 2px #120f24)}
-.vertical .journey-grid .sealed img {filter:grayscale(.86);opacity:.55}
-.vertical #bench .journey-grid small {position:absolute;top:3px;right:3px;font-size:10px;color:#ffdc9b;background:#1b152add;padding:0 4px;border-radius:4px}
-.vertical .journey-more {margin-top:7px}
-.vertical #bench .journey-more button {position:relative;flex:1;min-height:36px;background:#251b32}
-.vertical #bench .camp [data-count]::after {content:attr(data-count);position:absolute;top:2px;right:3px;min-width:17px;height:17px;line-height:17px;padding:0 2px;border-radius:20px;border:1px solid #ffc776;background:#c43749;color:#fff;font-size:11px}
-
 /* 横持ちの戦闘は従来の配置のまま。画角は変えず、必要な時だけ右側に重ねる。 */
 #world.journey:not(.vertical,.started) #stage {width:490px;top:22px}
 #world.journey:not(.vertical,.started) #stage::before {display:block;content:attr(data-title);font-size:24px;color:#ffde89;text-shadow:0 2px 1px #27111b;-webkit-text-stroke:5px #1e0f14;paint-order:stroke fill}
@@ -47,7 +24,7 @@
 #journey-toggle:is([data-state=fighting],[data-state=result])::after {content:'';position:absolute;right:-4px;top:-4px;border:2px solid #29162c;width:16px;height:16px;border-radius:50%;background:#73f1f5}
 #journey-toggle[data-state=result]::after {background:#ffe07a}
 #world.vertical #bench nav img,.lineup {display:none}
-#world.journey {--wing:clamp(318px,40vw,402px);--gutter:max(8px,env(safe-area-inset-right));--remaining:calc(100% - var(--wing) - var(--gutter))}
+#world.journey {--wing:clamp(322px,42vw,432px);--gutter:max(8px,env(safe-area-inset-right));--remaining:calc(100% - var(--wing) - var(--gutter))}
 #world.browsing #hud {background:linear-gradient(180deg,#12132450,transparent 24%,transparent 80%,#16112657)}
 #world.browsing #hud :is(#tools,#start,#command,#message,#banner,#cutin,#picker,#detail,#stage-clear) {visibility:hidden}
 #world.browsing #hud #stage::before {font-size:21px}
@@ -59,47 +36,193 @@
 }
 #adventure-drawer #bench {
   position:absolute;inset:0 0 0 auto;width:calc(var(--width) + var(--margin));padding:max(6px,env(safe-area-inset-top)) var(--margin) var(--foot) 8px;
-  background:linear-gradient(165deg,#1e193877,#14112594 45%,#15102779);border-left:1px solid #ffd79c8a;
+  background:linear-gradient(160deg,rgba(19,31,51,.90),rgba(13,22,40,.76) 52%,rgba(12,20,34,.91));border-left:1px solid #eed29999;
   box-shadow:-5px 0 18px #1811253b;text-shadow:0 1px 3px #130f20,0 1px 1px #100b1b;
 }
 #adventure-drawer .fold {position:absolute;top:16px;right:calc(var(--width) + var(--margin));height:55px;width:40px;color:#ffe3a3;font-size:34px;line-height:1;border-radius:9px 0 0 9px;background:#2b2039;border:2px solid #bc945a;border-right:0;box-shadow:none}
-#adventure-drawer #bench nav {order:-2;grid-template-columns:repeat(4,minmax(0,1fr)) 1.2fr;gap:5px;height:60px;padding:0 2px 6px}
-#adventure-drawer #bench nav button:not([aria-pressed=true]) {background:linear-gradient(#352543a3,#241b35b5);border-color:#dfc29872}
-#adventure-drawer #bench nav button {display:flex;flex-direction:column;justify-content:center;gap:2px;border-radius:7px;font-size:13px;font-weight:600}
-#adventure-drawer #bench nav img {width:28px;height:28px;object-fit:contain;image-rendering:pixelated}
-#adventure-drawer #bench .camp {padding:0 2px 4px}
-#adventure-drawer #bench .camp button {background:linear-gradient(160deg,#38244669,#161329a8);border-color:#f0d5ba61;box-shadow:0 1px 2px #0d061c3d}
-#adventure-drawer #bench .camp button:disabled {color:#e4d6e4;background:#19122983;border-color:#cfb3d03a}
-#adventure-drawer #bench .camp button[aria-pressed=true] {color:#d4fff0;background:#0f444ab8;border-color:#8ce5c9;text-shadow:0 1px 2px #0b1425}
-#adventure-drawer #bench .journey-grid button {font-size:13px;text-shadow:0 1px 2px #09021f,0 0 4px #171022}
-#adventure-drawer #bench .journey-grid button:first-child {background:#163e4aa6;border-color:#addfd4a3}
-#adventure-drawer #bench .journey-grid button:active {background:#7d5f45c9;border-color:#ffe1ac}
-#adventure-drawer #bench .reserves button {background:linear-gradient(145deg,#3d2d4e61,#1e142a82)}
-#adventure-drawer #bench .journey-note {background:#171128a8;border-radius:5px}
-#adventure-drawer #bench .journey-grid img {width:clamp(27px,8.5vh,46px)}
-#adventure-drawer #bench:not([data-view=journey],[data-view=arena]) .lineup {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;flex:none;margin:0 2px 5px}
-.lineup>div {position:relative;height:81px;border:1px solid #967251;background:linear-gradient(145deg,#49345194,#241931ac);border-radius:8px;overflow:hidden;text-align:center}
-.lineup>div>div {position:absolute;inset:0;container-type:inline-size;overflow:hidden;pointer-events:none}
-.lineup img {position:absolute;width:170%;height:auto;pointer-events:none}
-.lineup b {position:absolute;bottom:24px;inset-inline:0;background:#1a1124dc;color:#ffefbe;font-size:12px;pointer-events:none}
-.lineup>div:has(.relay[aria-pressed=true]),.lineup>div.drop {outline:2px solid #89d6ba}
-#adventure-drawer .lineup .relay {display:flex;position:absolute;align-items:end;justify-content:center;inset:0;width:100%;height:100%;font-size:13px;background:linear-gradient(transparent calc(100% - 24px),#48314e 0);padding-bottom:3px;border:0;box-shadow:none}
-#adventure-drawer .lineup .relay[aria-pressed=true],#adventure-drawer .lineup .relay.waiting {background:linear-gradient(transparent calc(100% - 24px),#1c665e 0)}
-#adventure-drawer #bench .reserves {padding:2px;grid-template-rows:repeat(2,minmax(0,1fr))}
-#adventure-drawer #bench header {padding:0 2px}
-#adventure-drawer #bench .camp button {min-height:37px}
-#adventure-drawer #bench .arena-entry {background:linear-gradient(100deg,#432e438a,#271c36a8 87%)}
-#adventure-drawer #bench .arena-entry.gate {background:linear-gradient(100deg,#714331a3,#402034ae)}
-#world.browsing #relay-ghost {z-index:13}
-@media(max-height:425px) {
-  #adventure-drawer #bench .reserves {grid-template-rows:minmax(0,1fr)}
-  #adventure-drawer #bench nav {height:54px}
-  #adventure-drawer #bench .journey-grid button {padding:4px 0}
-  #adventure-drawer #bench .camp .journey-wallet button {min-height:32px}
-  #adventure-drawer #bench .journey-grid {gap:5px}
+
+/* 戦場が透ける藍色の台紙。操作の色を「選択は金、実行は青緑」にそろえる。 */
+#world #bench {
+  --paper:#fff4db;--gold:#ffdc8e;--soft:#c0cce0;--mint:#85f2cf;
+  --edge:#b8c6d044;--gold-edge:#ebc17b99;--ink:#0d182a;--teal:#336f71;
+  --slate:linear-gradient(115deg,#35455ee6,#1b293ef2);
+  --action:linear-gradient(135deg,#307879,#1b4858);
+  --radius:6px; --press:inset 0 1px #ffffff21,0 2px 3px #07111e50;
+  font-family:-apple-system,BlinkMacSystemFont,'Hiragino Sans','Yu Gothic UI',Meiryo,sans-serif;
+  font-size:13px;font-weight:600;line-height:1.3;color:var(--paper);font-variant-numeric:tabular-nums;
+  text-shadow:0 1px 2px #050e1e;
+  & button {touch-action:pan-y;transition:filter .1s,box-shadow .1s}
+  & button:active:not(:disabled) {translate:0 1px;filter:brightness(1.28)}
+  & button:focus-visible {outline:2px solid var(--mint);outline-offset:-2px}
+  & img {pointer-events:none}
+  & nav {
+    position:relative;display:grid;align-items:stretch;height:46px;gap:1px;padding:0 1px;flex:none;
+    grid-template-columns:repeat(5,minmax(0,1fr));border-block:1px solid #ecce903d;
+    background:linear-gradient(90deg,#14233ad9,#2437519c,#14233ad9);
+  }
+  & nav button[data-tab] {
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+    font-size:12px;font-weight:700;line-height:1.2;letter-spacing:.06em;color:#c9d5e5;padding:0;
+    border:0;border-radius:0;background:none;box-shadow:none;text-shadow:0 1px 2px #0008;
+  }
+  & nav button::before {content:'';position:absolute;bottom:-1px;inset-inline:10%;height:2px}
+  & nav img {width:24px;height:24px;object-fit:contain;image-rendering:pixelated;opacity:.85}
+  & nav button[aria-pressed=true] {
+    color:var(--gold);background:linear-gradient(#edb85f05,#daa85435);
+    &::before {background:linear-gradient(90deg,transparent,#ffcb64 18% 82%,transparent)}
+    &::after {content:'';position:absolute;width:6px;height:6px;bottom:-3px;background:#ffeba9;
+      rotate:45deg;box-shadow:0 0 6px #ffbe44;border:1px solid #966632}
+    & img {opacity:1}
+  }
+  & .camp {scrollbar-width:thin;scrollbar-color:#ffdaa050 transparent}
 }
+#world:not(.vertical) #bench nav {order:-2;margin-bottom:5px}
+#world:not(.vertical) #bench .camp {padding:0 2px 3px}
+#world.vertical #bench nav {height:42px;margin:3px 5px 0}
+#world.vertical #bench nav button[data-tab] {font-size:13px}
+#world.vertical #bench nav button[aria-pressed=true] {background:linear-gradient(#d59c4336,#eda45107)}
+#world.vertical #bench nav button[aria-pressed=true]::before {top:-1px}
+#world.vertical #bench nav button[aria-pressed=true]::after {top:-4px}
+#world.vertical #bench {background:linear-gradient(130deg,#1a2841,#111a2e)}
+#world #adventure-drawer :is(.return-field,.fold) {
+  background:linear-gradient(120deg,#21324ee6,#0e1c32e6);border:1px solid #e5c584a8;
+  color:#ffe5b6;box-shadow:inset 0 0 0 2px #0c192c99,0 3px 5px #090f174d
+}
+#world #adventure-drawer .fold {border-right:0;height:46px;top:9px;font-weight:400}
+#world #adventure-drawer .return-field {border-radius:4px;height:41px;letter-spacing:.09em}
+#world #adventure-drawer .return-field::before {content:'‹';position:absolute;left:15px;font:24px/1 Georgia}
+#world.browsing #relay-ghost {z-index:13}
+@media (prefers-reduced-motion:no-preference) {
+  #adventure-drawer:not([hidden]) #bench {animation:open-bench .19s ease-out}
+  #world #bench .growth-detail {animation:open-bench .14s ease-out}
+}
+@keyframes open-bench {from{opacity:.45;transform:translateX(13px)}to{opacity:1;transform:none}}
+
+/* 章の扉絵が現在地。ほかの行き先には同じ大きさのアイコンを置く。 */
+#world #bench[data-view=journey] {
+  & .journey-wallet,& .journey-wallet span,& .journey-more {display:flex;gap:6px;align-items:center}
+  & .journey-wallet {
+    justify-content:space-between;font-size:14px;padding:0 1px 6px;
+    & img {width:23px;height:23px;image-rendering:pixelated}
+    & button {width:90px;min-height:34px;border:1px solid var(--edge);border-radius:5px;background:#1b263bc4;color:var(--soft)}
+    & button[aria-pressed=true] {background:#1b494f9e;color:#b0ffeb;border-color:#60c5b5aa}
+    & button::before {content:'';width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 7px currentColor}
+    & button {display:flex;gap:7px;justify-content:center;align-items:center}
+  }
+  & .journey-note:not(:empty) {padding:6px 9px;color:var(--gold);background:#10192dd9;text-align:center;margin-bottom:5px}
+  & .journey-grid {display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:5px}
+  & .journey-grid button {
+    position:relative;grid-column:span 3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    min-height:54px;border:0;border-radius:var(--radius);background:linear-gradient(160deg,#8cbce820,#3f577321);
+    color:#f3f5ff;box-shadow:inset 0 1px #ffffff18;text-shadow:0 1px 3px #051025;font-size:12px;line-height:1.25;
+    padding:3px 0;letter-spacing:.02em;
+    & img {width:28px;height:28px;object-fit:contain;image-rendering:pixelated}
+    & small {position:absolute;top:3px;right:3px;padding:0 4px;border-radius:3px;background:#0d1727f0;color:var(--gold);font-size:10px}
+    &.sealed img {filter:grayscale(1);opacity:.72}
+    &.sealed {color:#c7ccda}
+  }
+  & .journey-grid .illustrated {
+    grid-column:span 4;isolation:isolate;overflow:hidden;min-height:57px;background:#101e30;
+    border:1px solid var(--edge);color:var(--paper);font-size:13px;
+    &::before {content:'';position:absolute;inset:0;background:linear-gradient(#1b284733,#10172fe3),var(--cover) center 43% /cover;z-index:-1}
+    &.sealed::before {opacity:.5;filter:saturate(.55)}
+    & img {width:24px;height:24px}
+  }
+  & .journey-grid [data-scene=Story] {
+    grid-column:1/-1;align-items:start;min-height:60px;padding:4px 14px;gap:1px;
+    border:1px solid var(--gold-edge);text-align:left;letter-spacing:.05em;
+    &::before {background:linear-gradient(95deg,#0a182df7,#17233caa 37%,#24334309 75%,#17153261),var(--cover) right 37% /cover}
+    & span {font-size:11px;color:var(--gold)}
+    & b {font:700 17px/1.4 'Hiragino Mincho ProN','Yu Mincho',serif;color:#fff5dc;letter-spacing:.04em}
+    &::after {content:'›';position:absolute;right:14px;top:50%;translate:0 -50%;font:32px/1 Georgia;color:white;text-shadow:0 1px 4px #070915}
+  }
+  & .journey-more {margin-top:5px}
+  & .journey-more button {position:relative;flex:1;min-height:36px;color:var(--soft);border:1px solid var(--edge);background:#14233aa6;box-shadow:none}
+  & .camp [data-count]::after {content:attr(data-count);position:absolute;right:3px;top:2px;min-width:16px;
+    border:1px solid #ffd289;background:linear-gradient(#df5740,#a62a44);border-radius:12px;padding:0 3px;
+    font:bold 11px/16px Arial;color:white;text-shadow:none;box-shadow:0 1px 4px #12152980}
+}
+
+/* 出撃中の3人。タッチ範囲は肖像全体。 */
+#world #bench {
+  & .lineup {display:none}
+  & .lineup>div {
+    position:relative;height:clamp(46px,12vh,66px);overflow:hidden;border-radius:6px;
+    border:1px solid #afc2da50;background:linear-gradient(120deg,#415c77c9,#20304bc9);
+    &>div {position:absolute;inset:-4px 0 0;container-type:inline-size;pointer-events:none}
+    & .lineup-hp {inset:auto auto 0 0;height:3px;background:#75e6b2;box-shadow:0 0 2px #0b1122;z-index:1}
+    & .lineup-hp.low {background:#ff7d70}
+    & img {width:170%;position:absolute;max-width:none}
+    & canvas {position:absolute;top:1px;left:1px;width:21px;height:21px;pointer-events:none;z-index:1}
+    & b {position:absolute;bottom:0;inset-inline:0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+      color:white;text-shadow:0 1px 2px #000;background:linear-gradient(transparent,#0a132cea 49%);padding:7px 0 2px;text-align:center;pointer-events:none}
+    &:has([aria-pressed=true]),&.drop {border-color:var(--gold);background:linear-gradient(115deg,#ab784a,#553745)}
+    &:has([aria-pressed=true]) b {color:var(--gold)}
+  }
+  & .lineup .relay {
+    display:flex;align-items:end;justify-content:center;position:absolute;inset:0;width:100%;height:100%;
+    color:var(--soft);font-size:0;background:none;border:0;box-shadow:none;
+    &[aria-pressed=true] {box-shadow:inset 0 0 0 1px #ffdc8e66}
+  }
+  &[data-view=party] .lineup {
+    &>div {height:clamp(75px,22vh,113px)}
+    &>div b {bottom:24px}
+    & .lineup-hp {bottom:21px}
+    & .relay {background:linear-gradient(transparent calc(100% - 21px),#243750 0);padding:0 0 2px;font-size:12px}
+    & .relay:is([aria-pressed=true],.waiting) {color:var(--gold);background:linear-gradient(transparent calc(100% - 21px),#665030 0)}
+  }
+  & .party-filters {
+    display:grid;grid-template-columns:repeat(5,1fr);gap:3px;flex:none;padding:0 4px 5px;
+    & button {display:flex;align-items:center;gap:2px;justify-content:center;min-height:34px;font-size:12px;
+      background:#16243cc7;color:var(--soft);box-shadow:none;border:1px solid var(--edge);border-radius:5px}
+    & canvas {width:19px;height:19px}
+    & button[aria-pressed=true] {border-color:var(--gold-edge);background:#735a39b3;color:var(--gold)}
+    & button:disabled {opacity:.44}
+  }
+  & .reserves {grid-auto-columns:24%;gap:4px}
+  & .reserves button {touch-action:pan-x;border-color:var(--edge);background:linear-gradient(145deg,#42597497,#18263c);box-shadow:none}
+  & .reserves button[aria-pressed=true] {border-color:var(--gold);box-shadow:inset 0 0 0 2px #ffcd70}
+  & .reserves b {background:linear-gradient(transparent,#081425ed 42%);padding:7px 0 2px}
+  & .reserves small {top:3px;left:auto;right:3px;background:#132134e0;color:var(--paper)}
+  & .reserves em {inset:1px auto auto 1px;background:none;padding:0}
+  & .reserves canvas {width:22px;height:22px}
+}
+#world:not(.vertical) #bench {
+  &:is([data-view=party],[data-view=gear],[data-view=upgrade]) .lineup {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;flex:none;margin:0 2px 5px}
+  & .reserves {padding:2px;grid-template-rows:minmax(0,1fr);grid-auto-columns:27%}
+  & .reserves[data-count="3"] {grid-auto-columns:calc((100% - 8px)/3)}
+  & header {padding:0 3px;min-height:26px;color:var(--soft)}
+  & .party-filters {padding-inline:2px}
+}
+#world #bench:not([data-view=party]) .party-filters {display:none}
+#world:not(.started) #bench .lineup .lineup-hp {display:none}
+#world.started #bench:not([data-view=party]) .lineup b {bottom:2px}
 @media(max-height:360px) {
-  #adventure-drawer #bench nav button {font-size:12px}
-  #adventure-drawer #bench nav img {display:none}
-  #adventure-drawer #bench nav {height:45px}
+  #world:not(.vertical) #bench nav {height:38px}
+  #world #bench nav img {display:none}
+}
+@media(max-height:690px) {
+  #world.vertical:has(#bench[data-view=party]) {--play:28vh}
+}
+@media(min-height:500px) {
+  #world:not(.vertical) #bench .reserves {grid-template-rows:repeat(2,minmax(0,1fr))}
+}
+#world #bench .story-arena {
+  & .arena-entry {
+    background:linear-gradient(115deg,#314660c9,#122139db);border-color:var(--edge);border-left-color:var(--tier);
+    padding:5px 5px 5px 8px;
+    & button {color:var(--paper);background:var(--action);border-color:#68b1b2a6;box-shadow:var(--press)}
+    & button small {color:var(--mint);font-size:11px}
+    & .face {border-color:var(--edge);background:linear-gradient(150deg,#627996,#1c2b45)}
+  }
+  & .arena-top {padding:0 2px;min-height:38px;background:linear-gradient(90deg,#2d496a7a,#18233300);border-block:1px solid var(--edge)}
+  & .arena-ops {margin-block:3px}
+  & .arena-ops button,& .arena-foot button {background:var(--slate);border:1px solid var(--edge);box-shadow:var(--press);color:var(--paper)}
+  & .arena-note {color:var(--soft)}
+  & .arena-lock {background:linear-gradient(0deg,#0b172ad4,#182c4530),url('/ui/arena/arena_bg.webp') center/cover;
+    display:grid;align-content:center;min-height:120px;border:1px solid var(--gold-edge);border-radius:6px;margin-top:0}
+}
+@media(min-height:370px) {
+  #world #bench .story-arena .arena-entry {min-height:clamp(62px,16vh,82px)}
+  #world #bench .story-arena .arena-entry .face {width:clamp(34px,4.7vw,48px)}
 }

@@ -1,5 +1,6 @@
 import { TANKS, type TankId } from '../data/tanks';
-import { HERO_TYPE_LABEL, heroTypeOf } from '../data/heroTypes';
+import { HERO_TYPES, HERO_TYPE_LABEL, heroTypeOf, type HeroType } from '../data/heroTypes';
+import { roleIcon } from '../rendering/roleSheet';
 import type { ValleyHero } from '../data/scroll';
 import { PORTRAIT_FOCUS } from '../data/portraitFocus';
 import { PORTRAIT_W } from '../data/portraits';
@@ -15,6 +16,7 @@ export interface StorySession {
   part:import('../data/pilots').GearSlot;
   cleared?:string;
 }
+export type DrawSkill = (canvas:HTMLCanvasElement, id:string)=>void;
 export interface StoryRoster {
   session:StorySession;
   journey?:{
@@ -25,7 +27,7 @@ export interface StoryRoster {
   };
   stageId:string;
   /** 選択中の枠の操作だけを画面に渡す。戦闘ロジックはセーブに触れない。 */
-  camp:(panel:HTMLElement,hero:ValleyHero,refresh:()=>void)=>void;
+  camp:(panel:HTMLElement,hero:ValleyHero,refresh:()=>void,draw:DrawSkill)=>void;
   arena:{
     mount(panel:HTMLElement,active:readonly ValleyHero[],art:MeadowArt):()=>void;
     tick(dt:number):void;
@@ -40,6 +42,8 @@ type Options = {
   art:MeadowArt;
   roster:StoryRoster;
   cancelGesture:()=>void;
+  drawIcon:DrawSkill;
+  lowHp:number;
   leave:(destination:()=>void)=>void;
   active:()=>readonly ValleyHero[];
   request:(index:number,id:TankId)=>void;
@@ -50,11 +54,14 @@ type Options = {
 export class StoryBench {
   private readonly tray=document.createElement('section');
   private readonly list=document.createElement('div');
+  private readonly filters=document.createElement('div');
+  private filter?:HeroType;
   private readonly camp=document.createElement('div');
   private readonly nav=document.createElement('nav');
   private readonly hint=document.createElement('span');
   private readonly choices=new Map<TankId,HTMLButtonElement>();
   private slots:HTMLButtonElement[]=[];
+  private health:HTMLDivElement[]=[];
   private readonly drawer=document.createElement('aside');
   private readonly lineup=document.createElement('div');
   private readonly toggle=document.createElement('button');
@@ -69,6 +76,24 @@ export class StoryBench {
   constructor(private o:Options) {
     this.tray.id='bench';
     this.list.className='reserves';
+    this.filters.className='party-filters';
+    this.filters.setAttribute('role','group');
+    this.filters.setAttribute('aria-label','控えを役割で絞り込む');
+    for(const role of [undefined,...HERO_TYPES]){
+      const b=document.createElement('button');
+      b.dataset.role=role??'all';
+      b.textContent=role?HERO_TYPE_LABEL[role]:'全員';
+      if(role) b.prepend(roleIcon(role));
+      b.onclick=()=>{
+        if(this.pending) return;
+        this.filter=role;
+        this.to=undefined;
+        this.notice='';
+        this.list.scrollLeft=0;
+        this.refresh();
+      };
+      this.filters.append(b);
+    }
     const label=document.createElement('header'), title=document.createElement('b');
     title.textContent='控え';
     label.append(title,this.hint);
@@ -102,7 +127,7 @@ export class StoryBench {
       this.nav.append(b);
     }
     this.lineup.className='lineup';
-    this.tray.append(this.lineup,label,this.list,this.camp,this.nav);
+    this.tray.append(this.lineup,label,this.filters,this.list,this.camp,this.nav);
     this.drawer.id='adventure-drawer';
     this.drawer.className='vertical';
     this.drawer.hidden=true;
@@ -178,7 +203,7 @@ export class StoryBench {
       el.innerHTML='<b></b><small></small><em></em>';
       el.querySelector('b')!.textContent=name;
       el.querySelector('small')!.textContent='Lv.'+level;
-      el.querySelector('em')!.textContent=role;
+      if(type) el.querySelector('em')!.append(roleIcon(type));
       const [x,y]=PORTRAIT_FOCUS[id]??[240,160];
       const img=document.createElement('img');
       img.alt=''; img.draggable=false; img.loading='lazy';
@@ -248,6 +273,7 @@ export class StoryBench {
   }
   bind() {
     this.lineup.replaceChildren();
+    this.health=[];
     this.o.world.querySelectorAll('#command .relay').forEach(el=>el.remove());
     this.slots=Array.from(this.o.world.querySelectorAll<HTMLElement>('#command .command'),(box,i)=>{
       for(const name of box.querySelectorAll<HTMLElement>('.order small.long')) {
@@ -267,8 +293,13 @@ export class StoryBench {
         image.style.left=(50-x*170/PORTRAIT_W)+'%';
         image.style.top='calc(40% - '+(y*170/PORTRAIT_W)+'cqw)';
         avatar.append(image);
+        const role=heroTypeOf(unit.id);
+        if(role) wrapper.append(roleIcon(role));
         name.textContent=unit.name+' Lv.'+(unit.level??1);
-        wrapper.append(avatar,name,btn);
+        const hp=document.createElement('div');
+        hp.className='lineup-hp';
+        this.health.push(hp);
+        wrapper.append(avatar,name,hp,btn);
         this.lineup.append(wrapper);
       }
       return btn;
@@ -340,15 +371,34 @@ export class StoryBench {
         el.textContent=i===slot?'選択中':tab==='upgrade'?'強化':'装備';
         el.classList.remove('waiting');
       });
-      this.o.roster.camp(this.camp,active[slot],()=>this.o.develop(slot));
+      this.o.roster.camp(this.camp,active[slot],()=>this.o.develop(slot),this.o.drawIcon);
       return;
     }
+    const onField=new Set(active.map(a=>a.id));
+    const available=new Set<HeroType>();
+    for(const {id} of this.o.roster.members) {
+      const type=heroTypeOf(id);
+      if(type && !onField.has(id)) available.add(type);
+    }
+    // 最後の1人を出したら、新しく控えに入った仲間も選べる一覧に戻る。
+    if(this.filter && !available.has(this.filter)) this.filter=undefined;
     let count=0;
-    for(const [id,el] of this.choices) {
-      el.querySelector('small')!.textContent='Lv.'+this.o.roster.members.find(m=>m.id===id)!.level;
-      el.hidden=active.some(a=>a.id===id);
+    for(const {id,level} of this.o.roster.members) {
+      const el=this.choices.get(id);
+      if(!el) continue;
+      const type=heroTypeOf(id);
+      el.querySelector('small')!.textContent='Lv.'+level;
+      el.setAttribute('aria-label',TANKS[id].name+' Lv.'+level+' '+(type?HERO_TYPE_LABEL[type]:'')+'を選ぶ');
+      el.hidden=onField.has(id) || (!!this.filter && type!==this.filter);
       if(!el.hidden) count++;
       el.setAttribute('aria-pressed',String(id===this.to));
+    }
+    this.list.dataset.count=String(count);
+    this.filters.hidden=!available.size;
+    for(const b of this.filters.querySelectorAll('button')){
+      const k=b.dataset.role!;
+      b.disabled=k!=='all'&&!available.has(k as HeroType);
+      b.setAttribute('aria-pressed',String(k===(this.filter??'all')));
     }
     this.slots.forEach((el,i)=>{
       el.setAttribute('aria-label',active[i].name+'と交代');
@@ -360,7 +410,7 @@ export class StoryBench {
       this.to!==undefined?TANKS[this.to].name+'と交代する仲間を選択':
       this.from!==undefined?active[this.from].name+'と交代する控えを選択':'タップで選択・上の仲間にドラッグでも交代');
   }
-  update(ready:boolean,alive:(i:number)=>boolean) {
+  update(ready:boolean,health:(i:number)=>number) {
     const {tab}=this.o.roster.session;
     const party=tab==='journey'||tab==='party'||tab==='arena';
     const state=this.o.roster.arena.state;
@@ -371,12 +421,21 @@ export class StoryBench {
     this.toggle.disabled=!ready;
     const empty=this.o.roster.members.length<=this.slots.length;
     this.slots.forEach((btn,i)=>{
-      const disabled=this.pending||!ready||(party && (empty||!alive(i)));
+      const ratio=health(i);
+      const disabled=this.pending||!ready||(party && (empty||ratio<=0));
+      if(this.isOpen && tab!=='journey' && tab!=='arena') {
+        const amount=Math.round(100*ratio)+'%';
+        const hp=this.health[i];
+        if(hp && hp.style.width!==amount) {
+          hp.style.width=amount;
+          hp.classList.toggle('low',ratio<=this.o.lowHp);
+        }
+      }
       if(btn.disabled!==disabled) btn.disabled=disabled;
     });
     const locked=!ready||this.pending;
     if(this.tray.inert!==locked) this.tray.inert=locked;
     this.tray.classList.toggle('locked',locked);
-    if(!this.pending && this.from!==undefined && !alive(this.from)) this.cancel();
+    if(!this.pending && this.from!==undefined && health(this.from)<=0) this.cancel();
   }
 }

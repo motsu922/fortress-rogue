@@ -95,6 +95,11 @@ export function journeyPanel(scene: Phaser.Scene, config:BattleConfig, session:S
       note.setAttribute('role','status');
       const counts=new Map<HTMLElement,()=>number>();
       const back={scene:'Title',data:{}};
+      const chapter=chapterOf(stageId);
+      const covers:Record<string,string> = {
+        Story:chapter?.art?'story/'+chapter.art:'ui/menu_bg_day',
+        EventHub:'events/daily_weekend', Expedition:'story/ev_relic_altar', Arena:'ui/arena/arena_bg',
+      };
       const link=(label:string,icon:string,key:string,data:object={back},mode?:ModeName,badge?:()=>number)=>{
         const locked=mode && !modeOpen(save,mode);
         const b=button(label,()=>{
@@ -102,9 +107,15 @@ export function journeyPanel(scene: Phaser.Scene, config:BattleConfig, session:S
           leave(()=>scene.scene.start(key,data));
         });
         b.dataset.scene=key;
-        b.prepend(image('icons/icon_'+icon));
+        if(covers[key]) {
+          b.classList.add('illustrated');
+          b.style.setProperty('--cover','url("./'+covers[key]+'.webp")');
+        }
+        if(key==='Story') {
+          b.replaceChildren(el('span','冒険マップ'),el('b',chapter?.title??stageId));
+        } else b.prepend(image('icons/icon_'+icon));
         if(locked) {
-          b.className='sealed';
+          b.classList.add('sealed');
           b.setAttribute('aria-label',label+'　'+modeHint(mode!));
           b.append(el('small',modeHint(mode!).split(' ')[0]));
         } else if(badge) counts.set(b,badge);

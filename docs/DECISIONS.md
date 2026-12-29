@@ -6224,3 +6224,11 @@ Windowsで `tools/balance/valleyStory.ts` をRolldownでまとめ、`valleyStory
 - 有輝さん「縦版のスキルやキャラ強化のUIがわかりづらい横版と同じにして」。縦の下段と横の冒険パネルが使う storyCamp.ts は技の説明や強化後の効果を確認しづらかった。src/ui/SelectScene.ts の技の表示計算を skillPreview.ts に切り出し、storyGrowth.ts でも戦闘用の makeValleyHero と valleyStats から、今・次・Lv5特典・変身中の特典・赤星進化を読む。戦闘中に交代した本人とその枠の装備を使う。戦闘の数値、育成コスト、セーブ形式は変更なし。
 - レベル上げ、スキルとパッシブ、覚醒の順。名前を押すと説明が開き、右端の「＋」だけがポイントを使う。振り直しと覚醒は確認を挟む。経験の書は1冊・まとめて・おまかせの到達値と、使った後の上昇量を表示。StorySession.books は開いた本人と開始レベルの一時記録。storyGrowth.css・storyPortrait.css で大技は金、パッシブは青緑、次の数値は緑。縦の強化中は仲間の欄を冒険タブと同じ120pxにし、横の選択欄は高さ50px（小画面46px、仮）。長い説明や覚醒はパネル内を縦にスクロールする。iOSアプリの横向き固定は維持。
 - tests/skillPreview.test.ts で全英雄の技を個別に上げて予告値と比較し、赤星でのLv5と閲覧時の育成値も検査。e2e/adventure.spec.ts・adventure.ts・valleyStory.spec.ts では戦闘時計、メニューの直接開閉と一時停止経由、交代後の強化、縦の書・技・パッシブ・振り直し・覚醒・装備と次のステージへの引き継ぎを確認。従来の横画面のLv5・育成案内を含む画面テスト6件成功。npm test -- --maxWorkers=3 は859件成功、既存2件スキップ。npm run build 成功。iPhone実機での読みやすさは確認待ち。
+
+## 785. 戦場の見通しを保ち、交代・強化・装備を同じパネルで選べるようにする（2026-12-29）
+
+- 有輝さん「他ゲームのUIを参考にして、あなたの出来る最高のUIを丁寧に作り込んで」。戦闘中のメニューは仲間の状態や装備変更の損得が見えづらく、タブごとに選択中の印や決定ボタンの見え方も違っていた。[オクトパストラベラー 大陸の覇者の装備への導線](https://cache.sqex-bridge.jp/guest/information/97567)、[ファイアーエムブレム ヒーローズのスキル習得](https://new-guide.fire-emblem-heroes.com/ja/feh-1120.html)、[FFXIVの装備比較](https://jp.finalfantasyxiv.com/uiguide/equipment/equipment-compare/equipment_compare.html)を参考にした。画面にはウィンクロの既存の絵とアイコンを使用。
+- src/scroll/storyHud.css・adventure.css・storyPortrait.css、src/ui/adventure.ts でストーリーの出撃、作戦、一時停止と冒険の5タブを半透明の紺、選択中の金、決定の青緑で統一。出撃は赤。章の絵、行き先の絵、未読数を入口に出す。commandBar.ts の作戦に STYLES の与ダメージ・被ダメージ倍率を表示。戦場のカメラや技の位置は維持した。横の幅は画面の42%（322〜432pxと安全域）、縦の仲間欄は120pxが目安（仮）。幅が狭いほど戦場の右側を多く覆う。高さが足りないときはパネル内をスクロールする。
+- storyRoster.ts・runtime.ts で仲間の残りHPを表示し、控えを攻撃・守護・支援・特殊で絞り込めるようにした。役割の絵の切り出しは src/rendering/roleSheet.ts に分け、heroTypeSymbols.ts と共用。src/ui/storyGrowth.ts・skillPreview.ts・valleyLaunch.ts と storyGrowth.css では戦闘の技アイコンと5段階の印を使い、技名で詳細、右の＋で強化。大技とパッシブの区別、今と次の効果、Lv5の特典を縦横でそろえた。
+- src/ui/storyCamp.ts・src/scroll/storyGear.css で装備名のタップは比較だけにし、実際の付け外しは右のボタンに分けた。交代後の本人を使い、slotGearMods・effectiveTankDef と成長を適用。HP、攻撃力、防御力、素早さに加え、差の出る会心などの追加効果も上限適用後の値で比較する。戦闘バランス、セーブ形式、アプリの横向き固定に変更なし。
+- e2e/adventure.spec.ts に戦闘中のHP、役割の絞り込み、技のアイコン、装備比較だけでは装備が変わらないことと装備後の確認を追加。縦横の小画面、従来のLv5、交代、連戦で次の戦場に進む操作を含む関連画面テスト8件成功。npm test -- --maxWorkers=2 は859件成功、既存2件スキップ。npm run build 成功。iPhone実機での文字の読みやすさ、タッチのしやすさは確認待ち。

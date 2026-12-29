@@ -26,7 +26,7 @@ export function skillPreviews(u: HeroUnit, base: TankDef) {
       : before + ' → ' + (after.startsWith(prefix) ? after.slice(prefix.length) : after);
     const tier = tiers[wid];
     return {
-      wid, lv, sig, now, next, change,
+      wid, lv, sig, now, next, change, icon:current.kit!.moves[index].icon,
       name: (sig ? '★' : '') + evoName(weaponLabel(tank, wid, WEAPONS[wid].name), tier),
       perk: full.kit!.moves[index].w.mastery!.label,
       form: wid === 'normal' ? full.kit!.form?.w.mastery?.label : undefined,

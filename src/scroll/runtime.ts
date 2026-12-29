@@ -126,7 +126,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
   }
   const developments=new Set<number>();
   const bench=roster && stage?.roster && !duel ? new StoryBench({
-    world, roster, art, active:()=>party,
+    world, roster, art, active:()=>party, drawIcon, lowHp:LOW_HP,
     // 二本目の指でメニューを開いても、先に触れた技や回避を指を離した時に発動させない。
     cancelGesture:()=>{ touch=undefined; bar?.cancel(); },
     leave:destination=>{
@@ -514,7 +514,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
     byId('meter').hidden = !started;
     byId('pad').hidden = byId('actions').hidden = !g.manual;
     byId('command').hidden = !bar || (!started && !vertical);
-    bench?.update(playing(),i=>battle.heroes[i].hp>0);
+    bench?.update(playing(),i=>battle.heroes[i].hp/battle.heroes[i].maxHp);
     if(receipt && g.time>=4) { receipt.remove(); receipt=undefined; }
     if (bannerUntil && performance.now() > bannerUntil && g.state === 'play') { byId('banner').hidden = true; bannerUntil = 0; }
     if (cutinUntil && performance.now() > cutinUntil) { byId('cutin').hidden = true; cutinUntil = 0; }
@@ -823,7 +823,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
       // 決着の演出をはさんでから結果へ（DECISIONS 717）。勝ちは最後の一撃に寄って決めポーズ、負けはやられた理由を出す。
       if (valley && view instanceof ValleyView && !skip && finale < (battle.state === 'won' ? VICTORY.end : 2.8)) {
         if (!finale) {
-          bench?.update(false,()=>false);
+          bench?.update(false,()=>0);
           view.finale = battle.state === 'won' ? 'won' : 'lost';
           // 残った予告円・弾・場の効果を消して、仲間を見せる
           if (battle.state === 'won') battle.settle();

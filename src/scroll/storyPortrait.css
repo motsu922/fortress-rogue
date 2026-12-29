@@ -1,6 +1,8 @@
 @import './storyArena.css';
 @import './adventure.css';
 @import './storyGrowth.css';
+@import './storyGear.css';
+@import './storyHud.css';
 /* ストーリー縦画面。戦場だけを1280基準で縮め、指示と控えは端末の幅に合わせる。 */
 #bench,.relay,#stage-clear {display:none}
 .vertical #stage-clear {display:block;position:absolute;bottom:calc(100% - var(--deck) + 4px);left:50%;transform:translateX(-50%);width:max-content;max-width:96%;padding:5px 10px;border:1px solid #efbc7e;border-radius:5px;background:#21172cee;box-shadow:0 2px 5px #100a1f7a;font-size:12px;line-height:1.45;text-align:center;color:#ffe4a4;pointer-events:none}
@@ -19,21 +21,14 @@
   border-color:#f3ca86;background:linear-gradient(#f7d697,#c68c52);color:#30182b;text-shadow:0 1px #ffdba2;font-weight:bold
 }
 .vertical #bench nav [data-tab=chain][aria-pressed=true] {color:#a9ffdf;border-color:#52b9ae;background:linear-gradient(#21454c,#16333d);text-shadow:none}
-.vertical #bench:not([data-view=party]) :is(header,.reserves),.vertical #bench[data-view=party] .camp {display:none}
+.vertical #bench:not([data-view=party]) :is(header,.reserves,.party-filters),.vertical #bench[data-view=party] .camp {display:none}
 .vertical #bench,.vertical .camp,.vertical .camp * {touch-action:pan-y}
 .vertical .camp {flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 9px;scrollbar-width:none}
 .vertical .camp strong {display:block;color:#ffe6bb;font-size:13px;line-height:23px;margin:0 3px 4px}
-.vertical .camp-options {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-bottom:6px}
 .vertical .camp button {font-size:12px;line-height:1.4;min-height:38px;padding:5px 2px}
 .vertical .camp button small {display:block;color:#93f2e0;font-size:11px;line-height:1.45}
 .vertical .camp button:disabled {background:#221b30;border-color:#56445c;color:#c7b8c9}
 .vertical .camp button:disabled small {color:#ad9db6}
-.vertical .camp-items {display:grid;gap:6px;font-size:13px;color:#dfccd7;text-align:center;padding:4px 0}
-.vertical .camp-items button {position:relative;text-align:left;justify-items:start;padding:6px 80px 6px 10px;min-height:48px}
-.vertical .camp-items button[aria-pressed=true] {border-color:#f5cf7d}
-.vertical .camp-items span {position:absolute;right:6px;padding:5px 10px;background:#17615e;border:1px solid #81e5ca;border-radius:4px}
-.vertical .camp-items button[aria-pressed=true] span {background:#594052;border-color:#c8976a}
-.vertical .camp-items button[aria-pressed=true]::before {content:'装備中';color:#ffdb80;font-size:11px}
 #world.vertical {
   --safe:max(5px,env(safe-area-inset-top,0px)); --foot:max(6px,env(safe-area-inset-bottom,0px));
   --head:calc(var(--safe) + 45px); --play:min(66vw,38vh);
@@ -151,8 +146,8 @@
 }
 
 /* 戦場の広さを維持し、仲間の顔と交代・強化のボタンを技の上で横に並べる。 */
-#world.vertical:has(#bench:is([data-view=arena],[data-view=journey],[data-view=upgrade])) {--cards:120px}
-.vertical:has(#bench:is([data-view=arena],[data-view=journey],[data-view=upgrade])) .command {
+#world.vertical:has(#bench[data-view]) {--cards:120px}
+.vertical:has(#bench[data-view]) .command {
   padding-bottom:18px;
   & .order {max-width:45px}
   & .order small {min-width:57px}
@@ -163,8 +158,8 @@
   & .member b {font-size:11px;text-align:right;bottom:13px}
   & .relay {inset:5px 3px auto auto;width:34px;height:40px;padding:0;font-size:12px}
 }
-.vertical:has(#bench[data-view=upgrade]) .command .relay[aria-pressed=true] {font-size:10px}
-.vertical:has(#bench[data-view=upgrade]) #command .command .order small {
+.vertical:has(#bench[data-view]) .command .relay[aria-pressed=true] {font-size:10px}
+.vertical:has(#bench[data-view]) #command .command .order small {
   min-width:0;width:118%;bottom:-15px;line-height:13px;padding:0;font-size:clamp(9px,2.5vw,10px);
   border:1px solid #c79e64;background:#241831f5;border-radius:3px
 }

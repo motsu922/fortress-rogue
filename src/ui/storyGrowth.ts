@@ -12,13 +12,13 @@ import { awakenWithStone, canAwakenWithStone } from '../meta/orb';
 import { awakening, canFuse, canRaise, fuse, fusionCost, levelFromXp, maxLevel, maxLevelFor, PROGRESSION, raiseSkill, resetSkills, skillPointsLeft, skillPointsSpent, unitLevel, xpForLevel } from '../meta/progression';
 import { save } from '../meta/store';
 import { syncTraining } from '../platform/trainingClock';
-import type { StorySession } from '../scroll/storyRoster';
+import type { DrawSkill, StorySession } from '../scroll/storyRoster';
 import { button, el } from './panelParts';
 import { atkValue } from './skillInfo';
 import { skillPreviews } from './skillPreview';
 
 /** 戦闘中の交代は決着まで未保存。選択中の英雄と現在の枠の装備を組み合わせる。 */
-export function storyGrowth(panel:HTMLElement, session:StorySession, u:HeroUnit, commit:()=>void) {
+export function storyGrowth(panel:HTMLElement, session:StorySession, u:HeroUnit, commit:()=>void, draw:DrawSkill) {
   const tank=TANKS[u.tank], slot={...save.team[session.slot],tank:u.tank,unit:u.uid};
   const lv=unitLevel(u), cap=maxLevel(u), points=skillPointsLeft(u);
   const equipped=effectiveTankDef(u.tank,slot.pilot??undefined,awakening(u),0,slotGearMods(save,slot),u.skills.passive);
@@ -30,7 +30,7 @@ export function storyGrowth(panel:HTMLElement, session:StorySession, u:HeroUnit,
   const goBack=()=>{
     session.books=undefined;
     panel.replaceChildren();
-    storyGrowth(panel,session,u,commit);
+    storyGrowth(panel,session,u,commit,draw);
     panel.scrollTop=returnTop;
   };
   function page(title:string) {
@@ -72,7 +72,7 @@ export function storyGrowth(panel:HTMLElement, session:StorySession, u:HeroUnit,
   level.append(status,train);
   root.append(level);
   const heading=el('div','','growth-heading');
-  heading.append(el('b','スキル'),el('span','ポイント 残り '+points),el('small','名前を押すと説明'));
+  heading.append(el('b','スキル'),el('span','残り '+points+' pt'),el('small','技名で詳細'));
   const spent=skillPointsSpent(u);
   if(spent) heading.append(button('振り直し',()=>{
     page('スキルの振り直し');
@@ -81,23 +81,53 @@ export function storyGrowth(panel:HTMLElement, session:StorySession, u:HeroUnit,
   },'growth-reset'));
   const list=el('div','','camp-skills');
   root.append(heading,list);
-  function skill(key:WeaponId|'passive', name:string, lv:number, change:string, perk:string, kind:string, detail:()=>HTMLElement[]) {
+  function badge(icon?:string) {
+    if(!icon){
+      const img=el('img','','growth-symbol');
+      img.alt='';
+      img.src='sprites/icons/icon_ui_crystal.png';
+      return img;
+    }
+    const canvas=el('canvas','','growth-symbol');
+    canvas.width=canvas.height=96;
+    draw(canvas,icon);
+    return canvas;
+  }
+  function skill(key:WeaponId|'passive', name:string, lv:number, change:string, perk:string, kind:string, detail:()=>HTMLElement[], icon?:string) {
     const maxed=lv===PROGRESSION.skillMax;
     const row=el('div','','growth-skill '+kind);
+    const raise=()=>{
+      if(!raiseSkill(u,key)) return;
+      commit();
+      const updated=panel.querySelector<HTMLElement>('[data-skill="'+key+'"]')?.closest('.growth-skill');
+      updated?.classList.add('raised');
+      updated?.scrollIntoView({block:'nearest'});
+    };
     const info=button('',()=>{
       page(name);
       const mult=redStarSkillMult(u.stars);
       const red=key!=='passive' && mult>1?'　赤星 ×'+mult.toFixed(2):'';
-      root.append(el('p',tank.name+'　Lv'+lv+' / '+PROGRESSION.skillMax+red,'growth-rank'));
-      root.append(...detail());
-      root.append(button('キャラ強化へ戻る',goBack,'growth-confirm'));
+      const detailBox=el('div','','growth-detail '+kind);
+      const title=el('div','','growth-rank');
+      title.append(badge(icon),el('b',tank.name+'　Lv'+lv+' / '+PROGRESSION.skillMax+red));
+      detailBox.append(title,...detail());
+      if(!maxed) {
+        const act=button('＋　Lv'+(lv+1)+' に強化　（1 pt）',raise,'growth-confirm');
+        act.disabled=!canRaise(u,key);
+        if(act.disabled) act.textContent='ポイントは'+PROGRESSION.levelsPerPoint+'レベルごと・覚醒で獲得';
+        detailBox.append(act);
+      }
+      root.append(detailBox);
     },maxed?'growth-info maxed':'growth-info');
     info.dataset.info=key;
     const pips=el('span','','growth-pips');
     for(let i=0;i<PROGRESSION.skillMax;i++) pips.append(el('i','',i<lv?'lit':''));
     pips.append('Lv'+lv);
-    info.append(el('b',name),pips,el('small',perk),el('span',maxed && key!=='passive'?'':change,'growth-diff'));
-    const plus=button(maxed?'MAX':'＋',()=>{if(raiseSkill(u,key)) commit();},'growth-plus');
+    const benefit=el('small',key==='passive'?'詳細 ›':maxed?'発動中':'Lv5 特典 ›','growth-perk');
+    if(!maxed) benefit.append(el('span',perk));
+    info.append(badge(icon),el('b',name),pips,benefit,
+      el('span',maxed && key!=='passive'?perk.replace(/^発動中　/,''):change,'growth-diff'));
+    const plus=button(maxed?'MAX':'＋',raise,'growth-plus');
     plus.dataset.skill=key;
     plus.setAttribute('aria-label',name+(maxed?'は最大レベル':'を1ポイントで強化'));
     plus.disabled=!canRaise(u,key);
@@ -110,7 +140,7 @@ export function storyGrowth(panel:HTMLElement, session:StorySession, u:HeroUnit,
       el('p',row.description()),el('p','今 Lv'+row.lv+'　'+row.now.join('　'),'growth-rank'),
       ...(row.next.length?[el('p','次 Lv'+(row.lv+1)+'　'+row.next.join('　'),'growth-next')]:[]),
       el('p','★ '+perk),...(row.form?[el('p','変身中　'+row.form)]:[]),
-    ]);
+    ],row.icon);
   }
   const passive=passiveOf(tank,u.skills.passive);
   if(passive) {
@@ -121,12 +151,9 @@ export function storyGrowth(panel:HTMLElement, session:StorySession, u:HeroUnit,
       ...(to && to.lv<PROGRESSION.skillMax?[el('p','Lv5で最大　'+passiveOf(tank,PROGRESSION.skillMax)!.text)]:[]),
     ]);
   }
-  const bottom=el('div','','growth-awake');
   const soul=soulCount(save,u.tank), need=fusionCost(u);
   const maxed=u.stars>=STAR_MAX, stone=!canFuse(save,u)&&canAwakenWithStone(save,u);
   const stars=starLabel(u.stars)+(maxed?'':' → '+starLabel(u.stars+1));
-  const label=el('div');
-  label.append(el('b',stars),el('small',tank.name+'の魂 '+soul+(maxed?'':' / '+need)));
   const awake=button(maxed?'覚醒は最大':'覚醒',()=>{
     page(tank.name+'の覚醒');
     const gains=[stars,'HP ＋'+Math.round(AWAKEN_HP*100)+'%　攻撃力 ＋'+Math.round(AWAKEN_ATK*100)+'%','スキルポイント ＋1'];
@@ -142,8 +169,11 @@ export function storyGrowth(panel:HTMLElement, session:StorySession, u:HeroUnit,
     root.append(el('p',gains.join('\n'),'growth-rank'),el('p',stone?'覚醒石　所持 '+save.orb!.awaken+'個':tank.name+'の魂　所持 '+soul+'個　必要 '+need+'個'),confirm);
   },'growth-fuse');
   awake.disabled=maxed;
-  bottom.append(label,awake);
-  root.append(bottom,el('div','HP '+stats.maxHp+'　攻撃力 '+atkValue(stats.firepower)+'　防御力 '+(stats.defense??0),'growth-stats'));
+  awake.textContent=maxed?'覚醒MAX':'覚醒';
+  awake.append(el('small',starLabel(u.stars)+(maxed?'':stone?' 石あり':'　'+soul+'/'+need)));
+  if(stone || canFuse(save,u)) awake.classList.add('ready');
+  level.append(awake);
+  root.append(el('div','HP '+stats.maxHp+'　攻撃力 '+atkValue(stats.firepower)+'　防御力 '+(stats.defense??0),'growth-stats'));
 }
 
 function books(root:HTMLElement,u:HeroUnit,commit:()=>void) {

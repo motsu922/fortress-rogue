@@ -150,7 +150,19 @@ export class CommandBar {
       });
       el.style.setProperty('--ink', s.color);
       el.classList.toggle('on', index < 0 ? g.heroes.every(h => h.style === id) : g.heroes[index].style === id);
-      el.append(make('b', s.name), make('small', s.info));
+      el.append(make('b', s.name));
+      if(this.o.root.closest('.journey')) {
+        const numbers=make('span');
+        for(const [label,value,good] of [['与ダメ',s.deal,s.deal>1],['被ダメ',s.take,s.take<1]] as const){
+          const rate=make('i',label+' '+Math.round(100*value)+'%');
+          if(value!==1) rate.className=good?'better':'worse';
+          numbers.append(rate);
+        }
+        el.append(numbers);
+        el.setAttribute('aria-pressed',String(el.classList.contains('on')));
+        el.setAttribute('aria-description','与ダメージ'+Math.round(100*s.deal)+'%　被ダメージ'+Math.round(100*s.take)+'%　'+s.info);
+      }
+      el.append(make('small', s.info));
       return el;
     }));
     this.picker.hidden = false;

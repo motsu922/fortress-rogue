@@ -81,7 +81,7 @@ export async function launchValley(scene: Phaser.Scene, config: BattleConfig) {
         stage.roster=units.map(u=>u.tank);
         roster={
           session,arena,journey:route?.journey,stageId:config.story.stageId,
-          camp:(panel,hero,refresh)=>storyCamp(panel,session,hero,refresh),
+          camp:(panel,hero,refresh,draw)=>storyCamp(panel,session,hero,refresh,draw),
           members:units.map(u=>({id:u.tank,level:unitLevel(u)})),
           build:(id,index)=>{
             const u=units.find(t=>t.tank===id);
