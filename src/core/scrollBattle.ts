@@ -1,4 +1,5 @@
 import { FIXED_DT as DT, COLLISION_SUBSTEP } from '../data/balance';
+import { PERFECT_EVADE } from '../data/scroll';
 import { AREA, DASH, SWIPE_COOLDOWN, FOES, FOE_SPRITE, GATES, PACE, TOUGH, PARTY, VALLEY, meadowRoute, type Foe, type ValleyHero, type ValleySkill, type ValleyStage, type FoeStats, type Spawn, type ValleyTerrain } from '../data/scroll';
 import { OMEN_RULE, TACTICS } from '../data/foeOmen';
 import { MidBosses, type MidArea, type MidState } from './midBoss';
@@ -32,6 +33,7 @@ type ValleyInput =
   | { kind:'attack' | 'jump' | 'down' | 'dodge' }
   /** 仲間を指ではじいた向きへ緊急回避（DECISIONS 724） */
   | { kind:'evade'; index:number; x:number; depth:number }
+  | { kind:'focus'; target?:SkillTarget }
   | { kind:'draw'; shot:DrawnAttack }
   /** 発射ボタン・引く指で狙っている英雄（-1で解除）。狙う間は足を止める（DECISIONS 717） */
   | { kind:'hold'; index:number }
@@ -68,6 +70,8 @@ export interface Charge { slot: number; left: number; max: number; full: boolean
 /** 続いているコンボ。last が最後に技を使った英雄、by が使った順（重複なし）、until までに次を使えばつながる */
 export interface Combo { last: number; by: number[]; count: number; until: number }
 export interface Hero extends Body {
+  /** 大技の範囲内から自分で避けたか、着弾時に確かめる。 */
+  swipe?: { x:number; depth:number; z:number; at:number };
   /** 作戦と、指示されて待っている技（DECISIONS 721） */
   style: BattleStyle; order?: { slot: number; at?: Point; target?: SkillTarget; turn: number };
   /** 癖で得たエネルギーの合計と、1に満たない端数 */
@@ -136,6 +140,7 @@ type Effect = 'slash' | 'fire' | 'magic' | 'spark' | 'gold' | 'meteor' | 'moon' 
   | 'launch'
   /** コンボが乗った技を放った。linkCount がつながった数 */
   | 'combo'
+  | 'perfect'
   /** 中ボスの登場と、技が当たった所 */
   | 'mid' | 'midHit' | 'dazed'
   /** 地点の敵を一掃して、次の地点へ進める */
@@ -214,6 +219,10 @@ export class ScrollBattle {
   manualNow = false;
   /** 続いているコンボ（エネルギー制のみ） */
   tied?: Combo;
+  private marked?: SkillTarget;
+  get focus() {
+    return this.marked && this.state==='play' && this.targetOf(this.marked) ? this.marked : undefined;
+  }
   /** 英雄が自分の判断で技を使うか。false なら指示された技だけ使う（DECISIONS 721） */
   skillAuto = true;
   /** 3人で共有するエネルギー。undefined なら技ごとの待ち時間で使う従来の決まり */
@@ -518,6 +527,9 @@ export class ScrollBattle {
       case 'attack': this.pressAttack(); break;
       case 'dodge': this.dodge(); break;
       case 'evade': this.evade(this.heroes[action.index], action.x, action.depth); break;
+      case 'focus':
+        if (this.valley && (!action.target || this.targetOf(action.target))) this.marked = action.target;
+        break;
       case 'skill': this.manualNow = true; this.skill(this.hero,action.at,action.slot); this.manualNow = false; break;
       case 'hold': this.holding = this.valley && this.heroes[action.index]?.hp ? action.index : -1; break;
       case 'style': { const h=this.heroes[action.index]; if (h) h.style = action.style; break; }
@@ -616,10 +628,33 @@ export class ScrollBattle {
     if (!h || !alive(h) || !this.valley || h.dash > 0 || !(n > 1e-3)) return;
     h.pending = undefined;
     if (this.holding === h.index) this.holding = -1;
+    h.swipe = { x:h.x, depth:h.depth, z:h.z, at:this.time };
     h.dash = SWIPE_COOLDOWN * (h.def.id==='shino' ? unit(h)?.hookCostMult ?? 1 : 1); h.dashTime = DASH.duration; h.evade = DASH.invuln;
     h.dashX = x / n; h.dashDepth = depth / n;
     if (Math.abs(h.dashX) > .2) h.face = Math.sign(h.dashX);
     this.emit('evade', h, h.face);
+  }
+
+  /** 着弾した一撃ごとに判定。重なる予告円・同時回避・多段技で同じ回避を二重に数えない。 */
+  perfectEvade(inside: (p:Pick<Body,'x'|'depth'|'z'>)=>boolean) {
+    if (this.energy===undefined || this.rival || this.state!=='play') return false;
+    let first: Hero | undefined;
+    let latest=-Infinity;
+    for (const h of this.heroes) {
+      const s=h.swipe;
+      if (!s || !alive(h) || h.evade<=0 || this.time-s.at>PERFECT_EVADE.window || !inside(s)) continue;
+      if (s.at>latest) { first=h; latest=s.at; }
+      h.swipe=undefined;
+    }
+    if (!first) return false;
+    // 既存のコンボと溜め中の技を上書きしない。単独でもエネルギーは得られる。
+    const until=this.time+ENERGY.combo.window;
+    if (!this.tied || this.tied.until<this.time) this.tied={last:first.index,by:[first.index],count:1,until};
+    else this.tied.until=Math.max(this.tied.until,until);
+    const before=this.energy;
+    this.gainEnergy(PERFECT_EVADE.energy);
+    this.emit('perfect',first,Math.floor(this.energy)-Math.floor(before),'#72ffeb');
+    return true;
   }
 
   private land(h: Hero) {
@@ -639,6 +674,8 @@ export class ScrollBattle {
 
   /** blow：これから出す攻撃1回の威力のめやす。防御に合う相手を選ぶのに使う */
   target(h: Hero, ranged: boolean, blow = h.def.power) {
+    const focus=this.focus;
+    if (focus?.kind==='foe' && this.enemies[focus.index].awake) return this.enemies[focus.index];
     let score = Infinity, target: Enemy | undefined;
     for (const e of this.enemies) {
       if (!alive(e) || !e.awake) continue;
@@ -1071,6 +1108,7 @@ export class ScrollBattle {
     h.skill = Math.max(0, h.skill - DT);
     for(let i=0;i<h.wait.length;i++) h.wait[i]=Math.max(0,h.wait[i]-DT);
     h.evade = Math.max(0, h.evade - DT);
+    if (h.swipe && this.time-h.swipe.at>PERFECT_EVADE.window) h.swipe=undefined;
     h.dash = Math.max(0, h.dash - DT);
     h.shield = Math.max(0,h.shield-DT);
     h.buff = Math.max(0,h.buff-DT);
@@ -1157,7 +1195,10 @@ export class ScrollBattle {
       let mx = dashing ? 810 * h.dashX : move * pace, md = dashing ? 810 * h.dashDepth : forward * pace;
       if (!controlled && !dashing) {
         // 指示された技が届く所まで寄る。「遠くから」は近い敵から離れる（DECISIONS 721）。
-        const go = chase ? { x:chase.x-h.x, d:chase.depth-h.depth } : h.style === 'range' ? this.retreat(h) : undefined;
+        const focus=this.focus;
+        const pursue=focus?.kind==='foe' && target===this.enemies[focus.index] && !inRange ? target : undefined;
+        const go = chase ? { x:chase.x-h.x, d:chase.depth-h.depth }
+          : (h.style === 'range' ? this.retreat(h) : undefined) ?? (pursue && {x:pursue.x-h.x,d:pursue.depth-h.depth});
         const n = go && Math.hypot(go.x, go.d);
         if (go && n) { mx = go.x / n * pace; md = go.d / n * pace; move = Math.sign(go.x); }
       }
@@ -1349,9 +1390,25 @@ export class ScrollBattle {
 
   get flameRadius() { return this.move === 'charge' ? 80 : this.move === 'volley' ? 86 : VALLEY.flame; }
 
+  private inBossMove(e:Enemy,p:Point) {
+    if (this.sweep) return distance(e,p) <= (this.valley ? VALLEY.sweep : 495) && p.z < 92;
+    const radius=this.valley || this.move==='charge' ? this.flameRadius : 78;
+    return (this.move!=='charge' || p.z < 92) && this.marks.some(m => distance(m,p) < radius);
+  }
+
+  /** 今いる場所に大技が届くまでの残り時間。召喚・残る床・空振りは促さない。 */
+  evadeIn(h:Hero) {
+    if (!alive(h) || h.dash>0 || this.rival || this.energy===undefined) return Infinity;
+    if (this.boss && this.warning>0 && BOSS_MOVE[this.move].power && this.inBossMove(this.boss,h)) return this.warning;
+    const o=this.omens.now;
+    if (o && (o.kind==='roar' || o.kind==='mark' && o.at && distance(h,o.at)<OMEN_RULE.radius)) return o.left;
+    return this.mids.impactIn(h);
+  }
+
   /** ボスの構えを崩した：技は出ず、次まで間があく */
   /** 勝ったあと、残っている予告・弾・場の効果を片付ける（DECISIONS 747） */
   settle() {
+    this.marked=undefined;
     if (this.stage?.rivals && this.rival && this.state === 'won') { const r = this.rival; r.links.clear(); r.powers.clear(); r.shots.length = r.impacts.length = 0; }
     this.calmBoss();
     this.links.clear(); this.powers.clear();
@@ -1384,20 +1441,22 @@ export class ScrollBattle {
     e.swing = .55; e.casting = true; e.cooldown = 1.25;
     this.nextWarning = this.stage ? (this.enraged ? BOSS_GAP.enraged : BOSS_GAP.calm) : 3.2;
     const power = this.stage ? e.stats.power * BOSS_MOVE[this.move].power : 0;
+    const danger = (p:Point) => this.inBossMove(e,p);
+    if (power>0) this.perfectEvade(danger);
     if (this.move === 'summon' && this.stage) {
       this.summon(e);
     } else if (this.move === 'charge' && this.stage) {
-      for (const h of this.heroes) if (this.marks.some(m => distance(m, h) < this.flameRadius) && h.z < 92) this.hurt(h, power, e, false, { sprite:e.sprite, how:'charge', boss:true });
+      for (const h of this.heroes) if (danger(h)) this.hurt(h, power, e, false, { sprite:e.sprite, how:'charge', boss:true });
       const end = this.marks[this.marks.length-1];
       e.x = clamp(end.x, 36, this.edge + 72); e.depth = end.depth ?? e.depth;
       pushOut(this.terrain, e, 40);
     } else if (this.sweep) {
       const radius = this.valley ? VALLEY.sweep : 495;
-      for (const h of this.heroes) if (distance(e, h) <= radius && h.z < 92) this.hurt(h, this.stage ? power : 225, e, false, { sprite:e.sprite, how:this.move, boss:true });
+      for (const h of this.heroes) if (danger(h)) this.hurt(h, this.stage ? power : 225, e, false, { sprite:e.sprite, how:this.move, boss:true });
       if (!this.valley) this.emit('blast', e, radius);
     } else {
       if (!this.valley) for (const mark of this.marks) this.emit('meteor', mark, 205);
-      for (const h of this.heroes) if (this.marks.some(mark => distance(mark, h) < (this.valley ? this.flameRadius : 78))) this.hurt(h, this.stage ? power : 265, e, false, { sprite:e.sprite, how:this.move, boss:true });
+      for (const h of this.heroes) if (danger(h)) this.hurt(h, this.stage ? power : 265, e, false, { sprite:e.sprite, how:this.move, boss:true });
     }
     if (this.valley) {
       // 判定に使った予告点をひとまとめにする。多点攻撃も同じ瞬間に一度だけ鳴らす。
@@ -1729,6 +1788,7 @@ export class ScrollBattle {
     if (this.rival) this.duel(this.rival); else this.turn();
   }
   private turn() {
+    if (this.marked && !this.focus) this.marked=undefined;
     this.captureMove();
     this.ticks++;
     this.time += DT;

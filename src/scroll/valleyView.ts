@@ -88,7 +88,6 @@ export function frontLayer(b: { x: number; depth: number; boss?: boolean; index?
 export class ValleyView extends MeadowView {
   /** 引っ張っている技ボタンの英雄と技 */
   aimSlot?:number; aimHero?:number;
-  target?: SkillTarget;
   protected override face = 'bold $px "DotGothic16", sans-serif';
   private readonly terrain;
   protected override readonly enemyOutline = new EnemyOutline();
@@ -291,13 +290,13 @@ export class ValleyView extends MeadowView {
       : e.kind === 'midHit' ? this.midFlash(e)
       : e.kind === 'omenHit' ? [{ ...e, kind:'dirt' as const, n:Math.min(240, e.n * 1.8) }, { ...e, kind:'spark' as const, n:130 }]
       : e.kind === 'break' ? [{ ...e, kind:'energy' as const }, { ...e, kind:'spark' as const, n:150 }]
+      : e.kind === 'perfect' ? [{ ...e, kind:'spark' as const, n:120 }, { ...e, kind:'evade' as const, n:1 }]
       : e.kind === 'guard' ? [{ ...e, kind:'spark' as const, n:46, color:'#bfe6ff' }]
       : e.kind === 'wall' ? [{ ...e, kind:'dirt' as const, n:48 }] : [e]));
   }
 
   override reset() {
     super.reset();
-    this.target = undefined;
     this.approach=0;
     this.focus = this.base = 572;
     this.shot = this.look = undefined;
@@ -355,9 +354,10 @@ export class ValleyView extends MeadowView {
     return best;
   }
   private markTarget(g: ScrollBattle) {
-    if (!this.target) return;
-    const b = g.targetOf(this.target);
-    if (!b || g.state !== 'play') { this.target = undefined; return; }
+    const target=g.focus;
+    if (!target) return;
+    const b = g.targetOf(target);
+    if (!b) return;
     const p = this.targetBox(g,b);
     if (!p) return;
     const c = this.ctx, gap = 5 + 2*sin(this.clock*5);
@@ -371,7 +371,7 @@ export class ValleyView extends MeadowView {
     }
     c.strokeStyle = '#261326'; c.lineWidth = 10; c.stroke();
     c.strokeStyle = '#fff9df'; c.lineWidth = 7; c.stroke();
-    c.strokeStyle = this.target.kind === 'foe' ? '#ff363b' : '#16e8a2'; c.lineWidth = 4; c.stroke();
+    c.strokeStyle = target.kind === 'foe' ? '#ff363b' : '#16e8a2'; c.lineWidth = 4; c.stroke();
     c.restore();
   }
 

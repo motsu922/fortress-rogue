@@ -11,7 +11,7 @@ import type { MaterialId } from '../data/materials';
 import { addMaterials, gearById, materialCount } from './collection';
 import type { HeroUnit, SaveData } from './collection';
 import { enhanceCost, gearPlus } from './gear';
-import { giveXp, maxLevel, unitLevel, xpForLevel } from './progression';
+import { giveXp, levelFromXp, maxLevel, PROGRESSION, unitLevel, xpForLevel } from './progression';
 
 export type MaterialBag = Partial<Record<MaterialId, number>>;
 
@@ -68,6 +68,41 @@ export function booksToCap(u: HeroUnit, book: MaterialId): number {
 }
 export function canUseBook(save: SaveData, u: HeroUnit, book: MaterialId): boolean {
   return BOOKS.includes(book) && materialCount(save, book) > 0 && xpToCap(u) > 0;
+}
+
+/** 次のスキルポイントまで。経験値の超過が最小、同点なら冊数が最小になる組み合わせ。 */
+export function planSkillPoint(save: SaveData, u: HeroUnit) {
+  const step=PROGRESSION.levelsPerPoint, cap=maxLevel(u);
+  const goal=(Math.floor(unitLevel(u)/step)+1)*step;
+  if (goal>cap) return;
+  const need=xpForLevel(goal)-u.xp;
+  const [s,m,l]=BOOKS.map(book=>({book,xp:MATERIALS[book].xp!,have:materialCount(save,book)}));
+  const missing=Math.max(0,need-s.have*s.xp-m.have*m.xp-l.have*l.xp);
+  let best: {xp:number;total:number;counts:number[]} | undefined;
+  if (!missing) {
+    // 大・中の書は目標に届く冊数までで十分。残りを最小の書で埋める。
+    for (let k=0;k<=Math.min(l.have,Math.ceil(need/l.xp));k++) {
+      const rest=Math.max(0,need-k*l.xp);
+      for (let j=0;j<=Math.min(m.have,Math.ceil(rest/m.xp));j++) {
+        const i=Math.max(0,Math.ceil((rest-j*m.xp)/s.xp));
+        if (i>s.have) continue;
+        const xp=i*s.xp+j*m.xp+k*l.xp,total=i+j+k;
+        if (!best || xp<best.xp || xp===best.xp && total<best.total) best={xp,total,counts:[i,j,k]};
+      }
+    }
+  }
+  const items=BOOKS.map((book,i)=>({book,count:best?.counts[i]??0})).filter(item=>item.count>0);
+  const to=levelFromXp(u.xp+(best?.xp??0),cap);
+  return { goal,need,missing,items,to,total:best?.total??0,points:Math.floor(to/step)-Math.floor(unitLevel(u)/step) };
+}
+
+/** 訓練の精算や所持数の変化で必要な書が変わっていれば、使わずに画面を更新する。 */
+export function usePointBooks(save: SaveData, u: HeroUnit, shown: NonNullable<ReturnType<typeof planSkillPoint>>) {
+  const current=planSkillPoint(save,u);
+  if (!current?.total || current.goal!==shown.goal || current.to!==shown.to || current.items.length!==shown.items.length ||
+      current.items.some((v,i)=>v.book!==shown.items[i].book || v.count!==shown.items[i].count)) return false;
+  for (const {book,count} of current.items) useBooks(save,u,book,count);
+  return true;
 }
 
 /** おまかせ強化の内訳。表示と確定に同じ冊数を使い、上限を超えた経験値は含めない。 */

@@ -79,3 +79,7 @@
   & #panel button {padding:8px}
 }
 #world.journey.started:not(.vertical) #tools #journey-toggle {border-radius:50%}
+#world.valley .command .member.danger em {background:#88241e;color:#fff1bc;box-shadow:0 0 0 1px #ffc37f}
+#world.valley .command .member.just em {background:#046359;color:#fff;box-shadow:0 0 0 2px #95ffeb,0 0 13px #31ffda}
+#world.valley .command .member.just .crop {filter:drop-shadow(0 0 6px #94fffc)}
+#world #stage-clear {text-wrap:balance;word-break:keep-all}

@@ -49,6 +49,22 @@ it('大跳び：当たる前に狙いが決まり、その場所へ跳んで着�
   expect(e.z).toBe(0);
 });
 
+it('大跳びのジャスト回避は跳び始めでなく着地点と着地の瞬間を使う',()=>{
+  const {g}=duel('leap');
+  run(g,6,()=>!!g.mids.now?.go);
+  const c=g.mids.now!,h=g.heroes[0];
+  expect(c.go).toBeDefined();
+  const at=c.areas[0];
+  h.x=at.x; h.depth=at.depth;
+  expect(g.evadeIn(h)).toBeGreaterThan(.26);
+  run(g,.4,()=>c.go!.time-c.go!.t<.15);
+  h.x=at.x; h.depth=at.depth;
+  expect(g.evadeIn(h)).toBeLessThan(.16);
+  g.input({kind:'evade',index:0,x:1,depth:0});
+  run(g,.3,()=>!g.mids.now);
+  expect(g.events.filter(e=>e.kind==='perfect')).toHaveLength(1);
+});
+
 it('毒胞子：床に残り、時間がたつと消える', () => {
   const { g } = duel('spores');
   run(g, 5, () => g.mids.pools.length > 0);

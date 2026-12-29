@@ -34,7 +34,8 @@ import type { GearItem } from '../meta/gear';
 import { GEAR_MAIN, GEAR_MAX_LV } from '../data/gear';
 import type { GearKey } from '../data/gear';
 import { GEAR_ENHANCE, BOOKS, MATERIALS } from '../data/materials';
-import { booksToCap, canEnhanceGear, canUseBook, enhanceGear, planBooks, useBooks, xpToCap } from '../meta/enhance';
+import { booksToCap, canEnhanceGear, canUseBook, enhanceGear, planBooks, useBooks, usePointBooks, xpToCap } from '../meta/enhance';
+import { levelGuide } from './levelGuide';
 import { materialIcon, orbIcon } from './materialIcon';
 import { awakenWithStone, canAwakenWithStone, rerollCost, rerollGear } from '../meta/orb';
 import type { HeroUnit, TeamSlot } from '../meta/collection';
@@ -1420,8 +1421,21 @@ export class SelectScene extends Phaser.Scene {
     });
     // おまかせ：安い書から順に、上限のレベルまで入れる（余る分は使わない。DECISIONS 429）
     const { xp, total, items } = planBooks(save, u);
-    const auto = new NeonButton(this, bx + 350, y + 549, {
-      w: 480, commitOnUp: true,
+    const {point,support}=levelGuide(save,u);
+    if (support) c.add(textJP(this,x+220,y+555,support,15,COLORS.green).setOrigin(.5,0));
+    if (point) {
+      const nextPoint=new NeonButton(this,bx+182,y+549,{
+        w:364,h:70,label:point.title,size:21,sub:point.cost,subSize:17,accent:COLORS.yellow,commitOnUp:true,
+        onPress:()=>{
+          syncTraining();
+          if (usePointBooks(save,u,point.plan)) done('Lv '+lv+' → '+unitLevel(u));
+          else this.openTrain(uid);
+        },
+      }).setName('train-point');
+      c.add(nextPoint.setEnabled(!!point.plan.total));
+    }
+    const auto = new NeonButton(this, bx + (point?538:350), y + 549, {
+      w: point?324:480, commitOnUp: true,
       h: 70,
       label: 'おまかせで上げる',
       sub: total ? `小さい書から ${total}冊　${preview(xp)}` : lv >= cap ? '最大レベル' : '戦闘で書を入手',

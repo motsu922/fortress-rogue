@@ -74,12 +74,18 @@ export class FoeOmens {
 
   private land(o: Omen) {
     const g = this.g, d = OMEN[o.kind], by = { sprite: o.e.sprite, how: o.kind as 'mark' | 'roar', boss: false };
-    const near = g.heroes.filter(h => alive(h) && (!o.at || distance(h, o.at) < R.radius));
+    const danger = (p:Point) => !o.at || distance(p,o.at)<R.radius;
+    const near = g.heroes.filter(h => alive(h) && danger(h));
     const hit = near.filter(h => h.evade <= 0);
     this.end();
     o.e.swing = .5; o.e.casting = true;
     g.emit('omenHit', o.at ?? o.e, o.at ? R.radius : 300, d.color);
-    if (!hit.length) { this.count.dodged++; g.emit('dodged', o.target ?? o.e, 0, '#98faff'); return; }
+    const perfect=g.perfectEvade(danger);
+    if (!hit.length) {
+      this.count.dodged++;
+      if (!perfect) g.emit('dodged', o.target ?? o.e, 0, '#98faff');
+      return;
+    }
     this.count.hit++;
     // 直前の小さな被弾の無敵で、大技を受け流せないようにする。
     for (const h of g.heroes) h.hit = 0;

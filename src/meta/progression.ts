@@ -61,6 +61,16 @@ export function levelFromXp(xp: number, cap: number = maxLevelFor(STAR_MAX)): nu
 export function unitLevel(u: HeroUnit): number {
   return levelFromXp(u.xp, maxLevel(u));
 }
+/** 所持する仲間3人がすでに到達したレベル。戦闘の報酬を配る前に一度だけ決める。 */
+export function catchUpLevel(save: Pick<SaveData,'units'>):number {
+  return save.units.map(unitLevel).sort((a,b)=>b-a)[2] ?? 1;
+}
+
+/** ストーリー勝利時、遅れている分だけ経験値をもう1回分まで加算する（仮）。 */
+export function catchUpXp(u: HeroUnit, base: number, level: number):number {
+  const goal=xpForLevel(Math.min(level,maxLevel(u)));
+  return Math.max(0, Math.min(base,goal-u.xp-base));
+}
 /** 覚醒の回数（入手したときの星から増えた数）。1回ごとにスキルポイント +1・HP +4%・攻撃力 +3%（loadout の AWAKEN_HP・AWAKEN_ATK） */
 export function awakening(u: HeroUnit): number {
   return Math.max(0, u.stars - initialStars(u.tank));

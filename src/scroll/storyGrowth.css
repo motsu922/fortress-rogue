@@ -57,6 +57,12 @@
   & .growth-plus:disabled {font-size:17px}
   & .growth-skill:has(.maxed) .growth-plus {font-size:11px;color:var(--gold);background:#59473673;border-color:#b2916452}
   & .growth-stats {text-align:center;font-size:12px;color:var(--mint);padding:6px 0}
+  & .growth-support {font-size:11px;color:var(--mint);margin:4px 0;text-align:center}
+  & .growth-goal {display:grid;grid-template-columns:minmax(0,1fr) 27%;align-items:center;gap:4px;
+    border:1px solid var(--gold-edge);border-radius:var(--radius);padding:4px 5px 4px 9px;margin-bottom:5px;
+    background:linear-gradient(110deg,#574126e6,#2d2b3ce0);color:var(--gold);font-size:12px}
+  & .growth-goal small {margin-top:3px;color:var(--paper)}
+  & .growth-goal button:enabled {border-color:#ffd276a8;background:linear-gradient(#936432,#69411e)}
   & .growth-book {display:grid;grid-template-columns:34px minmax(0,1fr) 23% 25%;align-items:center;
     gap:5px;margin-bottom:5px;background:#30445aaa;border-radius:6px;border:1px solid var(--edge);padding:4px}
   & .growth-book img {width:100%;image-rendering:pixelated}

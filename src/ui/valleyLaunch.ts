@@ -120,8 +120,9 @@ export async function launchValley(scene: Phaser.Scene, config: BattleConfig) {
         const extra=storyRec?.joined ? TANKS[storyRec.joined].name+'が加入' : storyRec?.soul ? TANKS[storyRec.soul].name+'の魂' : '';
         const unlocked=storyRec?.firstClear?clearMessage(roster.stageId):'';
         const levels=Array.from(xpOf.values()).filter(x=>x.level>x.from).length;
+        const bonus=Array.from(xpOf.values()).reduce((n,x)=>n+x.bonus,0);
         session.cleared=[roster.stageId+' '+ '★'.repeat(story?.stars??1),'コイン+'+reward,
-          gems?'ダイヤ+'+gems:'',items.length?'装備'+items.length+'個':'',levels?levels+'人Lv.UP':'',extra,unlocked.includes('解放')?unlocked:''].filter(Boolean).join('　');
+          gems?'ダイヤ+'+gems:'',items.length?'装備'+items.length+'個':'',levels?levels+'人Lv.UP':'',bonus?'育成支援+'+bonus+'XP':'',extra,unlocked.includes('解放')?unlocked:''].filter(Boolean).join('　');
         config={team:config.team,difficulty:next.difficulty,boss:!!(next.boss && TANKS[next.enemies[0].id]?.boss),
           enemyCount:next.enemies.length,story:{stageId:next.id}};
         continue;

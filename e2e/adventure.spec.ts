@@ -170,6 +170,65 @@ test('出撃後に交代・育成・装備・闘技場とメールを開き、�
   expect(errors).toEqual([]);
 });
 
+test('敵への集中攻撃を地面で解除し、育成支援と次のポイントへの消費を確認する',async({page})=>{
+  const errors:string[]=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.addInitScript(()=>{
+    const units=['storm','guardian','medic','shino'].map((tank,i)=>({tank,uid:'u'+i,stars:3,xp:i?1200:0,skills:{}}));
+    localStorage.setItem('fortress-rogue.save.v1',JSON.stringify({version:1,units,team:units.slice(0,3).map(u=>({unit:u.uid,tank:u.tank,pilot:null})),
+      xpRule:2,starRule:2,materials:{book_s:3,book_m:1,book_l:3}}));
+  });
+  await page.goto('/');
+  await page.locator('#go').tap();
+  const aimed=page.locator('#command .order.aim-foe');
+  // 草原の最初の集団。動いている射手の列を奥から順にタップする。
+  for (const x of [573,598,553,532,506,477,454,432,406,380]) {
+    await page.touchscreen.tap(x,193);
+    if (await aimed.count()) break;
+  }
+  await expect(aimed.first()).toBeVisible();
+  await expect(page.locator('#message')).toContainText('集中攻撃');
+  await page.screenshot({path:'e2e/screenshots/story-focus.png'});
+  await page.touchscreen.tap(720,122);
+  await expect(aimed).toHaveCount(0);
+  const panel=await destinations(page);
+  await panel.locator('[data-tab=upgrade]').tap();
+  await panel.locator('.growth-train').tap();
+  await expect(panel.locator('.growth-support')).toContainText('Lv11');
+  const goal=panel.locator('.growth-goal');
+  await expect(goal).toContainText('見習い×3');
+  await expect(goal).toContainText('スキルポイント +1');
+  await page.screenshot({path:'e2e/screenshots/story-point.png'});
+  await goal.getByRole('button').tap();
+  await expect(panel.locator('.growth-stats')).toContainText('スキルポイント +1');
+  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('fortress-rogue.save.v1')!));
+  expect(saved.materials).toMatchObject({book_l:3,book_m:1});
+  expect(saved.materials.book_s??0).toBe(0);
+  expect(saved.units[0].xp).toBe(240);
+  expect(errors).toEqual([]);
+});
+
+test('連戦の育成支援は低レベルの出場者にだけ加算し次の戦場と保存に反映する',async({page})=>{
+  test.setTimeout(205000);
+  await page.addInitScript(()=>{
+    const units=['storm','guardian','medic','shino'].map((tank,i)=>({tank,uid:'u'+i,stars:3,xp:i?9000:0,skills:{}}));
+    localStorage.setItem('fortress-rogue.save.v1',JSON.stringify({version:1,units,team:units.slice(0,3).map(u=>({unit:u.uid,tank:u.tank,pilot:null})),
+      xpRule:2,starRule:2}));
+  });
+  await page.goto('/');
+  await page.locator('#go').tap();
+  await page.locator('#mode').tap();
+  await expect(page.locator('#world.started[data-stage="1-2"]')).toBeVisible({timeout:185000});
+  const bonus=await page.locator('#stage-clear').textContent();
+  expect(bonus).toContain('育成支援');
+  const amount=Number(bonus?.match(/育成支援\+(\d+)XP/)?.[1]);
+  expect(amount).toBeGreaterThan(0);
+  const units=await page.evaluate(()=>JSON.parse(localStorage.getItem('fortress-rogue.save.v1')!).units);
+  expect(units[0].xp).toBe(amount*2);
+  expect(units[3].xp).toBe(9000);
+  await page.screenshot({path:'e2e/screenshots/story-catch-up.png'});
+});
+
 test('縦のキャラ強化でも名前は説明、＋は強化。書・振り直し・覚醒の消費を分ける',async({page})=>{
   const errors:string[]=[];
   page.on('pageerror',e=>errors.push(e.message));

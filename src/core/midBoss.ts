@@ -6,6 +6,7 @@ import type { ValleyMove } from '../data/valleyKit';
 import { alive, clamp, distance, type Enemy, type Hero, type ScrollBattle } from './scrollBattle';
 
 type Spot = { x: number; depth: number };
+type Position = Spot & { z:number };
 /** 技の届く所。to があれば帯、なければ円（hole より内側は安全） */
 export interface MidArea extends Spot { r: number; to?: Spot; hole?: number }
 export interface MidState { id: MidId; wait: number; turn: number; angry: boolean }
@@ -24,6 +25,8 @@ const inside = (p: Spot, a: MidArea) => {
   return Math.hypot(p.x - a.x - dx * t, p.depth - a.depth - dd * t) < a.r;
 };
 
+const threatened=(c:MidCast,p:Position)=>p.z<70 && c.areas.some(a=>inside(p,a));
+
 /** 床が残る所。帯は円を並べて表す */
 const beads = (a: MidArea): (Spot & { r: number })[] => {
   if (!a.to) return [{ x: a.x, depth: a.depth, r: a.r }];
@@ -41,6 +44,15 @@ export class MidBosses {
 
   /** 戦っている中ボス */
   get foe() { return this.g.enemies.find(e => e.mid && e.awake && alive(e)); }
+
+  impactIn(h: Hero) {
+    const c=this.now;
+    if (!c || !threatened(c,h)) return Infinity;
+    const d=midMove(c.move);
+    if (d.shape.kind==='call' || !d.power) return Infinity;
+    if (d.shape.kind==='leap') return c.go ? c.go.time-c.go.t : c.left+d.shape.time;
+    return c.go ? Infinity : c.left;
+  }
 
   wake(e: Enemy) {
     e.mid!.wait = R.first;
@@ -160,11 +172,13 @@ export class MidBosses {
     const g = this.g, e = c.e, d = midMove(c.move);
     e.swing = .6; e.casting = d.anim === 'cast';
     g.events.push({ kind: 'midHit', x: e.x, depth: e.depth, z: 0, n: 0, color: d.color, mid: { move: c.move, areas: c.areas } });
-    const hit = g.heroes.filter(h => alive(h) && h.z < 70 && c.areas.some(a => inside(h, a)));
+    const danger = (p:Position) => threatened(c,p);
+    const hit = g.heroes.filter(h => alive(h) && danger(h));
     const struck = hit.filter(h => h.evade <= 0).length;
     if (struck) { this.count.hit++; c.hits += struck; }
     for (const h of hit) h.lastHit = { sprite: e.sprite, how: 'mid', boss: false, move: c.move };
     if (d.shape.kind === 'call') { this.called.push(...g.callFoes(e)); return; }
+    if (d.power>0) g.perfectEvade(danger);
     g.powers.damage(hit, e.stats.power * d.power, e);
     if (d.floor) for (const a of c.areas) for (const p of beads(a)) this.pools.push({ ...p, left: d.floor.stay, wait: d.floor.tick, power: e.stats.power * d.floor.power, e, move: c.move, floor: d.floor });
   }

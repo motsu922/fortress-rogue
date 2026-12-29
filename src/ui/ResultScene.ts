@@ -260,7 +260,11 @@ export class ResultScene extends Phaser.Scene {
         const lv = up ? `Lv.${xp.from} → ${xp.level}` : `Lv.${xp.level}`;
         textJP(this, x + 94, y + 44, lv, 20, up ? COLORS.yellow : COLORS.text).setName(`result-lv-${t.id}`);
         const gain = xp.max && xp.amount === 0 ? 'レベル上限' : `経験値 +${xp.amount}`;
-        textJP(this, x + 314, y + 45, gain, 17, COLORS.dim).setOrigin(1, 0);
+        const amount = textJP(this, x + 314, y + 45, xp.bonus ? 'XP +'+xp.amount : gain, 17, COLORS.dim).setOrigin(1, 0);
+        if (xp.bonus) {
+          amount.setY(y+34);
+          textJP(this,x+314,y+53,'うち支援 +'+xp.bonus,14,COLORS.green).setOrigin(1,0);
+        }
         g.fillStyle(0x0b0717).fillRoundedRect(x + 94, y + 74, 220, 8, 4);
         const fill = this.add.rectangle(x + 94, y + 75, 220 * xp.progress, 6, up || xp.max ? COLORS.yellow : 0x79dfcd).setOrigin(0).setScale(0, 1);
         this.tweens.add({ targets: fill, scaleX: 1, duration: 510, delay: 140 + i * 80, ease: 'Cubic.out' });

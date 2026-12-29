@@ -142,9 +142,10 @@ export function makeValleyStage(save: SaveData, stageId: string, seed: number, t
   const backdrop = (boss && ARENAS[chapter]) || LOCATIONS[stage.stageId] || 'dayMeadow';
   // 攻撃は tough、HPはその一部。どちらも、この面に着くころのレベルの伸び（DECISIONS 746）を掛ける。甲殻のHPは「当てる回数」なので伸ばさない
   const swell = swellOf(foeLevel(rank));
-  for (const { stats } of foes) if (stats) {
+  for (const { stats, mid, boss:leader } of foes) if (stats) {
     const shell = stats.armor?.kind === 'shell';
-    stats.power = Math.round(stats.power*tough*swell);
+    const elite=tough>1 && (mid || leader) ? TOUGH.elitePower[chapter-1] ?? 1 : 1;
+    stats.power = Math.round(stats.power*tough*swell*elite);
     if (!shell) stats.hp = Math.round(stats.hp*(1+(tough-1)*TOUGH.hp)*swell*(tough > 1 ? TOUGH.body[chapter-1] ?? 1 : 1));
     if (stats.armor && !shell) stats.armor = { ...stats.armor, value:Math.round(stats.armor.value*swell) };
   }

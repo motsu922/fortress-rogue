@@ -78,6 +78,50 @@ it('狙い撃ち：何もしなければ大きく減り、直前にスワイプ�
   expect(h.hp).toBe(h.maxHp);
 });
 
+it('攻撃範囲を飛び出しても、直前のスワイプなら一度だけエネルギーを回復して仲間の技につながる',()=>{
+  const {g,h}=omen('mark');
+  run(g,5,()=>g.evadeIn(h)<.22);
+  expect(g.evadeIn(h)).toBeGreaterThan(0);
+  g.energy=2;
+  g.input({kind:'evade',index:0,x:-1,depth:0});
+  run(g,.4,()=>!g.omens.now);
+  expect(g.omens.count.dodged).toBe(1);
+  expect(g.events.filter(e=>e.kind==='perfect').map(e=>e.n)).toEqual([2]);
+  expect(g.energy).toBeGreaterThanOrEqual(4);
+  expect(g.powers.comboFor(h)).toEqual([]);
+  expect(g.powers.comboFor(g.heroes[1])).toEqual([0]);
+  expect(g.perfectEvade(()=>true)).toBe(false);
+  g.energy=ENERGY.max;
+  g.input({kind:'order',index:1,slot:1});
+  run(g,2,()=>g.events.some(e=>e.kind==='combo'));
+  expect(g.events.find(e=>e.kind==='combo')).toMatchObject({helper:0,linkCount:2});
+});
+
+it('早い回避、安全な場所、スキルの無敵ではジャスト回避にならない',()=>{
+  for (const mode of ['early','safe','skill']) {
+    const {g,h}=omen('mark');
+    run(g,5,()=>g.evadeIn(h)<(mode==='early'?.30:.14));
+    if (mode==='skill') h.evade=1;
+    else g.input({kind:'evade',index:mode==='safe'?2:0,x:-1,depth:0});
+    run(g,.5,()=>!g.omens.now);
+    expect(g.events.some(e=>e.kind==='perfect'),mode).toBe(false);
+  }
+});
+
+it('全員への咆哮を複数人で回避しても報酬は一度。上限と継続中のコンボを守る',()=>{
+  const {g}=omen('roar');
+  run(g,5,()=>g.omens.now!.left<.1);
+  g.energy=ENERGY.max-1;
+  g.tied={last:2,by:[0,2],count:4,until:g.time+.2};
+  for (const index of [0,1]) g.input({kind:'evade',index,x:1,depth:0});
+  run(g,.15,()=>!g.omens.now);
+  expect(g.events.filter(e=>e.kind==='perfect').map(e=>e.n)).toEqual([1]);
+  expect(g.energy).toBe(ENERGY.max);
+  expect(g.tied).toMatchObject({last:2,by:[0,2],count:4});
+  expect(g.tied.until).toBeGreaterThan(g.time+1);
+  expect(g.perfectEvade(()=>true)).toBe(false);
+});
+
 it('盾は大技を受け止める', () => {
   const { g, h } = omen('mark');
   h.fx.barrier = h.maxHp * 2; h.fx.barrierTime = 99;
@@ -116,6 +160,24 @@ it('ボスの得意技の構えも崩せる', () => {
   expect(boss.broken).toBeGreaterThan(0);
   g.step();
   expect(g.warning).toBe(0);
+});
+
+it('章ボスの重なる予告円を回避しても、エネルギーと反撃の機会は1回分',()=>{
+  const g=start('1-6'),boss=g.enemies.find(e=>e.boss)!;
+  g.enemies.splice(0,g.enemies.length,boss);
+  for (const h of g.heroes) {h.x=boss.x-300;h.hp=h.maxHp=1e6;h.cooldown=99;}
+  run(g,30,()=>g.omens.now?.kind==='boss');
+  const h=g.heroes[0];
+  g.move='volley';
+  g.warning=.1;
+  const p={x:h.x,depth:h.depth,z:0};
+  g.marks=[p,p,p];
+  expect(g.evadeIn(h)).toBe(.1);
+  g.energy=0;
+  g.input({kind:'evade',index:0,x:1,depth:0});
+  run(g,.2,()=>!g.warning);
+  expect(g.events.filter(e=>e.kind==='perfect')).toHaveLength(1);
+  expect(Math.floor(g.energy!)).toBe(2);
 });
 
 it('大技と回避の入った戦いも、記録から同じ結果になる', () => {

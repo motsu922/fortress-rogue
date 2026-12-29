@@ -50,6 +50,22 @@ it('敵は面の想定レベルに合わせて強くなり、1-1は据え置き�
   expect(power() / power(1)).toBeCloseTo(storyTough('4-1'), 0);
 });
 
+it('ストーリーの追加倍率は中ボス・章ボスの攻撃のみ。遠征・イベントの元の数値は維持する',()=>{
+  const save=newSave();
+  expect(TOUGH.elitePower).toHaveLength(12);
+  for (const c of [1,6,8]) expect(TOUGH.elitePower[c-1]).toBe(1);
+  for (const id of ['1-1','3-2','3-6','6-6','8-6','12-6']) {
+    const chapter=Number(id.split('-')[0])-1;
+    const stage=makeValleyStage(save,id,59),base=makeValleyStage(save,id,59,1);
+    expect(base.rest).toBeUndefined();
+    stage.foes.forEach((f,i)=>{
+      const factor=storyTough(id)*(f.mid||f.boss?TOUGH.elitePower[chapter]:1);
+      // 双方の端数丸めを含む。
+      expect(Math.abs(f.stats!.power-base.foes[i].stats!.power*factor)).toBeLessThanOrEqual((factor+1)/2+.001);
+    });
+  }
+});
+
 it('予告の無いふつうの攻撃は、1発で最大HPの決まった割合までしか削れない', () => {
   const g = new ScrollBattle(true, makeValleyStage(newSave(), '1-1', 1)), h = g.heroes[0], e = g.enemies[0];
   const hurt = (how: string) => { h.hp = h.maxHp; h.hit = 0; h.evade = 0; (g as unknown as { hurt: (...a: unknown[]) => void }).hurt(h, 1e6, e, false, { sprite: e.sprite, how }); return h.maxHp - h.hp; };

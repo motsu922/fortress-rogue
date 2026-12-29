@@ -1,6 +1,6 @@
 import { syncTraining } from '../platform/trainingClock';
 import { victoryOrder } from './victoryShowcase';
-import { battleXp, giveXp, unitLevel, maxLevel, xpForLevel } from '../meta/progression';
+import { battleXp, catchUpLevel, catchUpXp, giveXp, unitLevel, maxLevel, xpForLevel } from '../meta/progression';
 import { unitById } from '../meta/collection';
 import { PLAYER_TEAM } from '../core/types';
 import type { ResultBattle as Battle } from '../core/battleResult';
@@ -39,12 +39,13 @@ export function grantBattle(data:BattleReport) {
   const auto = typeof location !== 'undefined' && new URLSearchParams(location.search).get('auto') === '1';
   const live = !auto;
   // 経験値（自動観戦は除く）。戦闘に出た仲間全員に、勝敗と本人の撃破数で
-  const xpOf = new Map<number, { amount: number; from: number; level: number; progress: number; max: boolean }>();
+  const xpOf = new Map<number, { amount: number; bonus: number; from: number; level: number; progress: number; max: boolean }>();
   if (live) {
     syncTraining();
     // 交代があれば、3人分の基本経験値を出場時間で按分。撃破分は倒した本人に。
     let share=0;
     const base=battleXp(win,0);
+    const goal=win && config.story ? catchUpLevel(save) : 1;
     team.forEach((t, i) => {
       const m = config.team[i];
       const u = (m?.tankId===t.defId ? unitById(save, m.unitUid) : undefined) ?? save.units.find((x) => x.tank === t.defId);
@@ -54,11 +55,12 @@ export function grantBattle(data:BattleReport) {
       const amount = Math.round(share)-before + battleXp(win,t.stats.kills)-base;
       const oldXp = u.xp;
       const from = unitLevel(u);
-      giveXp(u, amount);
+      const bonus=catchUpXp(u,amount,goal);
+      giveXp(u, amount+bonus);
       const level = unitLevel(u);
       const max = level >= maxLevel(u);
       const progress = max ? 1 : (u.xp - xpForLevel(level)) / (xpForLevel(level + 1) - xpForLevel(level));
-      xpOf.set(t.id, { amount: u.xp - oldXp, from, level, progress, max });
+      xpOf.set(t.id, { amount: u.xp - oldXp, bonus, from, level, progress, max });
     });
   }
   const reward = live ? battleReward(win, config.difficulty, config.enemyCount, s) : 0;

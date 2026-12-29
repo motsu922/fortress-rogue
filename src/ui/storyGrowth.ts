@@ -7,7 +7,8 @@ import { redStarSkillMult } from '../data/skillLevels';
 import { TANKS, weaponLabel } from '../data/tanks';
 import { WEAPONS, type WeaponId } from '../data/weapons';
 import { GOLD_STAR_MAX, STAR_MAX, materialCount, slotGearMods, soulCount, starLabel, type HeroUnit } from '../meta/collection';
-import { booksToCap, canUseBook, planBooks, useBooks } from '../meta/enhance';
+import { booksToCap, canUseBook, planBooks, useBooks, usePointBooks } from '../meta/enhance';
+import { levelGuide } from './levelGuide';
 import { awakenWithStone, canAwakenWithStone } from '../meta/orb';
 import { awakening, canFuse, canRaise, fuse, fusionCost, levelFromXp, maxLevel, maxLevelFor, PROGRESSION, raiseSkill, resetSkills, skillPointsLeft, skillPointsSpent, unitLevel, xpForLevel } from '../meta/progression';
 import { save } from '../meta/store';
@@ -190,6 +191,21 @@ function books(root:HTMLElement,u:HeroUnit,commit:()=>void) {
   const heading=el('div','','growth-heading');
   heading.append(el('b','経験の書を選ぶ'),el('small',lv===cap?'最大レベル':'あと '+(xpForLevel(lv+1)-u.xp)+' で Lv'+(lv+1)));
   root.append(heading);
+  const {support,point}=levelGuide(save,u);
+  if (support) root.append(el('div',support,'growth-support'));
+  if (point) {
+    const goal=el('div','','growth-goal');
+    const label=el('div');
+    label.append(el('b',point.title),el('small',point.cost));
+    const useGoal=button(point.plan.total?point.plan.total+'冊使う':'書が不足',()=>{
+      syncTraining();
+      usePointBooks(save,u,point.plan);
+      commit();
+    });
+    useGoal.disabled=!point.plan.total;
+    goal.append(label,useGoal);
+    root.append(goal);
+  }
   for(const book of BOOKS) {
     const m=MATERIALS[book], have=materialCount(save,book);
     const count=Math.min(have,booksToCap(u,book)), ok=canUseBook(save,u,book);

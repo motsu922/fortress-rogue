@@ -4,7 +4,7 @@ import { PORTRAIT_FOCUS } from '../data/portraitFocus';
 import { PORTRAIT_W } from '../data/portraits';
 import { DUEL } from '../data/duel';
 import { FIXED_DT } from '../data/balance';
-import { GATES, PACE, PARTY, PERKS, type ValleyHero, type ValleyStage } from '../data/scroll';
+import { GATES, PACE, PARTY, PERFECT_EVADE, PERKS, type ValleyHero, type ValleyStage } from '../data/scroll';
 import { BOSS_MOVE } from '../data/bossMoves';
 import { TANKS } from '../data/tanks';
 import { haptic } from '../platform/haptics';
@@ -101,7 +101,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
   let aim: Point | undefined;
   let aimTouch: number | undefined;
   // 連鎖のスロー、当たった瞬間の止まり、決着の演出（実時間の秒）。
-  let stopFor = 0, finale = 0, victory: Victory | undefined, skip = false;
+  let stopFor = 0, counterFor = 0, finale = 0, victory: Victory | undefined, skip = false;
   root.addEventListener('pointerdown', () => { if (victory && finale > VICTORY.skip) skip = true; }, { signal, capture: true });
   const downs: string[] = [];
   let guardTold = false;
@@ -388,7 +388,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
       battle.heroes.forEach((h,i)=>{ party[i]=h.def; members[i]=card(h.def,i); });
       setupBar();
     }
-    stopFor = finale = 0; victory?.remove(); victory = undefined; skip = false; downs.length = 0; guardTold = false;
+    counterFor = stopFor = finale = 0; victory?.remove(); victory = undefined; skip = false; downs.length = 0; guardTold = false;
     byId('banner').hidden = byId('cutin').hidden = true;
     started = false; paused = false; rest = 0; icon = -1; start(); overlay();
   }
@@ -411,10 +411,10 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
     const buttons: [string, () => void][] = [];
     if (next === 'paused') {
       panel.innerHTML = '<h1>ひとやすみ</h1>' + (duel ? '<p>闘技場はおまかせで進みます。編成・装備・技の育て方で勝負しよう</p><p>途中でやめると負けになります</p>' : valley
-        ? '<p>敵をタップして攻撃、仲間をタップして回復・支援。枠と同じ色の印が付いた技を選ぼう</p>' +
+        ? '<p>敵をタップで全員が集中攻撃。仲間をタップで回復・支援の相手を選ぶ。枠と同じ色の印が付いた技を選ぼう</p>' +
           '<p>同じ相手か地面をタップすると解除。下の顔をタップすると作戦変更</p>' +
           '<p>技は3人共有のエネルギーを使う。強い技ほど高い。足りない時に押すと予約、もう一度で取消</p>' +
-          '<p>仲間をスワイプすると、その向きへ緊急回避。敵の大技は、技で崩すか、よけるか、盾で受ける</p>' +
+          '<p>仲間をスワイプで緊急回避。大技が当たる直前ならジャスト回避！ エネルギー＋'+PERFECT_EVADE.energy+'。別の仲間の技でコンボを狙おう</p>' +
           '<p>技は長押しで説明、戦場へ引っ張ると場所を狙える。2秒以内に別の仲間の技を続けるとコンボ</p>'
         : '<p>左上の仲間をタップで交代。「手動」を押すと全員オート</p><p>攻撃は長押し。技は狙って離すか、タップで発動</p><p>下矢印で足場から降りる。回避中は無敵</p>') +
         (home || duel ? '' : valley ? '<p>1〜6 技の指示　Esc 一時停止</p>'
@@ -523,7 +523,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
     byId('mode').classList.toggle('manual', own);
     setText(byId('mode'), valley ? own ? '技 指示' : '技 おまかせ' : own ? '手動' : 'AUTO');
     byId('mode').setAttribute('aria-label', valley ? own ? '技をおまかせにする' : '技を自分で指示する' : own ? '全員をオートにする' : '手動操作にする');
-    bar?.update(view instanceof ValleyView ? view.target : undefined);
+    bar?.update(g.focus);
     [...members, ...rivals].forEach((el, i) => {
       const h = i < members.length ? g.heroes[i] : g.rival!.heroes[i - members.length];
       el.disabled = !h.hp;
@@ -612,14 +612,18 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
     if (!playing() || !started || !(view instanceof ValleyView) || Math.hypot(e.clientX-x,e.clientY-y) >= SWIPE) return;
     bar!.close();
     if (target && !battle.targetOf(target)) return;
-    if (target && !battle.heroes.some(h => h.hp && h.def.kit?.moves.some((_,slot) => slot > 0 && battle.powers.accepts(h,slot,target)))) {
-      view.target = undefined;
-      announce(target.kind === 'mate' ? 'この仲間を指定できる技はありません' : 'この敵を指定できる技はありません', 1.4);
+    if (target?.kind==='mate' && !battle.heroes.some(h => h.hp && h.def.kit?.moves.some((_,slot) => slot > 0 && battle.powers.accepts(h,slot,target)))) {
+      announce('この仲間を指定できる技はありません', 1.4);
       return;
     }
     // 先に選んだ相手は次の技にも使う。予約済みの技の相手は変えない。
-    const same = target && target.kind === view.target?.kind && target.index === view.target.index;
-    view.target = same ? undefined : target;
+    const old = battle.focus;
+    const same = target && target.kind === old?.kind && target.index === old.index;
+    const next = same ? undefined : target;
+    if (!old && !next) return;
+    battle.input({kind:'focus',target:next});
+    if (next?.kind==='foe') announce('集中攻撃！　もう一度タップで解除',1.1);
+    else if (old?.kind==='foe') announce('集中攻撃を解除',.8);
     if (target) { sound.sound('select'); haptic('light'); }
   };
   field.onpointercancel = e => { if (touch?.id === e.pointerId) touch = undefined; };
@@ -765,6 +769,11 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
         case 'break': sound.sound('buff'); announce('崩した！　エネルギー＋' + e.n + '　今が攻めどき', 1.8); hit(5, .1, 'heavy'); break;
         case 'dazed': sound.sound('buff'); announce('空ぶりして目を回した！　今が攻めどき', 1.6); break;
         case 'dodged': sound.sound(valley ? 'step' : 'jump'); announce('見事によけた！', 1.2); break;
+        case 'perfect':
+          counterFor=PERFECT_EVADE.slowSeconds;
+          sound.sound('buff'); haptic('medium');
+          announce('ジャスト回避！　'+(e.n?'エネルギー＋'+e.n:'エネルギー満タン'),1);
+          break;
         case 'rage': banner('怒った！', '技が増えて、間が短くなる', 'rage', 1.6); hit(7, .09, 'heavy'); break;
         case 'down': if (e.down) {
           const [what, tip] = downText(e.down.by);
@@ -851,9 +860,13 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
       overlay(); return;
     }
     if (!paused) {
-      // 作戦や技の狙いを選ぶ間だけスロー。技の発動では遅くしない（DECISIONS 742）。当たった瞬間はごく短く止める。
+      // ジャスト回避の後は、次の技を指示する余裕を作る。戦闘の判定には固定時間を使う。
       let scale = aim ? .24 : bar && (bar.picking !== undefined || bar.holding) ? PACE.aimSlow : 1;
       if (stopFor > 0) { stopFor = Math.max(0, stopFor - dt); scale = 0; }
+      else if (counterFor>0) {
+        counterFor=Math.max(0,counterFor-dt);
+        scale=Math.min(scale,PERFECT_EVADE.speed);
+      }
       if (started || roster?.journey) {
         applyDevelopment();
         enterRelay();
@@ -890,7 +903,7 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
       ground: e => view.screenToWorld(...point(e)),
       order: (index, slot, at) => {
         const h = battle.heroes[index], kind = battle.powers.picks(h,slot);
-        const selected = !at && kind && view instanceof ValleyView ? view.target : undefined;
+        const selected = !at && kind ? battle.focus : undefined;
         // 別の陣営を選択中も、予約済みの札はもう一度押して取り消せる。
         const target = h.order?.slot === slot && selected?.kind !== kind ? undefined : selected;
         if (target && (!battle.targetOf(target) || !battle.powers.accepts(h,slot,target))) {

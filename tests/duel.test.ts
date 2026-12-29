@@ -33,6 +33,8 @@ describe('対戦（見下ろし・オート。DECISIONS 751）', () => {
   });
   it('指示は受け付けない（オート専用）', () => {
     const plain = run(make()), g = make();
+    g.input({kind:'focus',target:{kind:'foe',index:1}});
+    expect(g.focus).toBeUndefined();
     let t = 0;
     run(g, () => { if (t++ % 60 === 0) { g.input({ kind: 'skillAuto', on: false }); g.input({ kind: 'style', index: 0, style: 'attack' as never }); g.input({ kind: 'evade', index: 0, x: 1, depth: 0 }); } });
     expect([g.state, g.time]).toEqual([plain.state, plain.time]);
