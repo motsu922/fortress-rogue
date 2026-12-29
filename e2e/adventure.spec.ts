@@ -25,6 +25,8 @@ test('横向き起動・名前・物語・冒険の解放条件・小画面',asy
   await expect(world).toHaveAttribute('data-stage','1-1');
   await expect(page.locator('#bench')).toBeHidden();
   await expect(page.locator('#go')).toBeVisible();
+  const go=await page.locator('#go').boundingBox();
+  expect(Math.abs(go!.x+go!.width/2-422)).toBeLessThan(1);
   await page.screenshot({path:'e2e/screenshots/adventure-landscape.png'});
   await page.getByText('物語を読む',{exact:true}).tap();
   await page.waitForFunction(()=>(window as App).__game.scene.isActive('Story'));
@@ -74,6 +76,29 @@ test('出撃後に交代・育成・装備・闘技場とメールを開き、�
   });
   await page.goto('/?pvp=memory');
   await page.locator('#go').tap();
+  await expect(page.locator('#journey-toggle')).toBeHidden();
+  await expect(page.locator('#read-story')).toBeHidden();
+  await expect(page.locator('#place')).toHaveCSS('font-size','26px');
+  expect(await page.locator('#stage').evaluate(el=>getComputedStyle(el,'::before').content)).toBe('none');
+  await expect(page.locator('#command .order')).toHaveCount(6);
+  await page.waitForTimeout(650);
+  await page.screenshot({path:'e2e/screenshots/adventure-battle.png'});
+  await page.locator('#pause').tap();
+  await expect(page.getByRole('button',{name:'冒険を開く'})).toBeInViewport({ratio:1});
+  await page.screenshot({path:'e2e/screenshots/adventure-pause.png'});
+  await page.locator('.pause-help summary').tap();
+  for(const [width,height] of [[568,320],[932,430],[844,390]]){
+    await page.setViewportSize({width,height});
+    await expect.poll(()=>page.locator('#panel footer').evaluate(el=>{
+      const r=el.getBoundingClientRect();
+      return Math.min(r.top,r.left,innerHeight-r.bottom,innerWidth-r.right);
+    })).toBeGreaterThan(1);
+  }
+  await page.getByRole('button',{name:'冒険を開く'}).tap();
+  await expect(page.locator('#overlay')).toBeHidden();
+  await expect(page.locator('#adventure-drawer')).toBeVisible();
+  await page.locator('.return-field').tap();
+  await expect(page.locator('#command')).toBeVisible();
   const panel=await destinations(page);
   await panel.locator('[data-tab=party]').tap();
   await panel.locator('.lineup button').first().tap();

@@ -38,7 +38,6 @@ type Options = {
   world:HTMLElement;
   art:MeadowArt;
   roster:StoryRoster;
-  frame:(fraction:number)=>void;
   leave:(destination:()=>void)=>void;
   active:()=>readonly ValleyHero[];
   request:(index:number,id:TankId)=>void;
@@ -126,10 +125,10 @@ export class StoryBench {
     o.world.querySelector('#tools')!.prepend(this.toggle);
     o.world.append(this.drawer);
   }
-  private open(){
+  open(){
+    if(this.portrait) return;
     this.drawer.hidden=false;
     this.o.world.classList.add('browsing');
-    this.o.frame(this.tray.offsetWidth/innerWidth);
     this.o.roster.session.expanded=true;
     this.toggle.setAttribute('aria-expanded','true');
     this.populate();
@@ -138,7 +137,6 @@ export class StoryBench {
     if(this.portrait || this.drawer.hidden) return;
     this.drawer.hidden=true;
     this.o.world.classList.remove('browsing');
-    this.o.frame(0);
     this.toggle.setAttribute('aria-expanded','false');
     this.o.roster.session.expanded=false;
     this.endDrag();
@@ -153,7 +151,6 @@ export class StoryBench {
     this.toggle.hidden=portrait;
     this.drawer.hidden=portrait || !this.o.roster.session.expanded;
     this.o.world.classList.toggle('browsing',!this.drawer.hidden);
-    this.o.frame(this.drawer.hidden ? 0 : this.tray.offsetWidth/innerWidth);
     this.toggle.setAttribute('aria-expanded',String(!this.drawer.hidden));
     this.bind();
     if(portrait || !this.drawer.hidden) this.populate();

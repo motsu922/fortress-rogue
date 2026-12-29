@@ -26,25 +26,28 @@
 .vertical #bench .journey-more button {position:relative;flex:1;min-height:36px;background:#251b32}
 .vertical #bench .camp [data-count]::after {content:attr(data-count);position:absolute;top:2px;right:3px;min-width:17px;height:17px;line-height:17px;padding:0 2px;border-radius:20px;border:1px solid #ffc776;background:#c43749;color:#fff;font-size:11px}
 
-/* 横持ちでは表示中だけ右端に重ねる。戦場の座標を保ち、カメラで左側に収める。 */
-#world.journey:not(.vertical) #stage {width:490px;top:22px}
-#world.journey:not(.vertical) #stage::before {display:block;content:attr(data-title);font-size:24px;color:#ffde89;text-shadow:0 2px 1px #27111b;-webkit-text-stroke:5px #1e0f14;paint-order:stroke fill}
-#world.journey:not(.vertical) #place {font-size:20px}
+/* 横持ちの戦闘は従来の配置のまま。画角は変えず、必要な時だけ右側に重ねる。 */
+#world.journey:not(.vertical,.started) #stage {width:490px;top:22px}
+#world.journey:not(.vertical,.started) #stage::before {display:block;content:attr(data-title);font-size:24px;color:#ffde89;text-shadow:0 2px 1px #27111b;-webkit-text-stroke:5px #1e0f14;paint-order:stroke fill}
+#world.journey:not(.vertical,.started) #place {font-size:20px}
 #world.journey:not(.vertical) #stage-clear {display:block;position:absolute;left:50%;translate:-50% 0;bottom:198px;max-width:75%;color:#ffe0a1;background:#191027ec;border:2px solid #bc9965;border-radius:9px;padding:7px 16px;font-size:19px;text-align:center}
-#world.journey #start .start-row {display:flex;gap:16px;align-items:center}
-#world.journey #start .start-row button {min-height:69px;-webkit-text-stroke:0}
-#world.journey #start .start-row button:first-child {font-size:22px;min-width:180px;color:#ffe5b0;border:2px solid #ccac76;border-radius:9px;background:linear-gradient(#3e3050f5,#24182ffc)}
-#world.vertical.journey #start .start-row button {min-height:42px}
-#world.vertical.journey #start .start-row button:first-child {display:none}
-#world.journey #tools #journey-toggle {width:148px;height:60px;position:relative;display:flex;gap:10px;align-items:center;justify-content:center;background:linear-gradient(#473653f5,#22172fee);border:2px solid #e6bd78;border-radius:10px;color:#ffe3aa;font-size:24px;box-shadow:0 3px 0 #1f152b}
+#read-story {position:absolute;left:var(--left);bottom:calc(var(--bottom) + 9px);font-size:22px;min-width:180px;min-height:68px;color:#ffe5b0;border:2px solid #ccac76;border-radius:5px;background:#321f39c9}
+#world:is(.started,.vertical,.browsing) #read-story,#world.started #tools #journey-toggle {display:none}
+#world.journey:not(.vertical) #overlay {grid-template-rows:minmax(0,1fr)}
+#world.journey:not(.vertical) #panel {display:flex;flex-direction:column;width:960px;max-width:96%;max-height:calc(100% - 48px)}
+#panel .pause-help {overflow-y:auto;overscroll-behavior:contain}
+#panel .pause-help,#panel .pause-help * {touch-action:pan-y}
+#panel .pause-help summary {font-size:22px;color:#fff5da;cursor:pointer;padding:12px 0}
+#world.journey:not(.vertical) #panel footer {flex:none;gap:12px;margin-top:14px}
+#world.journey:not(.vertical) #panel footer button {min-width:190px;min-height:66px}
+#world.journey:not(.started) #tools #journey-toggle {width:148px;height:60px;position:relative;display:flex;gap:10px;align-items:center;justify-content:center;background:linear-gradient(#473653f5,#22172fee);border:2px solid #e6bd78;border-radius:10px;color:#ffe3aa;font-size:24px;box-shadow:0 3px 0 #1f152b}
 #journey-toggle img {width:40px;height:40px;image-rendering:pixelated}
 #journey-toggle:is([data-state=fighting],[data-state=result])::after {content:'';position:absolute;right:-4px;top:-4px;border:2px solid #29162c;width:16px;height:16px;border-radius:50%;background:#73f1f5}
 #journey-toggle[data-state=result]::after {background:#ffe07a}
 #world.vertical #bench nav img,.lineup {display:none}
-#world.journey {--wing:min(460px,max(318px,48vw));--gutter:max(8px,env(safe-area-inset-right));--remaining:calc(100% - var(--wing) - var(--gutter))}
+#world.journey {--wing:clamp(318px,40vw,402px);--gutter:max(8px,env(safe-area-inset-right));--remaining:calc(100% - var(--wing) - var(--gutter))}
 #world.browsing #hud {background:linear-gradient(180deg,#12132450,transparent 24%,transparent 80%,#16112657)}
 #world.browsing #hud :is(#tools,#start,#command,#message,#banner,#cutin,#picker,#detail,#stage-clear) {visibility:hidden}
-#world.browsing #hud #stage {top:14px}
 #world.browsing #hud #stage::before {font-size:21px}
 #adventure-drawer .return-field {position:absolute;left:calc(var(--remaining) / 2);translate:-50% 0;bottom:max(8px,env(safe-area-inset-bottom));height:38px;width:146px;color:#ffe8ba;border:1px solid #cba264;border-radius:7px;background:#271f35e6;box-shadow:0 2px 0 #170e20}
 #adventure-drawer {

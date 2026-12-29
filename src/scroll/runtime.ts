@@ -127,7 +127,6 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
   const developments=new Set<number>();
   const bench=roster && stage?.roster && !duel ? new StoryBench({
     world, roster, art, active:()=>party,
-    frame:fraction=>{if(view instanceof ValleyView) view.panelFraction=fraction;},
     leave:destination=>{
       if(!roster.journey || !home || !playing() || signal.aborted) return;
       roster.journey.suspend(battle,started,destination);
@@ -153,13 +152,10 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
   if(bench && roster) {
     world.dataset.stage=roster.stageId;
     if(roster.journey) {
-      const startRow=document.createElement('section'), read=document.createElement('button');
-      startRow.className='start-row';
+      const read=document.createElement('button');
+      read.id='read-story';
       read.textContent='物語を読む';
-      const go=button('go');
-      go.textContent='出撃 ▶';
-      byId('start').append(startRow);
-      startRow.append(read,go);
+      byId('hud').append(read);
       read.onclick=()=>{
         if(!roster.journey || !home || signal.aborted || started) return;
         roster.journey.suspend(battle,false,roster.journey.read);
@@ -212,7 +208,6 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
     bench.finish(outgoing.def.name+' → '+hero.name+'　'+(battle.bonus?.name??''));
     sound.sound('select'); haptic('medium');
   }
-  // 技の予約や操作はそのままに、顔の横の効果印だけを更新。
   const card = (p: ValleyHero, i: number, rival = false) => {
     const el = document.createElement('button');
     el.className = 'member';
@@ -440,6 +435,21 @@ export async function mountMeadow({ root, valley, sound, signal, home, fps, ligh
       }
       // 対戦はやり直せない
       if (!duel) buttons.push(['最初から', restart]);
+      // 戦闘中は従来の操作だけを常設。冒険を開くとオート戦闘も再開する。
+      if (bench && roster?.journey && !vertical) {
+        const help=document.createElement('div');
+        help.className='pause-help';
+        const tips=document.createElement('details');
+        const summary=document.createElement('summary');
+        summary.textContent='操作と連戦のヒント';
+        tips.append(summary,...panel.querySelectorAll('p:not(.kit)'));
+        help.append(...panel.querySelectorAll('.kit'),tips);
+        panel.append(help);
+        buttons.push(['冒険を開く', () => {
+          pause();
+          bench.open();
+        }]);
+      }
       buttons.push(['続ける', pause]);
     } else if (next === 'perk') {
       panel.innerHTML = '<h1>断崖の族長を撃破！</h1><p>仲間が復帰し、HPを45%回復</p><p>後半に使う紋章を選ぼう</p><p id="count"></p>';
